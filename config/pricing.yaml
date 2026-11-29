@@ -85,6 +85,10 @@ marktpreis:
 bilder:
   rand_anteil: 0.03
 
+# Laufende SKU-Nummer je bestätigtem Heft (ADR-0012): die erste vergebene Nummer, danach jeweils die nächste freie.
+sku:
+  nummer_start: 11000
+
 # Zeitlimit je Workflow-Lauf (ADR-0004): ein Heft, das länger "in Arbeit" ist, gilt als Fehler (Grund im Sidecar)
 # und wird im Review mit "Erneut erkennen" neu gestartet. Ein Lauf braucht sonst unter 1 min je Heft.
 workflow:

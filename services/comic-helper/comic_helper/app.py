@@ -42,7 +42,7 @@ from PIL import Image
 
 from . import inhalt, marktpreis, pdf, pricing, recognition, report, statistik, storage
 from .config import Settings, pricing_config, settings
-from .shopify import Shopify, ShopifyError, make_sku, product_handle
+from .shopify import Shopify, ShopifyError, product_handle
 from .storage import AKTIV, EINGANG, Store
 
 log = logging.getLogger("comic_helper")
@@ -487,7 +487,9 @@ def to_shopify(copy_id: str, store: Store = Depends(get_store), cfg: dict = Depe
     try:
         res = shop.add_copy(copy_short_id=storage.short_id(copy_id), proposal=d, zustand=conditions_of(d),
                             price=d["preis"]["final"], image_urls=urls, cfg=cfg, anzahl=d.get("anzahl", 1),
-                            inhalt=(d.get("inhalt") or {}).get("text"))
+                            inhalt=(d.get("inhalt") or {}).get("text"),
+                            sku=str(d["sku_nummer"]) if d.get("sku_nummer") else None,
+                            lagerposition=d.get("lagerposition", ""))
     except (ShopifyError, httpx2.HTTPError) as e:
         raise HTTPException(502, f"Shopify: {e}")
     side["shopify"] = {"product_id": res.product_id, "variant_id": res.variant_id, "sku": res.sku,
@@ -520,6 +522,8 @@ def final_metadata(copy_id: str, side: dict) -> dict:
         "preis-ueberschrieben": "ja" if p.get("ueberschrieben") else "",
         "preis-beleg": p.get("beleg", ""),
         "sku": sh["sku"],
+        "kurz-id": storage.short_id(copy_id),
+        "lagerposition": d.get("lagerposition", ""),
         "shopify-product-id": sh["product_id"].rsplit("/", 1)[-1],
         "shopify-variant-id": sh["variant_id"].rsplit("/", 1)[-1],
         "gescannt-am": side.get("gescannt_am", ""),
@@ -942,6 +946,7 @@ def review_submit(
     preis_override: str = Form(""),
     preis_beleg: str = Form(""),
     notiz: str = Form(""),
+    lagerposition: str = Form(""),
     inhalt_text: str = Form("", alias="inhalt"),
     inhalt_geprueft: str = Form(""),
 ):
@@ -966,6 +971,11 @@ def review_submit(
         return back("Preis bitte als Zahl eingeben, z. B. 12,50")
     if not titel.strip():
         return back("Titel fehlt")
+    lagerposition = lagerposition.strip()
+    if not lagerposition:
+        return back("Lagerposition fehlt: Regal und Fach eintragen, z. B. Regal1/Fach2")
+    if len(lagerposition) > 60:
+        return back("Lagerposition ist zu lang (max. 60 Zeichen)")
     if basis is None:
         return back("Zustand-1-Preis fehlt (Booklooker, Comicguide, Katalog oder Coverpreis)")
     if not zustand:
@@ -1001,6 +1011,9 @@ def review_submit(
         content = _checked_inhalt(inhalt_text, side["vorschlag"].get("inhalt"), bool(inhalt_geprueft), cfg)
     except ValueError as e:
         return back(str(e))
+    # the shop's running number is given once; confirming again after "Zurückholen" keeps it
+    sku_nummer = (side.get("entscheidung") or {}).get("sku_nummer") or store.claim_sku_number(
+        copy_id, int(cfg["sku"]["nummer_start"]))
     side["entscheidung"] = {
         "titel": titel.strip(), "untertitel": untertitel.strip(), "ausgabe": ausgabe.strip() or "-",
         "verlag": verlag.strip(), "jahr": int(jahr) if jahr.strip().isdigit() else None,
@@ -1011,8 +1024,7 @@ def review_submit(
             (str(side["vorschlag"].get(f) or "") != str(val).strip())
             for f, val in (("titel", titel), ("ausgabe", ausgabe), ("verlag", verlag))
         ),
-        "sku_vorschau": make_sku(titel.strip(), ausgabe.strip(), pricing.condition_key(zustaende),
-                                 storage.short_id(copy_id)),
+        "sku_nummer": sku_nummer, "lagerposition": lagerposition,
     }
     store.write_json(side_key, side)
     store.update_tags(key, status="bestaetigt")

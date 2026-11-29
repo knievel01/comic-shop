@@ -177,6 +177,18 @@ mutation($metafields: [MetafieldsSetInput!]!) {
   }
 }"""
 
+LAGERPOSITION_DEFINITION = """
+query { metafieldDefinitions(first: 1, ownerType: PRODUCTVARIANT, namespace: "comic", key: "lagerposition") {
+  nodes { id } } }"""
+
+LAGERPOSITION_CREATE = """
+mutation($definition: MetafieldDefinitionInput!) {
+  metafieldDefinitionCreate(definition: $definition) {
+    createdDefinition { id }
+    userErrors { field message code }
+  }
+}"""
+
 PUBLISH = """
 mutation($id: ID!, $input: [PublicationInput!]!) {
   publishablePublish(id: $id, input: $input) { userErrors { field message } }
@@ -243,19 +255,42 @@ class Shopify:
         nodes = self.gql(FIND_VARIANT, {"q": f"sku:{sku}"})["productVariants"]["nodes"]
         return next((n for n in nodes if n["sku"] == sku), None)
 
+    def ensure_lagerposition_definition(self) -> bool:
+        """Creates the variant metafield definition comic.lagerposition (single line text) if it is missing, so
+        the field shows up in the Shopify admin. Returns True when it was created."""
+        if self.gql(LAGERPOSITION_DEFINITION, {})["metafieldDefinitions"]["nodes"]:
+            return False
+        self._check(self.gql(LAGERPOSITION_CREATE, {"definition": {
+            "name": "Lagerposition", "namespace": "comic", "key": "lagerposition",
+            "type": "single_line_text_field", "ownerType": "PRODUCTVARIANT"}})["metafieldDefinitionCreate"],
+            "metafieldDefinitionCreate")
+        return True
+
+    def set_lagerposition(self, variant_id: str, lagerposition: str) -> None:
+        """Mandatory field: a failure raises, so the caller (and n8n) tries again; writing it twice is harmless."""
+        self._check(self.gql(METAFIELDS_SET, {"metafields": [{
+            "ownerId": variant_id, "namespace": "comic", "key": "lagerposition",
+            "type": "single_line_text_field", "value": lagerposition}]})["metafieldsSet"], "metafieldsSet")
+
     def add_copy(self, *, copy_short_id: str, proposal: dict, zustand: int | Sequence[int], price: float,
-                 image_urls: list[str], cfg: dict, anzahl: int = 1, inhalt: str | None = None) -> VariantResult:
-        """Idempotent: if a variant with this copy's SKU suffix exists, return it.
+                 image_urls: list[str], cfg: dict, anzahl: int = 1, inhalt: str | None = None,
+                 sku: str | None = None, lagerposition: str = "") -> VariantResult:
+        """Idempotent: if a variant with this copy's SKU exists, return it.
+        sku is the shop's running number (ADR-0012); without it (copies confirmed before the numbers) the long
+        form with the copy's short id is used.
+        lagerposition is written to the variant metafield comic.lagerposition (also on a repeated call).
         anzahl > 1 creates a lot: quantity anzahl, condition range as option value (ADR-0012).
         inhalt is written to the product metafield comic.inhalt, only if the product has none yet; a failure
         there never aborts the variant (VariantResult.inhalt tells)."""
         titel, ausgabe, verlag = proposal["titel"], proposal.get("ausgabe", ""), proposal.get("verlag", "")
         zustaende = pricing.condition_range([zustand] if isinstance(zustand, int) else zustand, cfg)
         lot = anzahl > 1
-        sku = make_sku(titel, ausgabe, pricing.condition_key(zustaende), copy_short_id)
+        sku = sku or make_sku(titel, ausgabe, pricing.condition_key(zustaende), copy_short_id)
         existing = self.find_variant_by_sku(sku)
         if existing:
             ex = next((o["value"] for o in existing["selectedOptions"] if o["name"] == "Exemplar"), "")
+            if lagerposition:
+                self.set_lagerposition(existing["id"], lagerposition)
             return VariantResult(existing["product"]["id"], existing["id"], sku, ex, created=False)
 
         handle = product_handle(titel, ausgabe, verlag)
@@ -326,6 +361,8 @@ class Shopify:
             }],
         })["productVariantsBulkCreate"], "productVariantsBulkCreate")
         variant = result["productVariants"][0]
+        if lagerposition:
+            self.set_lagerposition(variant["id"], lagerposition)
         return VariantResult(product_id, variant["id"], sku, exemplar, created=True,
                              inhalt=self.set_inhalt(product_id, inhalt, has_inhalt))
 

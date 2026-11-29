@@ -8,6 +8,8 @@ Layout per copy ("Exemplar", id = UUID from the scan upload):
                          sold: sales live in Shopify only (ADR-0025)
     papierkorb/<id>.pdf  deleted in the review UI, restorable (ADR-0004)
     bilder/<id>-1.jpg    cover / bilder/<id>-2.jpg back (for review UI and Shopify media)
+    skunummern/<n>       one object per assigned SKU number (8 digits), body = copy id; created with
+                         If-None-Match, so a number is never given twice (ADR-0012)
 
 Object tags are mutable and cheap, user metadata is not (only via CopyObject with
 MetadataDirective=REPLACE), so metadata is written once when the copy moves to aktiv/.
@@ -27,6 +29,7 @@ from botocore.exceptions import ClientError
 
 EINGANG, AKTIV, BILDER = "eingang", "aktiv", "bilder"
 PAPIERKORB = "papierkorb"
+SKU_PREFIX, SKU_HINT = "skunummern/", "skunummern/_naechste"
 ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 METADATA_LIMIT = 2048  # bytes, S3 user-defined metadata (keys + values)
 SAFE_CHARS = " -_.,:;/()+&'!?#@"
@@ -125,6 +128,29 @@ class Store:
         self.s3.put_object(Bucket=self.bucket, Key=key, Body=pdf, ContentType="application/pdf",
                            Tagging=tagging, IfNoneMatch="*")
         return key
+
+    def claim_sku_number(self, copy_id: str, start: int) -> int:
+        """Next free SKU number >= start for this copy. The conditional put makes it atomic without a database:
+        whoever creates skunummern/<n> first owns n. The hint object only saves counting from the start
+        (it may lag behind or be lost; the loop then simply counts up)."""
+        try:
+            n = max(start, int(self.get_bytes(SKU_HINT)))
+        except (NotFound, ValueError):
+            n = start
+        while True:
+            try:
+                self.s3.put_object(Bucket=self.bucket, Key=f"{SKU_PREFIX}{n:08d}", Body=copy_id.encode(),
+                                   ContentType="text/plain", IfNoneMatch="*")
+            except ClientError as e:
+                code = e.response["Error"]["Code"]
+                if code in ("PreconditionFailed", "412"):
+                    n += 1                                   # taken
+                    continue
+                if code in ("ConditionalRequestConflict", "409"):
+                    continue                                 # concurrent write on this key: ask again
+                raise
+            self.put_bytes(SKU_HINT, str(n + 1).encode(), "text/plain")
+            return n
 
     def get_tags(self, key: str) -> dict[str, str]:
         resp = self.s3.get_object_tagging(Bucket=self.bucket, Key=key)

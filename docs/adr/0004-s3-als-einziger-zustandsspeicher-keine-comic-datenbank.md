@@ -9,7 +9,7 @@ per `CopyObject` mit `MetadataDirective=REPLACE` änderbar und auf 2 KB begrenzt
 bei Neustarts nicht verloren gehen.
 
 ## Entscheidung
-- Präfixe: `eingang/`, `aktiv/`, `bilder/`, `papierkorb/`, `backup/`. Der Ort einer PDF ist ihr Lebenszyklus.
+- Präfixe: `eingang/`, `aktiv/`, `bilder/`, `papierkorb/`, `skunummern/` (vergebene SKU-Nummern, ADR-0012), `backup/`. Der Ort einer PDF ist ihr Lebenszyklus.
   `aktiv/` enthält auch bereits verkaufte Exemplare (ADR-0025).
 - Arbeitsstatus in `eingang/` als **Objekt-Tag** `status` (`neu`, `in-arbeit`, `offen`, `fehler`, `bestaetigt`)
   und `ki` (`sicher`, `nachkontrolle`). Während der Erkennung zeigen die Tags `schritt` und `lauf` (n8n-Nummer) den

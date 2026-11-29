@@ -12,9 +12,15 @@ benutzerdefinierten Apps im Shop-Admin mehr; neue Apps entstehen im Dev Dashboar
 - **Modell:** Ein Produkt je Titel + Ausgabe + Verlag (Handle aus diesen Teilen). Optionen `Zustand` und `Exemplar`
   (a, b, c …); jede Variante Menge 1 und eigene SKU. Anlegen idempotent: erst SKU-Suche, dann Handle, sonst neu.
   Verkaufte Varianten bleiben mit Bestand 0 stehen. Bilder sind die eigenen Scans.
-- **SKU** = `<titel>-<ausgabe>-z<zustand>-<12 Hex-Stellen der UUID>` (z. B. `asterix-12-z3-7f3a9c2b1234`). Die Kurz-ID
-  erlaubt, die PDF per S3-Präfix zu finden, statt 40.000 Objekte per HEAD zu durchsuchen, und Shopify-Exporte mit
-  S3-Metadaten zu verbinden.
+- **SKU** = laufende Nummer ab 11000 (`config/pricing.yaml`, `sku.nummer_start`), eindeutig, vergeben beim Bestätigen im
+  Review. Die Nummer wird in S3 als Objekt `skunummern/<8-stellig>` belegt (Inhalt: Exemplar-ID, angelegt mit
+  If-None-Match): atomar ohne Datenbank, und zugleich die Rückwärtssuche Nummer → Exemplar. Erneutes Bestätigen nach
+  „Zurückholen“ behält die Nummer; Lücken (Absturz, bevor die Nummer gespeichert ist) sind möglich. Die Kurz-ID
+  (12 Hex-Stellen der UUID) steht weiter in den S3-Metadaten (`kurz-id`) und erlaubt, die PDF per Präfix zu finden. Vor
+  der Nummer bestätigte Exemplare behalten ihre lange SKU `<titel>-<ausgabe>-z<zustand>-<kurz-id>`.
+- **Lagerposition:** Pflichtfeld im Review (Freitext, höchstens 60 Zeichen, z. B. `Regal1/Fach2`), je Variante im
+  Metafeld `comic.lagerposition` (Typ Einzeiliger Text, Definition einmalig mit `python -m comic_helper.shopify_setup`).
+  Der Browser merkt sich den zuletzt eingegebenen Wert, bis ihn jemand ändert. Bei Sammelposten gilt eine Position.
 - **Sammelposten:** Anzahl > 1, fotografiert wird ein Beispielheft. Gewählt wird ein lückenloser Zustandsbereich
   (1 und 3 → 1–3). Ein Preis je Heft aus dem **Mittelwert** der Zustandsfaktoren (`sammelposten.preisregel`,
   überschreibbar). In Shopify eine Variante mit Bestand = Anzahl und Optionswert „Sammelposten · Zustand 1–3“;
@@ -38,7 +44,7 @@ benutzerdefinierten Apps im Shop-Admin mehr; neue Apps entstehen im Dev Dashboar
 - Bei Sammelposten passen Bild und Heft nicht eins zu eins zusammen. Der Mittelwert-Preis macht ein Z3-Heft aus dem
   Posten teurer als einzeln, ein Z1-Heft billiger. Weitere Hefte desselben Titels ergeben einen neuen Posten; ein
   bestehender Bestand wird nicht automatisch erhöht. Tagesmail und Statistik zählen Scans, nicht Hefte.
-- SKUs sind länger als im ursprünglichen Plan; Kollisionswahrscheinlichkeit bei 40.000 Exemplaren < 1:100.000.
+- Die SKU sagt nichts mehr über Titel und Zustand; die Zuordnung läuft über `skunummern/` und die S3-Metadaten.
 
 ## Verworfene Alternativen
 - Ein Produkt je Zustand; Mengen statt Einzelvarianten (Bild ↔ Exemplar nicht mehr zuordenbar).

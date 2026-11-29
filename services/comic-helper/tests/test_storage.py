@@ -121,3 +121,25 @@ def test_move_copy_keeps_metadata(s3, store):
 def test_move_missing_raises(store):
     with pytest.raises(storage.NotFound):
         store.move(new_id(), EINGANG, AKTIV)
+
+
+# --- SKU numbers (ADR-0012) ---------------------------------------------------------------------------------
+def test_sku_nummern_zaehlen_ab_start_hoch_und_merken_den_besitzer(store):
+    a, b = new_id(), new_id()
+    assert store.claim_sku_number(a, 11000) == 11000
+    assert store.claim_sku_number(b, 11000) == 11001
+    assert store.get_bytes("skunummern/00011000").decode() == a
+
+
+def test_sku_nummer_geht_ohne_hinweis_objekt_weiter_ohne_doppelt_zu_vergeben(store, s3):
+    for _ in range(3):
+        store.claim_sku_number(new_id(), 11000)
+    s3.delete_object(Bucket=BUCKET, Key=storage.SKU_HINT)           # hint lost: counts up over the taken numbers
+    assert store.claim_sku_number(new_id(), 11000) == 11003
+
+
+def test_sku_nummern_sind_unter_parallelen_aufrufen_eindeutig(store):
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as pool:
+        numbers = list(pool.map(lambda _: store.claim_sku_number(new_id(), 11000), range(40)))
+    assert len(set(numbers)) == 40 and min(numbers) == 11000 and max(numbers) < 11000 + 40 + 8 * 40

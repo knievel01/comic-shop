@@ -90,13 +90,17 @@ class FakeShopifyAPI:
         self.products = {}   # handle -> {id, variants: [...]}
         self.metafields = {}  # product id -> {"value", "type"} (comic.inhalt)
         self.metafield_error = None
+        self.lagerpositionen = {}   # variant id -> comic.lagerposition
+        self.definitionen = []      # variant metafield definitions created
         self.calls = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content)
         q, v = body["query"], body["variables"]
-        op = re.search(r"(productVariantsBulkCreate|productVariants|productByIdentifier|productCreate|productUpdate|publishablePublish|metafieldsSet|products(?=\())", q).group(1)
+        op = re.search(r"(metafieldDefinitionCreate|metafieldDefinitions|productVariantsBulkCreate|productVariants|productByIdentifier|productCreate|productUpdate|publishablePublish|metafieldsSet|products(?=\())", q).group(1)
         self.calls.append(op)
+        if op == "metafieldsSet" and v["metafields"][0]["key"] == "lagerposition":
+            self.calls[-1] = "lagerpositionSet"   # keeps the content-text assertions about metafieldsSet as they were
         if op == "productVariants":
             sku = v["q"].removeprefix("sku:")
             nodes = [dict(var, product={"id": p["id"]}) for p in self.products.values() for var in p["variants"] if var["sku"] == sku]
@@ -110,6 +114,17 @@ class FakeShopifyAPI:
             data = {"products": {"nodes": [
                 {"id": p["id"], "handle": h, "title": p["input"]["title"], "metafield": self.metafields.get(p["id"])}
                 for h, p in self.products.items()], "pageInfo": {"hasNextPage": False, "endCursor": None}}}
+        elif op == "metafieldDefinitions":
+            data = {"metafieldDefinitions": {"nodes": [{"id": "gid://shopify/MetafieldDefinition/1"}] if self.definitionen else []}}
+        elif op == "metafieldDefinitionCreate":
+            self.definitionen.append(v["definition"])
+            data = {"metafieldDefinitionCreate": {"createdDefinition": {"id": "gid://shopify/MetafieldDefinition/1"}, "userErrors": []}}
+        elif op == "lagerpositionSet" or (op == "metafieldsSet" and v["metafields"][0]["key"] == "lagerposition"):
+            (m,) = v["metafields"]
+            assert (m["namespace"], m["type"]) == ("comic", "single_line_text_field")
+            assert m["ownerId"].startswith("gid://shopify/ProductVariant/")
+            self.lagerpositionen[m["ownerId"]] = m["value"]
+            data = {"metafieldsSet": {"metafields": [{"id": "gid://shopify/Metafield/2"}], "userErrors": []}}
         elif op == "metafieldsSet":
             (m,) = v["metafields"]
             assert (m["namespace"], m["key"], m["type"]) == ("comic", "inhalt", "multi_line_text_field")
@@ -168,7 +183,7 @@ H = {"X-Helper-Token": TOKEN}
 def review_form(**over):
     form = dict(titel="Asterix", untertitel="Asterix bei den Olympischen Spielen", ausgabe="12", verlag="Ehapa",
                 jahr="2025", sprache="de", ean_isbn="9783770400123", format="Album", zustand="2",
-                basis_z1="10,00", preisquelle="comicguide", preis_override="", notiz="")
+                basis_z1="10,00", preisquelle="comicguide", preis_override="", notiz="", lagerposition="Regal1/Fach2")
     form.update(over)
     return form
 
@@ -225,10 +240,11 @@ def test_full_lifecycle(env):
     # Shopify, idempotent
     r = c.post(f"/api/scans/{cid}/shopify", headers=H).json()
     sku = r["sku"]
-    assert sku == f"asterix-12-z2-{storage.short_id(cid)}" and r["exemplar"] == "a" and r["created"]
+    assert sku == "11000" and r["exemplar"] == "a" and r["created"]       # the shop's running number, ADR-0012
     assert c.post(f"/api/scans/{cid}/shopify", headers=H).json()["created"] is False
     product = env.shop.products["asterix-12-ehapa"]
     assert [(v["sku"], v["price"], v["qty"]) for v in product["variants"]] == [(sku, "5.99", 1)]
+    assert list(env.shop.lagerpositionen.values()) == ["Regal1/Fach2"] and env.shop.calls.count("lagerpositionSet") == 1
 
     # finalize: metadata + move to aktiv/
     r = c.post(f"/api/scans/{cid}/finalize", headers=H).json()
@@ -238,6 +254,7 @@ def test_full_lifecycle(env):
     assert meta["titel"] == "Asterix" and meta["zustand"] == "2" and meta["preis-final"] == "5.99"
     assert meta["preis-quelle"] == "comicguide" and meta["sku"] == sku and meta["shopify-variant-id"]
     assert meta["exemplar-id"] == cid and meta["ki-konfidenz"] == "0.95"
+    assert meta["kurz-id"] == storage.short_id(cid) and meta["lagerposition"] == "Regal1/Fach2"
     assert c.post(f"/api/scans/{cid}/finalize", headers=H).json()["bereits_erledigt"] is True
     # copies in the shop stay visible in their own greyed-out group, read-only and not counted as open
     page = c.get("/review/").text
@@ -268,6 +285,81 @@ def test_second_copy_gets_next_exemplar_letter(env):
     assert [s["exemplar"] for s in skus] == ["a", "b"]
     assert skus[0]["product_id"] == skus[1]["product_id"]
     assert env.shop.calls.count("productCreate") == 1
+
+
+def test_lagerposition_ist_pflicht_und_begrenzt(env):
+    c, cid = env.client, str(uuid.uuid4())
+    upload_scan(env.s3, cid)
+    c.post("/api/scans/claim", headers=H)
+    c.post(f"/api/scans/{cid}/recognize", headers=H)
+    for wert in ("", "   ", "x" * 61):
+        r = c.post(f"/review/{cid}", data=review_form(lagerposition=wert), follow_redirects=False)
+        assert r.status_code == 303 and "fehler=" in r.headers["location"]
+    assert not env.store.exists(f"skunummern/00011000")                    # no number is burned by a refused form
+    r = c.post(f"/review/{cid}", data=review_form(lagerposition="  Postbox4711 "), follow_redirects=False)
+    d = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]
+    assert (d["lagerposition"], d["sku_nummer"]) == ("Postbox4711", 11000)
+
+
+def test_sku_nummern_laufen_hoch_und_bleiben_beim_erneuten_bestaetigen(env):
+    c = env.client
+    ids = []
+    for _ in range(2):
+        cid = str(uuid.uuid4())
+        upload_scan(env.s3, cid)
+        c.post("/api/scans/claim", headers=H)
+        c.post(f"/api/scans/{cid}/recognize", headers=H)
+        assert c.post(f"/review/{cid}", data=review_form(), follow_redirects=False).status_code == 303
+        ids.append(cid)
+    nummern = [env.store.read_json(f"eingang/{i}.json")["entscheidung"]["sku_nummer"] for i in ids]
+    assert nummern == [11000, 11001]
+    c.post(f"/review/{ids[0]}/zurueckholen")
+    c.post(f"/review/{ids[0]}", data=review_form(lagerposition="Regal2/Fach1"), follow_redirects=False)
+    d = env.store.read_json(f"eingang/{ids[0]}.json")["entscheidung"]
+    assert (d["sku_nummer"], d["lagerposition"]) == (11000, "Regal2/Fach1")   # same number, new position
+    assert not env.store.exists("skunummern/00011002")
+    assert [c.post(f"/api/scans/{i}/shopify", headers=H).json()["sku"] for i in ids] == ["11000", "11001"]
+
+
+def test_altfall_ohne_nummer_behaelt_die_lange_sku(env):
+    c, cid = env.client, str(uuid.uuid4())
+    upload_scan(env.s3, cid)
+    c.post("/api/scans/claim", headers=H)
+    c.post(f"/api/scans/{cid}/recognize", headers=H)
+    c.post(f"/review/{cid}", data=review_form(), follow_redirects=False)
+    side = env.store.read_json(f"eingang/{cid}.json")
+    side["entscheidung"].pop("sku_nummer"), side["entscheidung"].pop("lagerposition")   # confirmed before the numbers
+    env.store.write_json(f"eingang/{cid}.json", side)
+    assert c.post(f"/api/scans/{cid}/shopify", headers=H).json()["sku"] == f"asterix-12-z2-{storage.short_id(cid)}"
+    assert env.shop.lagerpositionen == {}
+
+
+def test_lagerposition_wird_auch_bei_vorhandener_variante_geschrieben(env):
+    shop = app_module.app.dependency_overrides[app_module.get_shopify]()
+    args = dict(copy_short_id="abc", proposal={"titel": "Asterix", "ausgabe": "12", "verlag": "Ehapa"}, zustand=2,
+                price=5.99, image_urls=["https://x/1.jpg"], cfg=env.cfg, sku="11000")
+    assert shop.add_copy(lagerposition="Regal1/Fach2", **args).created is True
+    assert shop.add_copy(lagerposition="Regal3/Fach4", **args).created is False   # retry after a failed sidecar write
+    assert list(env.shop.lagerpositionen.values()) == ["Regal3/Fach4"]
+
+
+def test_lagerposition_definition_wird_nur_einmal_angelegt(env):
+    shop = app_module.app.dependency_overrides[app_module.get_shopify]()
+    assert shop.ensure_lagerposition_definition() is True
+    assert shop.ensure_lagerposition_definition() is False
+    assert env.shop.definitionen == [{"name": "Lagerposition", "namespace": "comic", "key": "lagerposition",
+                                      "type": "single_line_text_field", "ownerType": "PRODUCTVARIANT"}]
+
+
+def test_review_zeigt_pflichtfeld_und_nummer(env):
+    c, cid = env.client, str(uuid.uuid4())
+    upload_scan(env.s3, cid)
+    c.post("/api/scans/claim", headers=H)
+    c.post(f"/api/scans/{cid}/recognize", headers=H)
+    page = c.get(f"/review/{cid}").text
+    assert 'name="lagerposition" id="lagerposition"' in page and "required" in page and "comics-lagerposition" in page
+    c.post(f"/review/{cid}", data=review_form(lagerposition="Regal1/Fach2"), follow_redirects=False)
+    assert "Nr. <b>11000</b> · Regal1/Fach2" in c.get(f"/review/{cid}").text
 
 
 def test_review_validation_and_override(env):
@@ -575,7 +667,7 @@ def test_lot_from_upload_to_shopify(env, monkeypatch):
     assert d["preis"]["faktor"] == 0.5333 and d["preis"]["final"] == 7.99   # 10 x 0.5333 x 1.5 = 8.00
 
     sku = c.post(f"/api/scans/{cid}/shopify", headers=H).json()["sku"]
-    assert sku == f"asterix-12-z1-3-{storage.short_id(cid)}"
+    assert sku == "11000"
     product = env.shop.products["asterix-12-ehapa"]
     variant = product["variants"][0]
     assert variant["qty"] == 20 and variant["price"] == "7.99"

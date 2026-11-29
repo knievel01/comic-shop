@@ -72,7 +72,8 @@ Gespeichert werden als S3-Metadaten: `preis-basis-z1`, `preis-quelle`, `preis-fa
 Nach den ersten 100 Verkäufen mit Sepp prüfen (Plan Phase 12). Daten:
 
 Verkäufe stehen nur in Shopify (ADR-0025): Shopify-Admin → Bestellungen → Exportieren (CSV, Spalte
-`Lineitem sku`). Die Preisdaten je Exemplar liegen in S3 und werden über die SKU zugeordnet:
+`Lineitem sku`). Die Preisdaten je Exemplar liegen in S3 und werden über die SKU zugeordnet (laufende Nummer, S3-Metadatum
+`sku`; ältere Hefte tragen noch die lange SKU):
 
 ```bash
 # alle Exemplare in aktiv/ mit SKU und Preisdaten (tab-getrennt), per SKU mit dem Bestellexport verbinden
