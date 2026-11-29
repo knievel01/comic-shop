@@ -13,6 +13,7 @@ Hardware/Konten · ⬜ offen (Entscheidung oder Handarbeit nötig)
 | 4 AWS | 🟡 | `infra/aws/` (terraform validate ok) | `terraform apply` mit Admin-Konto |
 | 5 Ingest | ✅ | Rolle `sync`, Workflow 01, `comic-helper` | in n8n 2.46 getestet (Docker) |
 | 6 Erkennung/Preis | 🟡 | `recognition.py`, `pricing.py`, `config/pricing.yaml`, `scripts/vergleichstest.py` | ⬜ Vergleichstest mit 50 Comics, Modellwahl, Schwelle; ⬜ Datenlizenz Star Media, Anfrage AbeBooks |
+| 6a Preiskatalog | 🟡 | `scripts/katalog/`, `comic_helper/katalog.py`, Sandbox-DB `katalog` (ADR-0004, ADR-0011) | Pilot 9 Seiten ok (0,08 $/Seite); ⬜ Volllauf S. 86–768 (≈55 $, Romans OK), ⬜ Trefferquote gegen `aktiv/`, ⬜ Aufschlag für Quelle `katalog` (Sepp), ⬜ Produktions-DB (Aurora DSQL geparkt, `docs/plaene/2026-11-29-preiskatalog-lokal.md`) |
 | 7 Review | ✅ | `comic-helper` `/review/` | Status als S3-Tag, überlebt Neustarts (ADR-0006); Live-Fortschritt von Workflow 01 auf der Kachel (ADR-0004); Statistik Kosten/Einsparung (ADR-0006) |
 | 9 Shopify | 🟡 | `shopify.py`, Workflow 02 | gegen Fake-API getestet; App im Dev Dashboard (ADR-0012, docs/SHOPIFY-EINRICHTUNG.md), im PoC-Shop als Entwurf getestet: Comic bestätigt, Produkt angelegt, Workflow 02 (aktiv) verschiebt nach `aktiv/`; ⬜ Kanal veröffentlichen, ⬜ Entscheidung Produktoption vs. Produkt je Zustand |
 | 8 Metadaten | ✅ | `finalize`, `storage.py` | – |
