@@ -49,7 +49,7 @@ die Trefferquote später auswerten lässt.
 > - Der Serientitel wird unscharf verglichen, auch ohne Klammerzusatz („Batman“ findet „BATMAN (Panini)“).
 > - Den Ausschlag geben dann: Unterreihe gegen den Untertitel, Jahrgang (aus „1987/23“ oder dem Jahr), Verlag (auch aus dem Klammerzusatz, „SIGURD (Hethke)“).
 > - Sekundärliteratur und Sammelmappen kommen erst nach den Comics.
-> - Hat eine Nummer nur Varianten (Auflagen, VC, Luxus), wird die günstigste vorgeschlagen. Der Hinweis nennt dann die Spanne („13 Einträge für Nr. 5: 8–400 €, bitte Auflage/Variante prüfen“), die Alternativen stehen als Knöpfe im Formular.
+> - Hat eine Nummer mehrere Einträge (Auflagen, VC, Luxus), wird der günstigste vorgeschlagen. Der Hinweis nennt dann die Spanne („13 Einträge für Nr. 5: 8–400 €, bitte Auflage/Variante prüfen“), die Alternativen stehen als Knöpfe im Formular.
 > - „Bitte im Katalog prüfen“ erscheint nur bei echten Zweifeln aus der Einlesung: unbestätigter Preis, unlesbar, Nummer unlesbar, Serie prüfen.
 >
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte

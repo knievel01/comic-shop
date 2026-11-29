@@ -204,3 +204,9 @@ def test_a_story_title_as_subtitle_keeps_the_main_series():
     p = {**prop("Asterix", "5", None, "Egmont Ehapa"), "untertitel": "Die goldene Sichel"}
     assert suggest(p, CFG, cat)["basis_z1"] == 8.0
     assert suggest({**p, "untertitel": "Gesamtausgabe"}, CFG, cat)["basis_z1"] == 35.0
+
+
+def test_the_cheapest_entry_wins_even_against_a_line_without_variant_note():
+    cat = fake(e("ASTERIX", nr_text="25", z1=25, seite=124), e("ASTERIX", nr_text="1-40", titel="höh. Aufl. ab Bd. 25", z1=8, seite=124))
+    hint = suggest(prop("Asterix", "25", None), CFG, cat)
+    assert hint["basis_z1"] == 8.0 and "2 Einträge für Nr. 25: 8–25 €" in hint["hinweis"]

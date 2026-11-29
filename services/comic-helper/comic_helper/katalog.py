@@ -203,8 +203,7 @@ def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
                                 -sub_series(x),
                                 not (x["jahrgang"] is not None and x["jahrgang"] == jahr),
                                 -publisher(x) if verlag else 0,
-                                x["titel"] is not None,  # the plain issue before variants (VC, Nullnummer, ...)
-                                float(x["z1"]),  # only variants: the cheapest, the range goes into the hint
+                                float(x["z1"]),  # several printings/variants: the cheapest, the range goes into the hint
                                 x["seite"]))
     return entries
 
