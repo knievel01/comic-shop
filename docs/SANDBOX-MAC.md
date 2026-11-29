@@ -57,13 +57,18 @@ ersetzt nur den geänderten Container.
    ```
 4. Credentials zuordnen und Workflows aktivieren. Sinnvoll: **01** (Scan-Ingest und Erkennung) und **02**
    (Bestätigt → Shopify, nur mit Entwicklungsshop); **04** und **99** nur mit SMTP. Aktiv-Zustand liegt in der
-   n8n-Datenbank, nicht im Repo (dort bleibt `active: false`). Aktivieren per CLI statt Oberfläche, falls gewünscht:
+   n8n-Datenbank, nicht im Repo (dort bleibt `active: false`). Aktivieren per CLI statt Oberfläche (n8n 2.x, geprüft am
+   29.11.2026 mit 2.46), Workflow 01 hat die ID `cmxScanIngest001`:
    ```bash
-   docker compose --env-file ~/.config/comics/comics.env -f infra/sandbox-orbstack/compose.yaml \
-     exec -T n8n n8n update:workflow --id=<ID> --active=true
+   docker exec comics-sandbox-n8n-1 n8n publish:workflow --id=cmxScanIngest001
+   docker restart comics-sandbox-n8n-1   # sonst greift die Aktivierung nicht
    ```
-   Danach n8n neu starten, sonst greift die Aktivierung nicht (`docker compose … restart n8n`).
-   Workflow-IDs: `… exec -T n8n n8n list:workflow`.
+   Das Credential geht ebenfalls ohne Oberfläche: eine JSON-Liste mit `id` `cmxHelperToken01`, `name`
+   „Comic Helper Token“, `type` `httpHeaderAuth` und `data` `{"name": "X-Helper-Token", "value": <HELPER_TOKEN>}` per
+   `docker exec -i … sh -c 'cat > /tmp/cred.json'` hineinreichen, `n8n import:credentials --input=/tmp/cred.json`,
+   danach die Datei löschen. Das Token nie in die Shell-Historie schreiben.
+   Woran man es merkt, wenn das fehlt: Hochgeladene Hefte bleiben auf „Wartet auf Workflow 01“, und das n8n-Log meldet
+   `The requested webhook "POST scan-neu" is not registered`.
 5. Ändert die Sandbox bewusst einen Workflow, der ins Repo soll: in n8n exportieren und committen wie in
    `docs/BETRIEB.md` (ohne Credentials, niemals `--decrypted`).
 
