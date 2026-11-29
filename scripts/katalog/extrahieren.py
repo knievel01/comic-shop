@@ -640,33 +640,41 @@ def apply_verdicts(rows: list[dict], finds: list[dict], answers: dict, unconfirm
     confirmed, corrected, inserts, open_ = set(), set(), [], []
     for k, f in enumerate(finds):
         a = answers.get(k)
+        if f["art"] == "ohne_ocr" and f["zeile"] in confirmed:  # settled by a gap reading (Vision misread its price)
+            f["ergebnis"] = "bestaetigt"
+            continue
         third = _prices(a) if a and a.get("lesbar") else []
         if not third:
+            f["ergebnis"] = "offen"
             open_.append({**f, "antwort": a})
             continue
         if f["art"] == "ohne_ocr":  # only Claude and the third reading saw this line: Vision must back a change
-            if f["zeile"] in confirmed:  # already settled by a gap reading (its Vision price was misread)
-                continue
             r = rows[f["zeile"]]
             changed = [_fmt(x) for x, y in zip(third + [None] * 3, _prices(r) + [None] * 3) if x is not None and x != y]
             if third == _prices(r):
                 confirmed.add(f["zeile"])
+                f["ergebnis"] = "bestaetigt"
             elif _same_line(a, r) and changed and all(c in f["ocr"] for c in changed):
                 r.update({c: a.get(c) for c in ("z1", "z2", "z3")})
                 confirmed.add(f["zeile"])
                 corrected.add(f["zeile"])
+                f["ergebnis"] = "korrigiert"
             else:
+                f["ergebnis"] = "offen"
                 open_.append({**f, "antwort": a})
             continue
         if f["art"] == "preis":
             r = rows[f["zeile"]]
             if third == _prices(r):
                 confirmed.add(f["zeile"])
+                f["ergebnis"] = "bestaetigt"
             elif third == [float(t.replace(",", ".")) for t in f["ocr"]] and _same_line(a, r):
                 r.update({c: a.get(c) for c in ("z1", "z2", "z3")})
                 confirmed.add(f["zeile"])
                 corrected.add(f["zeile"])
+                f["ergebnis"] = "korrigiert"
             else:
+                f["ergebnis"] = "offen"
                 open_.append({**f, "antwort": a})
             continue
         same_series = lambda r: not a.get("serie") or max(  # noqa: E731  the heading above may be the sub-series
@@ -680,13 +688,16 @@ def apply_verdicts(rows: list[dict], finds: list[dict], answers: dict, unconfirm
             if hit not in unconfirmed:  # its Vision price went to a twin row with the same prices: confirm that one
                 hit = next((j for j in sorted(unconfirmed - confirmed) if _prices(rows[j]) == third), hit)
             confirmed.add(hit)
+            f["ergebnis"] = "bestaetigt"
         elif f["oben"] is not None:
             base = rows[f["oben"]]
             new = {**{c: base.get(c) for c in CONTEXT}, "nr_text": a.get("nr_text") or "", "titel": a.get("titel"),
                    "zuschlag": a.get("zuschlag"), **{c: a.get(c) for c in ("z1", "z2", "z3")},
                    "pruefung": "nachgetragen" if same_series(base) else "nachgetragen,serie_pruefen"}
             inserts.append((f["oben"], new))
+            f["ergebnis"] = "nachgetragen"
         else:  # no neighbour to take the series from
+            f["ergebnis"] = "offen"
             open_.append({**f, "antwort": a})
     for i, r in enumerate(rows):
         if i in corrected:
@@ -732,7 +743,7 @@ def cmd_pruefen(args) -> None:
         usage = json.loads((d / "usage.json").read_text())
         tokens[0] += usage["input_tokens"]
         tokens[1] += usage["output_tokens"]
-    assembled, rows = assemble(pages), []
+    assembled, rows, settled = assemble(pages), [], []
     for page, _ in pages:
         d = page_dir(page)
         on_page = [r for r in assembled if r["seite"] == page]
@@ -743,7 +754,15 @@ def cmd_pruefen(args) -> None:
                 answers = {int(k): v for k, v in json.loads((d / "schiri-antwort.json").read_text()).items()}
             findings = [f for f in findings if not (f["seite"] == page and f["art"] == "fehlt_in_claude")]
         missing = unconfirmed_rows(on_page, (d / "ocr.txt").read_text(encoding="utf-8"))
+        before = on_page
         on_page, still_open = apply_verdicts(on_page, finds, answers, missing)
+        for k, f in enumerate(finds):  # how every disagreement was settled, for the review page
+            r, a = before[f["zeile"]] if f["zeile"] is not None else {}, answers.get(k) or {}
+            settled.append({"seite": page, "nr": k, "art": f["art"], "ergebnis": f.get("ergebnis", "offen"),
+                            "serie": r.get("serie") or "", "claude": " ".join(filter(None, [r.get("nr_text"), r.get("titel")]))
+                            + " " + " ".join(_fmt(x) for x in _prices(r)) if r else "", "ocr": " ".join(f["ocr"]),
+                            "lesung": " ".join(filter(None, [a.get("nr_text"), a.get("titel")])) + " "
+                            + " ".join(_fmt(x) for x in _prices(a)) if a.get("lesbar") else "unlesbar" if a else ""})
         findings += [{"seite": page, "art": f"offen_{f['art']}", "wert": " ".join(f["ocr"]) + (
             " / 3. Lesung: " + " ".join(_fmt(x) for x in _prices(f["antwort"])) if f.get("antwort") else "")}
             for f in still_open]
@@ -756,6 +775,10 @@ def cmd_pruefen(args) -> None:
         w = csv.DictWriter(f, CSV_COLUMNS)
         w.writeheader()
         w.writerows(rows)
+    with open(ARBEIT / "schiri-ergebnis.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, ["seite", "nr", "art", "ergebnis", "serie", "claude", "ocr", "lesung"])
+        w.writeheader()
+        w.writerows(settled)
     with open(ARBEIT / "pruefliste.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, ["seite", "art", "wert"])
         w.writeheader()

@@ -325,3 +325,10 @@ def test_a_row_at_a_column_break_is_searched_below_its_predecessor_or_above_its_
     assert _between(1, {0: (500, 1000, 750, 1030), 2: (1100, 200, 1330, 230)}) == (500, 1000, 750, 1380)
     assert _between(1, {0: (500, 2500, 750, 2530), 2: (1100, 200, 1330, 230)}) == (1100, 0, 1330, 230)  # 2500: column end
     assert _between(1, {2: (1100, 900, 1330, 930)}) == (1100, 550, 1330, 930)
+
+
+def test_each_find_records_how_it_was_settled():
+    gap = {"art": "luecke", "zeile": None, "ocr": ["25,00"], "box": (1, 1, 2, 2), "oben": 0}
+    finds = [dict(PREIS), dict(PREIS), gap]
+    apply_verdicts(page_rows(), finds, {0: ans("2", 45.0, 18.0, 9.0), 1: ans("2", 1.0), 2: ans("1a", 25.0)}, unconfirmed={1})
+    assert [f["ergebnis"] for f in finds] == ["bestaetigt", "offen", "nachgetragen"]
