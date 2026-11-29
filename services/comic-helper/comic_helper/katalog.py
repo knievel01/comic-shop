@@ -130,6 +130,7 @@ NOTE = re.compile(r"\(([^)]*)\)")
 SECONDARY = {"sekundaerliteratur", "sammelmappen"}  # books about comics, club articles: after the comics themselves
 SHOWN = 5  # best entry and alternatives offered in the review form
 PUBLISHER_MIN = 0.7
+SUB_SERIES_MIN = 0.7
 DOUBTS = {"preis_unbestaetigt", "unleserlich", "nummer_unlesbar", "serie_pruefen", "hauptserie_unbekannt", "reihenfolge"}
 
 
@@ -185,8 +186,12 @@ def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
     def title(x: dict) -> float:
         return max(_ratio(key, a) for a in _aliases(x["serie"]) | {x["serie_key"]})
 
-    def sub_series(x: dict) -> float:  # sub-series (reihe) vs. recognized subtitle; without subtitle the main series
-        return _ratio(sub, series_key(x["reihe"] or "")) if sub else float(x["reihe"] is None)
+    def sub_series(x: dict) -> float:
+        """A sub-series (reihe) only wins when the recognized subtitle names it; a story title ("Die goldene Sichel")
+        keeps the main series."""
+        if x["reihe"] is None:
+            return 0.5
+        return 1.0 if sub and _ratio(sub, series_key(x["reihe"])) >= SUB_SERIES_MIN else 0.0
 
     def publisher(x: dict) -> float:  # the publisher may also be the note of the series: "SIGURD (Hethke)"
         texts = [series_key(t) for t in (x["verlag"], " ".join(NOTE.findall(x["serie"] or ""))) if t]

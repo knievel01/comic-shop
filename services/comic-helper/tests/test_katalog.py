@@ -196,3 +196,11 @@ def test_only_real_doubts_ask_to_check_the_catalog():
                          ("serie_geerbt,nummer_unlesbar", True), ("nachgetragen,serie_pruefen", True)):
         hint = suggest(prop("Asterix", "5", None), CFG, fake(e("ASTERIX", 5, z1=10, pruefung=flag)))
         assert ("bitte im Katalog prüfen" in hint["hinweis"]) == warned, flag
+
+
+def test_a_story_title_as_subtitle_keeps_the_main_series():
+    gesamt = {**e("ASTERIX", nr_text="1-5", titel="(1. Aufl.)", z1=35, seite=125), "reihe": "Gesamtausgabe"}
+    cat = fake(e("ASTERIX", nr_text="1-40", titel="höh. Aufl. ab Bd. 25", z1=8, seite=124), gesamt)
+    p = {**prop("Asterix", "5", None, "Egmont Ehapa"), "untertitel": "Die goldene Sichel"}
+    assert suggest(p, CFG, cat)["basis_z1"] == 8.0
+    assert suggest({**p, "untertitel": "Gesamtausgabe"}, CFG, cat)["basis_z1"] == 35.0
