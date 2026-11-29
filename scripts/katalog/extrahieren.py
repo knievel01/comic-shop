@@ -4,15 +4,20 @@
 Runs on the Mac (Apple Vision needs macOS). All data stays in scripts/katalog/arbeit/ (git-ignored, never commit).
 
     python scripts/katalog/extrahieren.py bilder --pdf-dir "/Users/roman/Documents/Comic Katalog" --seiten 86,90
+    ANTHROPIC_API_KEY=... python scripts/katalog/extrahieren.py senden
+    ANTHROPIC_API_KEY=... python scripts/katalog/extrahieren.py holen --warten
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+import json
 import re
 import subprocess
 import sys
 import tempfile
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -129,6 +134,138 @@ def cmd_bilder(args) -> None:
             print(f"S. {page}: {sum(price_tokens(text).values())} Preise")
 
 
+MODEL = "claude-opus-5-5"
+BATCH_PAGES = 100           # requests per batch
+BATCH_BYTES = 200_000_000   # stay below the 256 MB batch limit
+TEXT, INT, NUM = {"type": ["string", "null"]}, {"type": ["integer", "null"]}, {"type": ["number", "null"]}
+ROW_FIELDS = {"serie": TEXT, "verlag": TEXT, "format": TEXT, "erschienen": TEXT, "jahrgang": INT,
+              "nr_von": INT, "nr_bis": INT, "nr_text": {"type": "string"}, "titel": TEXT,
+              "z1": NUM, "z2": NUM, "z3": NUM, "zuschlag": TEXT, "hinweis": TEXT}
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "seite": INT,
+        "zeilen": {"type": "array", "items": {"type": "object", "properties": ROW_FIELDS,
+                                               "required": ["nr_text"],  # unknown fields are left out: fewer tokens
+                                               "additionalProperties": False}},
+    },
+    "required": ["seite", "zeilen"],
+    "additionalProperties": False,
+}
+PROMPT = """Du liest eine Seite eines gedruckten Comic-Preiskatalogs als 6 Bildausschnitte in dieser Reihenfolge:
+Spalte 1 oben, Spalte 1 unten, Spalte 2 oben, Spalte 2 unten, Spalte 3 oben, Spalte 3 unten.
+Lies sie in genau dieser Reihenfolge und gib jede Zeile mit einem Preis als Eintrag zurück.
+
+Aufbau:
+- Der Haupttitel einer Serie steht in blauer Schrift (neue Titel in brauner Schrift). Darunter folgen die
+  Erscheinungszeit (rechts daneben oft der Zeichner) und fett der Verlag mit Ort und Formatkürzel
+  (z. B. B, Br, BQ, BrQ, Gb, GbÜ, Kb, P, HC, SC).
+- Dann kommen Preiszeilen: Nummer oder Bandtitel, Punktlinie, Preise. Drei Preise sind die Zustände 1, 2, 3;
+  steht nur ein Preis da, ist es Zustand 1.
+- Steht ein Preis direkt in der Verlagszeile, ist das ein Eintrag ohne Nummer.
+- Kästen mit dem Wort "Hinweis" sind Anmerkungen. Verweise mit Pfeil auf andere Serien ohne Preis sind keine Einträge.
+
+Felder je Eintrag:
+- serie: Haupttitel wie gedruckt; gilt für alle folgenden Zeilen bis zum nächsten Haupttitel. Zeilen vor dem ersten
+  Haupttitel dieser Seite gehören zu einer Serie von der vorigen Seite: dort serie = null, ebenso verlag, format und
+  erschienen, sofern sie nicht auf dieser Seite stehen.
+- verlag: Verlag mit Ort, ohne Formatkürzel. format: das Formatkürzel. erschienen: Erscheinungszeit wie gedruckt.
+- titel: Band- oder Zusatztitel der Zeile, falls vorhanden, sonst null.
+- nr_text: Nummer oder Bereich genau wie gedruckt (z. B. "1-12", "(3)", "42/1-42/2", "Sonderheft 2"), sonst "".
+- nr_von, nr_bis: nur wenn eindeutig ganze Zahlen: "1-12" ergibt 1 und 12, "(3)" und "3" ergeben 3 und 3. Sonst null.
+- jahrgang: bei nach Jahren gegliederten Listen (z. B. "1958: 1-52") das Jahr, sonst null.
+- z1, z2, z3: Preise in Euro als Zahl (160,00 wird 160.0). Fehlende Preise null.
+- Felder ohne Wert lässt du weg (nur nr_text ist immer da).
+- zuschlag: Aufpreise wie "+10,00" mit ihrer Bezeichnung (z. B. "Beilage +10,00"). Eine reine Aufpreiszeile ist ein
+  eigener Eintrag mit z1 = null.
+- hinweis: der Text eines Hinweis-Kastens beim Eintrag davor, sonst null.
+- seite (oben): die gedruckte Seitenzahl im Kreis am Seitenrand, sonst null.
+
+Regeln: Nichts erfinden, nichts schätzen, jede Zahl genau wie gedruckt übernehmen. Ist eine Zeile unleserlich, gib sie
+mit hinweis "unleserlich" aus, statt zu raten. Keine Zeile auslassen, keine doppelt ausgeben."""
+
+
+def build_request(page: int, images: list[bytes]) -> dict:
+    """One batch request: the six crops of a page, then the instructions; answer as JSON per SCHEMA."""
+    from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
+    from anthropic.types.messages.batch_create_params import Request
+
+    content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                            "data": base64.standard_b64encode(img).decode()}} for img in images]
+    content.append({"type": "text", "text": PROMPT})
+    return Request(custom_id=f"s{page:03d}", params=MessageCreateParamsNonStreaming(
+        model=MODEL, max_tokens=32000, messages=[{"role": "user", "content": content}],
+        output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}}))
+
+
+def _batches() -> list[dict]:
+    f = ARBEIT / "batches.json"
+    return json.loads(f.read_text()) if f.exists() else []
+
+
+def _save_batches(batches: list[dict]) -> None:
+    (ARBEIT / "batches.json").write_text(json.dumps(batches, indent=1))
+
+
+def cmd_senden(args) -> None:
+    import anthropic
+
+    batches = _batches()
+    pending = {p for b in batches if not b.get("geholt") for p in b["seiten"]}
+    pages = [int(d.name[1:]) for d in sorted(ARBEIT.glob("s[0-9][0-9][0-9]"))
+             if (d / "6.jpg").exists() and not (d / "ohne_preise").exists() and not (d / "claude.json").exists()
+             and int(d.name[1:]) not in pending]
+    client = anthropic.Anthropic()
+    while pages:
+        chunk, requests, size = [], [], 0
+        while pages and len(chunk) < BATCH_PAGES:
+            images = [(page_dir(pages[0]) / f"{i}.jpg").read_bytes() for i in range(1, 7)]
+            if chunk and size + sum(map(len, images)) * 4 // 3 > BATCH_BYTES:
+                break
+            size += sum(map(len, images)) * 4 // 3
+            chunk.append(pages.pop(0))
+            requests.append(build_request(chunk[-1], images))
+        batch = client.messages.batches.create(requests=requests)
+        batches.append({"id": batch.id, "seiten": chunk, "geholt": False})
+        _save_batches(batches)
+        print(f"Batch {batch.id}: {len(chunk)} Seiten ({chunk[0]}-{chunk[-1]}), ca. {size // 1_000_000} MB")
+
+
+def cmd_holen(args) -> None:
+    import anthropic
+
+    client = anthropic.Anthropic()
+    batches = _batches()
+    for b in batches:
+        if b.get("geholt"):
+            continue
+        while (status := client.messages.batches.retrieve(b["id"]).processing_status) != "ended":
+            if not args.warten:
+                print(f"Batch {b['id']}: {status}")
+                break
+            time.sleep(60)
+        else:
+            failed = []
+            for r in client.messages.batches.results(b["id"]):
+                page = int(r.custom_id[1:])
+                if r.result.type != "succeeded":
+                    failed.append(f"{page} ({r.result.type})")
+                    continue
+                msg = r.result.message
+                text = next((c.text for c in msg.content if c.type == "text"), "")
+                try:
+                    json.loads(text)
+                except json.JSONDecodeError:
+                    failed.append(f"{page} (stop_reason {msg.stop_reason}, kein gültiges JSON)")
+                    continue
+                (page_dir(page) / "claude.json").write_text(text, encoding="utf-8")
+                (page_dir(page) / "usage.json").write_text(json.dumps(
+                    {"input_tokens": msg.usage.input_tokens, "output_tokens": msg.usage.output_tokens}))
+            b["geholt"] = True
+            _save_batches(batches)
+            print(f"Batch {b['id']}: fertig" + (f", fehlgeschlagen: {', '.join(failed)} (neu: senden)" if failed else ""))
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -138,6 +275,10 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--bis", type=int, default=768)
     b.add_argument("--seiten", help="comma-separated printed page numbers, overrides --von/--bis")
     b.set_defaults(func=cmd_bilder)
+    sub.add_parser("senden", help="send pages without an answer as Claude batches").set_defaults(func=cmd_senden)
+    h = sub.add_parser("holen", help="fetch finished batch results")
+    h.add_argument("--warten", action="store_true", help="poll every 60 s until all batches have ended")
+    h.set_defaults(func=cmd_holen)
     args = p.parse_args(argv)
     args.func(args)
 

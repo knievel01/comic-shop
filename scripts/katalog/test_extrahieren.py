@@ -1,6 +1,6 @@
 from collections import Counter
 
-from extrahieren import catalog_page, column_boxes, price_tokens
+from extrahieren import SCHEMA, build_request, catalog_page, column_boxes, price_tokens
 
 GUTTERS = [(280, 330), (560, 610)]
 
@@ -37,3 +37,13 @@ def test_column_boxes_split_at_gutters():
 def test_column_boxes_falls_back_to_thirds_without_gutters():
     boxes = column_boxes([(0, 0, 900, 10)], 900, 1200)
     assert [b[0] for b in boxes[::2]] == [0, 300, 600] and boxes[0][3] == 600
+
+
+def test_build_request_has_six_images_and_schema():
+    req = build_request(86, [b"jpg"] * 6)
+    blocks = req["params"]["messages"][0]["content"]
+    assert req["custom_id"] == "s086" and [b["type"] for b in blocks].count("image") == 6
+    assert blocks[-1]["type"] == "text" and req["params"]["model"] == "claude-opus-5-5"
+    assert req["params"]["output_config"]["format"]["type"] == "json_schema"
+    assert req["params"]["output_config"]["effort"] == "low"
+    assert SCHEMA["properties"]["zeilen"]["items"]["required"] == ["nr_text"]  # nulls may be left out
