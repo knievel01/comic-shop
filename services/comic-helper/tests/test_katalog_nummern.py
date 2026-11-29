@@ -37,3 +37,8 @@ def test_unreadable_numbers_are_none():
 def test_model_range_is_the_fallback_and_huge_ranges_are_unreadable():
     assert x("Nr. eins bis drei", 1, 3) == [(None, 1), (None, 2), (None, 3)]
     assert x("1-100000") is None and x("?", 1, 10**9) is None
+
+
+def test_volume_prefix_before_a_year_list():
+    assert x("1. Jg. 1972: 26-28, 51") == [(1972, 26), (1972, 27), (1972, 28), (1972, 51)]
+    assert x("2. Jg. 1973: 1-2 (Mini-FF)") == [(1973, 1), (1973, 2)]

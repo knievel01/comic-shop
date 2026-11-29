@@ -95,7 +95,8 @@ def expand_issues(nr_text: str | None, nr_von: int | None, nr_bis: int | None,
                   jahrgang: int | None) -> list[tuple[int | None, int | None]] | None:
     """(jahrgang, nr) for every issue a printed catalog line covers; [(jahrgang, None)] without a number,
     None if the line has a number we cannot read ("3211-A.3B", "35/49") - such lines never match an issue."""
-    text = (nr_text or "").strip()
+    text = COMMENT.sub("", (nr_text or "")).strip()
+    text = re.sub(r"^\d+\.\s*Jg\.\s*(?=(?:18|19|20)\d\d\s*:)", "", text)  # "1. Jg. 1972: 26-47"
     if YEAR_LIST.match(text):
         pairs = []
         for part in filter(None, (p.strip() for p in text.split(";"))):
@@ -105,7 +106,6 @@ def expand_issues(nr_text: str | None, nr_von: int | None, nr_bis: int | None,
                 return None
             pairs += [(int(year), n) for n in found]
         return pairs
-    text = COMMENT.sub("", text).strip()
     for prefix in PREFIXES:
         text = prefix.sub("", text)
     text = VARIANT.sub("", text).strip()
