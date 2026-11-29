@@ -332,3 +332,10 @@ def test_each_find_records_how_it_was_settled():
     finds = [dict(PREIS), dict(PREIS), gap]
     apply_verdicts(page_rows(), finds, {0: ans("2", 45.0, 18.0, 9.0), 1: ans("2", 1.0), 2: ans("1a", 25.0)}, unconfirmed={1})
     assert [f["ergebnis"] for f in finds] == ["bestaetigt", "offen", "nachgetragen"]
+
+
+def test_column_edge_is_where_the_prices_of_that_column_end():
+    from extrahieren import column_edge
+    ocr = ("1100 100 1200 130\t400,00 160,00\n1100 140 1366 170\t800,00 320,00 160,00\n"
+           "1250 180 1366 210\t5,00\n1800 180 1934 210\t3,50\n")
+    assert column_edge(1200, ocr) == 1366 and column_edge(1934, ocr) == 1934

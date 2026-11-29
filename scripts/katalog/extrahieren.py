@@ -294,6 +294,8 @@ SCHIRI_PROMPT = """Das Bild ist ein Ausschnitt aus dem Allgemeinen Deutschen Com
 - z1, z2, z3: die Preise rechts in Euro für Zustand 1, 2 und 3, von links nach rechts. Fehlende Spalten null.
 - zuschlag: ein Zuschlag in dieser Zeile wie "+10,00 Beilage", sonst null.
 - serie: der nächste farbige Serientitel über der Zeile, wenn er im Bild zu sehen ist, sonst null.
+- Beginnt der Eintrag schon in der Zeile darüber (Text umbrochen, Preise erst in der umrahmten Zeile), gehören
+  Nummer und Titel aus der Zeile darüber dazu.
 - lesbar: false, wenn die Zeile abgeschnitten ist oder die Preise nicht sicher zu lesen sind. Nicht raten."""
 
 
@@ -304,6 +306,12 @@ def _schiri_prompt(find: dict, rows: list[dict]) -> str:
     line = " ".join(filter(None, [r.get("nr_text"), r.get("titel")])) or "ohne Nummer"
     return SCHIRI_PROMPT.replace("Lies nur die rot umrahmte Zeile.",
                                  f"Im rot umrahmten Bereich steht die Zeile „{line}“. Lies nur diese Zeile.")
+
+
+def column_edge(x1: int, ocr_text: str) -> int:
+    """Right edge of the column a price ending at x1 is in: prices are right-aligned there (Vision may miss the last)."""
+    edges = [b[2] for line in _ocr_token_lines(ocr_text) for _, b in line]
+    return max((e for e in edges if x1 - 30 <= e <= x1 + 320), default=x1)
 
 
 def schiri_crop(box: tuple[int, int, int, int], size: tuple[int, int]):
@@ -327,26 +335,37 @@ def cmd_schiri_senden(args) -> None:
 
     where = {catalog_page(pdf.name, n): (pdf, n) for pdf in sorted(Path(args.pdf_dir).glob("Seite *.pdf"))
              for n in range(1, _pdf_pages(pdf) + 1)}
-    requests, size = [], 0
+    requests, size, again = [], 0, {}
+    if args.nochmal_offen:
+        with open(ARBEIT / "schiri-ergebnis.csv", encoding="utf-8") as f:
+            for x in csv.DictReader(f):
+                if x["ergebnis"] == "offen" and x["art"] in args.nochmal_offen.split(","):
+                    again.setdefault(int(x["seite"]), set()).add(int(x["nr"]))
     for d in sorted(ARBEIT.glob("s[0-9][0-9][0-9]")):
         page = int(d.name[1:])
         if not (d / "claude.json").exists() or (args.seiten and page not in args.seiten):
             continue
         old = json.loads((d / "schiri.json").read_text()) if (d / "schiri.json").exists() else []
-        if any(f["art"] == "ohne_ocr" for f in old):
-            continue  # this page is done
         rows = json.loads((d / "claude.json").read_text(encoding="utf-8"))["zeilen"]
-        fresh = [f for f in discrepancies(rows, (d / "ocr.txt").read_text(encoding="utf-8")) if f["box"]]
-        # earlier runs kept their numbering (answers refer to it), new kinds of finds are appended
-        finds = old + [f for f in fresh if f["art"] == "ohne_ocr"] if old else fresh
-        if len(finds) == len(old):
+        ocr = (d / "ocr.txt").read_text(encoding="utf-8")
+        if args.nochmal_offen:  # read the open lines again (same numbers, the new answer replaces the old one)
+            finds, todo = old, again.get(page, set())
+        else:
+            if any(f["art"] == "ohne_ocr" for f in old):
+                continue  # this page is done
+            fresh = [f for f in discrepancies(rows, ocr) if f["box"]]
+            # earlier runs kept their numbering (answers refer to it), new kinds of finds are appended
+            finds = old + [f for f in fresh if f["art"] == "ohne_ocr"] if old else fresh
+            todo = set(range(len(old), len(finds)))
+        if not todo:
             continue
         img = _render(*where[page])
         (d / "schiri").mkdir(exist_ok=True)
         for k, f in enumerate(finds):
-            if k < len(old):
+            if k not in todo:
                 continue
-            crop, mark = schiri_crop(f["box"], img.size)
+            x0, y0, x1, y1 = f["box"]
+            crop, mark = schiri_crop((x0, y0, column_edge(x1, ocr), y1), img.size)
             part = img.crop(crop)
             ImageDraw.Draw(part).rectangle(mark, outline=(230, 0, 0), width=4)
             part.save(d / "schiri" / f"{k}.jpg", "JPEG", quality=85)
@@ -360,7 +379,7 @@ def cmd_schiri_senden(args) -> None:
                     {"type": "text", "text": _schiri_prompt(f, rows)}]}],
                 output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHIRI_SCHEMA}})})
         (d / "schiri.json").write_text(json.dumps(finds), encoding="utf-8")
-        print(f"S. {page}: {len(finds)} Stellen")
+        print(f"S. {page}: {len(todo)} Stellen")
     client, sent = anthropic.Anthropic(), []
     while requests:
         chunk, total = [], 0
@@ -806,6 +825,7 @@ def main(argv: list[str] | None = None) -> None:
     h.set_defaults(func=cmd_holen)
     sc = sub.add_parser("schiri-senden", help="third reading of every disagreeing line as a Claude batch")
     sc.add_argument("--pdf-dir", required=True)
+    sc.add_argument("--nochmal-offen", metavar="ARTEN", help="read open finds of these kinds again, e.g. preis,luecke")
     sc.add_argument("--seiten", type=lambda v: {int(x) for x in v.split(",")}, help="only these printed pages")
     sc.set_defaults(func=cmd_schiri_senden)
     sub.add_parser("pruefen", help="assemble rows, cross-check with the Vision text, write CSV").set_defaults(
