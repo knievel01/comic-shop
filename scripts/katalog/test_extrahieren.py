@@ -359,3 +359,10 @@ def test_a_gap_that_is_a_surcharge_claude_has_is_settled():
     finds = [gap]
     rows, open_ = apply_verdicts(rows, finds, {0: a}, unconfirmed=set())
     assert len(rows) == 4 and open_ == [] and finds[0]["ergebnis"] == "bestaetigt"
+
+
+def test_a_main_title_with_a_publisher_note_in_brackets_is_no_sub_series():
+    rows = assemble([(400, {"seite": 400, "zeilen": [row(serie="THE SPIDER KING", z1=5.0), row(serie="SPIDER-MAN (Panini)", z1=8.0),
+                                                     row(serie="Sonderband", z1=9.0)]})])
+    assert [(r["serie"], r["reihe"]) for r in rows] == [
+        ("THE SPIDER KING", None), ("SPIDER-MAN (Panini)", None), ("SPIDER-MAN (Panini)", "Sonderband")]

@@ -481,6 +481,12 @@ def section(page: int) -> str:
     return next(name for last, name in SECTIONS if page <= last)
 
 
+def _capitals(title: str) -> bool:
+    """Main titles are printed in capitals; a note in brackets may not be ("SPIDER-MAN (Panini)", "ZACK (ab 1999)")."""
+    bare = re.sub(r"\([^)]*\)", "", title)
+    return bare.upper() == bare and any(c.isalpha() for c in bare)
+
+
 def assemble(pages: list[tuple[int, dict]]) -> list[dict]:
     """Rows of all pages in order; rows without a series continue the series (and its publisher) before them.
 
@@ -501,7 +507,7 @@ def assemble(pages: list[tuple[int, dict]]) -> list[dict]:
                 r["serie"], r["reihe"] = last.get("serie"), last.get("reihe")
                 for c in CARRY:
                     r[c] = r[c] or last.get(c)
-            elif r["serie"] != r["serie"].upper():
+            elif not _capitals(r["serie"]):
                 # main titles are printed in capitals, headings in mixed case are sub-series of the last main title
                 if main:
                     r["serie"], r["reihe"] = main, r["serie"]
