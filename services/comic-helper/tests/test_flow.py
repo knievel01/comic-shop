@@ -241,7 +241,7 @@ def test_full_lifecycle(env):
     # Shopify, idempotent
     r = c.post(f"/api/scans/{cid}/shopify", headers=H).json()
     sku = r["sku"]
-    assert sku == "11000" and r["exemplar"] == "a" and r["created"]       # the shop's running number, ADR-0012
+    assert sku == "cmx-11000" and r["exemplar"] == "a" and r["created"]       # the shop's running number, ADR-0012
     assert c.post(f"/api/scans/{cid}/shopify", headers=H).json()["created"] is False
     product = env.shop.products["asterix-12-ehapa"]
     assert [(v["sku"], v["price"], v["qty"]) for v in product["variants"]] == [(sku, "5.99", 1)]
@@ -319,7 +319,7 @@ def test_sku_nummern_laufen_hoch_und_bleiben_beim_erneuten_bestaetigen(env):
     d = env.store.read_json(f"eingang/{ids[0]}.json")["entscheidung"]
     assert (d["sku_nummer"], d["lagerposition"]) == (11000, "Regal2/Fach1")   # same number, new position
     assert not env.store.exists("skunummern/00011002")
-    assert [c.post(f"/api/scans/{i}/shopify", headers=H).json()["sku"] for i in ids] == ["11000", "11001"]
+    assert [c.post(f"/api/scans/{i}/shopify", headers=H).json()["sku"] for i in ids] == ["cmx-11000", "cmx-11001"]
 
 
 def test_altfall_ohne_nummer_behaelt_die_lange_sku(env):
@@ -668,7 +668,7 @@ def test_lot_from_upload_to_shopify(env, monkeypatch):
     assert d["preis"]["faktor"] == 0.5333 and d["preis"]["final"] == 7.99   # 10 x 0.5333 x 1.5 = 8.00
 
     sku = c.post(f"/api/scans/{cid}/shopify", headers=H).json()["sku"]
-    assert sku == "11000"
+    assert sku == "cmx-11000"
     product = env.shop.products["asterix-12-ehapa"]
     variant = product["variants"][0]
     assert variant["qty"] == 20 and variant["price"] == "7.99"
