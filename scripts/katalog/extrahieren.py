@@ -6,12 +6,14 @@ Runs on the Mac (Apple Vision needs macOS). All data stays in scripts/katalog/ar
     python scripts/katalog/extrahieren.py bilder --pdf-dir "/Users/roman/Documents/Comic Katalog" --seiten 86,90
     ANTHROPIC_API_KEY=... python scripts/katalog/extrahieren.py senden
     ANTHROPIC_API_KEY=... python scripts/katalog/extrahieren.py holen --warten
+    python scripts/katalog/extrahieren.py pruefen     # -> arbeit/eintraege.csv, arbeit/pruefliste.csv
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import csv
 import json
 import re
 import subprocess
@@ -266,6 +268,84 @@ def cmd_holen(args) -> None:
             print(f"Batch {b['id']}: fertig" + (f", fehlgeschlagen: {', '.join(failed)} (neu: senden)" if failed else ""))
 
 
+AUSGABE = 2027
+SECTIONS = [(97, "vorkrieg"), (626, "nachkrieg"), (731, "manga"), (745, "werbecomics"),
+            (759, "sekundaerliteratur"), (10_000, "sammelmappen")]
+CARRY = ("verlag", "format", "erschienen")
+CSV_COLUMNS = ["ausgabe", "seite", "abschnitt", "serie", "verlag", "format", "erschienen", "jahrgang",
+               "nr_von", "nr_bis", "nr_text", "titel", "z1", "z2", "z3", "zuschlag", "hinweis"]
+BATCH_USD_PER_MTOK = (2.0, 10.0)  # Opus 5.5 batch price (input, output)
+
+
+def section(page: int) -> str:
+    return next(name for last, name in SECTIONS if page <= last)
+
+
+def assemble(pages: list[tuple[int, dict]]) -> list[dict]:
+    """Rows of all pages in order; rows without a series continue the series (and its publisher) before them."""
+    rows, last = [], {}
+    for page, answer in pages:
+        for z in answer["zeilen"]:
+            r = {c: z.get(c) for c in CSV_COLUMNS}
+            if not r["serie"]:
+                r["serie"] = last.get("serie")
+                for c in CARRY:
+                    r[c] = r[c] or last.get(c)
+            r.update(ausgabe=AUSGABE, seite=page, abschnitt=section(page))
+            rows.append(r)
+            last = r
+    return rows
+
+
+def _fmt(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",")
+
+
+def cross_check(page: int, rows: list[dict], ocr_text: str, printed: int | None) -> list[dict]:
+    """Findings where Claude's numbers and the Vision text of the same page disagree."""
+    claude = Counter()
+    found = []
+    for r in rows:
+        claude.update(_fmt(r[k]) for k in ("z1", "z2", "z3") if r.get(k) is not None)
+        claude.update(price_tokens(r.get("zuschlag") or ""))
+        z = [r.get(k) for k in ("z1", "z2", "z3")]
+        if any(a is not None and b is not None and a < b for a, b in zip(z, z[1:])):
+            found.append({"seite": page, "art": "reihenfolge", "wert": " / ".join(_fmt(x) for x in z if x is not None)})
+    ocr = price_tokens(ocr_text)
+    found += [{"seite": page, "art": "nur_claude", "wert": v} for v in sorted((claude - ocr).elements())]
+    found += [{"seite": page, "art": "nur_ocr", "wert": v} for v in sorted((ocr - claude).elements())]
+    if printed is not None and printed != page:
+        found.append({"seite": page, "art": "seitenzahl", "wert": str(printed)})
+    return found
+
+
+def cmd_pruefen(args) -> None:
+    pages, findings, tokens = [], [], [0, 0]
+    for d in sorted(ARBEIT.glob("s[0-9][0-9][0-9]")):
+        if not (d / "claude.json").exists():
+            continue
+        page, answer = int(d.name[1:]), json.loads((d / "claude.json").read_text(encoding="utf-8"))
+        pages.append((page, answer))
+        findings += cross_check(page, answer["zeilen"], (d / "ocr.txt").read_text(encoding="utf-8"), answer.get("seite"))
+        usage = json.loads((d / "usage.json").read_text())
+        tokens[0] += usage["input_tokens"]
+        tokens[1] += usage["output_tokens"]
+    rows = assemble(pages)
+    with open(ARBEIT / "eintraege.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, CSV_COLUMNS)
+        w.writeheader()
+        w.writerows(rows)
+    with open(ARBEIT / "pruefliste.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, ["seite", "art", "wert"])
+        w.writeheader()
+        w.writerows(findings)
+    usd = sum(t * p / 1e6 for t, p in zip(tokens, BATCH_USD_PER_MTOK))
+    by_kind = Counter(f["art"] for f in findings)
+    print(f"{len(pages)} Seiten, {len(rows)} Zeilen, Befunde: {dict(by_kind) or 'keine'}")
+    print(f"Tokens {tokens[0]} ein / {tokens[1]} aus, Kosten {usd:.2f} USD ({usd / max(len(pages), 1):.3f} USD je Seite)")
+    print(f"-> {ARBEIT / 'eintraege.csv'}, {ARBEIT / 'pruefliste.csv'}")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -279,6 +359,8 @@ def main(argv: list[str] | None = None) -> None:
     h = sub.add_parser("holen", help="fetch finished batch results")
     h.add_argument("--warten", action="store_true", help="poll every 60 s until all batches have ended")
     h.set_defaults(func=cmd_holen)
+    sub.add_parser("pruefen", help="assemble rows, cross-check with the Vision text, write CSV").set_defaults(
+        func=cmd_pruefen)
     args = p.parse_args(argv)
     args.func(args)
 

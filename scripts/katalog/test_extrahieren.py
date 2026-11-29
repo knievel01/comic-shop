@@ -1,6 +1,6 @@
 from collections import Counter
 
-from extrahieren import SCHEMA, build_request, catalog_page, column_boxes, price_tokens
+from extrahieren import SCHEMA, assemble, build_request, catalog_page, column_boxes, cross_check, price_tokens, section
 
 GUTTERS = [(280, 330), (560, 610)]
 
@@ -47,3 +47,34 @@ def test_build_request_has_six_images_and_schema():
     assert req["params"]["output_config"]["format"]["type"] == "json_schema"
     assert req["params"]["output_config"]["effort"] == "low"
     assert SCHEMA["properties"]["zeilen"]["items"]["required"] == ["nr_text"]  # nulls may be left out
+
+
+def row(**kw):
+    return {"nr_text": "", **kw}
+
+
+def test_section_by_page():
+    assert [section(p) for p in (86, 98, 626, 627, 745, 759, 768)] == [
+        "vorkrieg", "nachkrieg", "nachkrieg", "manga", "werbecomics", "sekundaerliteratur", "sammelmappen"]
+
+
+def test_assemble_carries_series_across_pages():          # Review Focus 1
+    rows = assemble([(120, {"seite": 120, "zeilen": [row(serie="MICKY MAUS", verlag="Ehapa")]}),
+                     (121, {"seite": 121, "zeilen": [row(nr_text="13-20"), row(serie="MINI", nr_text="1")]})])
+    assert rows[1]["serie"] == "MICKY MAUS" and rows[1]["verlag"] == "Ehapa" and rows[1]["abschnitt"] == "nachkrieg"
+    assert rows[1]["seite"] == 121 and rows[1]["ausgabe"] == 2027
+    assert rows[2]["serie"] == "MINI" and rows[2]["verlag"] is None  # a new series does not inherit the publisher
+
+
+def test_cross_check_reports_invented_and_missing_prices():
+    found = cross_check(86, [row(z1=160.0, z2=100.0, z3=61.0)], "160,00 100,00 60,00 45,00", 86)
+    assert {(f["art"], f["wert"]) for f in found} == {("nur_claude", "61,00"), ("nur_ocr", "60,00"), ("nur_ocr", "45,00")}
+
+
+def test_cross_check_counts_surcharges_and_thousands():
+    assert cross_check(86, [row(z1=2200.0, zuschlag="Beilage +10,00")], "2.200,00 +10,00", 86) == []
+
+
+def test_cross_check_flags_wrong_order_and_page_number():
+    found = cross_check(86, [row(z1=10.0, z2=20.0)], "10,00 20,00", 87)
+    assert {f["art"] for f in found} == {"reihenfolge", "seitenzahl"}
