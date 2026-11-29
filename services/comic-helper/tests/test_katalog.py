@@ -2,7 +2,7 @@ import logging
 
 import psycopg
 
-from comic_helper.katalog import series_key, suggest
+from comic_helper.katalog import issue_numbers, series_key, suggest
 
 CFG = {"katalog": {"mindest_aehnlichkeit": 0.8}}
 
@@ -14,7 +14,8 @@ def prop(titel, ausgabe, jahr, verlag=""):
 def e(serie, nr_von=None, nr_bis=None, z1=None, seite=100, jahrgang=None, verlag=None, nr_text=None, titel=None):
     if nr_text is None:
         nr_text = "" if nr_von is None else f"{nr_von}-{nr_bis}" if nr_bis and nr_bis != nr_von else str(nr_von)
-    return {"ausgabe": 2027, "seite": seite, "serie": serie, "serie_key": series_key(serie), "verlag": verlag,
+    return {"ausgabe": 2027, "seite": seite, "serie": serie, "serie_key": series_key(serie), "reihe": None,
+            "verlag": verlag,
             "jahrgang": jahrgang, "nr_von": nr_von, "nr_bis": nr_bis, "nr_text": nr_text, "titel": titel, "z1": z1}
 
 
@@ -93,3 +94,25 @@ def test_suggest_prefers_plain_issue_over_variant():
     hint = suggest(prop("Firestorm", "1", None), CFG, fake(
         e("FIRESTORM", 1, 1, z1=30, titel="VC (CA 2012, 222 Ex.)"), e("FIRESTORM", 1, 3, z1=20)))
     assert hint["basis_z1"] == 20.0 and hint["alternativen"][0]["basis_z1"] == 30.0
+
+
+def test_issue_numbers_from_printed_text_when_range_missing():
+    assert issue_numbers(e("X", nr_text="1, 5-7")) == {1, 5, 6, 7}
+    assert issue_numbers(e("X", nr_text="SC: (1)")) == {1} and issue_numbers(e("X", nr_text="HC: 2-4 VC")) == {2, 3, 4}
+    assert issue_numbers(e("X", nr_text="1930: 14, 16")) == set() and issue_numbers(e("X", nr_text="Sonderheft")) == set()
+    assert issue_numbers(e("X", 3, 5)) == {3, 4, 5}
+
+
+def test_suggest_matches_issue_from_printed_text():
+    hint = suggest(prop("Marvel Now!", "3", None), CFG, fake(e("Marvel Now!", z1=12, nr_text="SC: 1-2"),
+                                                             e("Marvel Now!", z1=14, nr_text="SC: 3-4")))
+    assert hint["basis_z1"] == 14.0
+    assert suggest(prop("Marvel Now!", "", None), CFG, fake(e("Marvel Now!", z1=12, nr_text="SC: 1-2"),
+                                                            e("Marvel Now!", z1=14, nr_text="SC: 3-4"))) is None
+
+
+def test_suggest_ranks_sub_series_by_subtitle():
+    entries = (e("MASTERS OF THE UNIVERSE", 1, 4, z1=5), dict(e("MASTERS OF THE UNIVERSE", 1, 4, z1=9), reihe="Revelation"))
+    with_sub = suggest(dict(prop("Masters of the Universe", "2", None), untertitel="Revelation"), CFG, fake(*entries))
+    without = suggest(prop("Masters of the Universe", "2", None), CFG, fake(*entries))
+    assert with_sub["basis_z1"] == 9.0 and "Revelation" in with_sub["hinweis"] and without["basis_z1"] == 5.0

@@ -78,3 +78,14 @@ def test_cross_check_counts_surcharges_and_thousands():
 def test_cross_check_flags_wrong_order_and_page_number():
     found = cross_check(86, [row(z1=10.0, z2=20.0)], "10,00 20,00", 87)
     assert {f["art"] for f in found} == {"reihenfolge", "seitenzahl"}
+
+
+def test_assemble_puts_mixed_case_headings_under_their_main_title():
+    rows = assemble([(400, {"seite": 400, "zeilen": [row(serie="MASTERS OF THE UNIVERSE", verlag="Ehapa", z1=5.0),
+                                                     row(serie="Revelation", verlag="Panini", z1=9.0),
+                                                     row(nr_text="2", z1=8.0)]}),
+                     (401, {"seite": 401, "zeilen": [row(serie="Masterverse", z1=7.0), row(serie="MATADOR", z1=3.0)]})])
+    assert [(r["serie"], r["reihe"]) for r in rows] == [
+        ("MASTERS OF THE UNIVERSE", None), ("MASTERS OF THE UNIVERSE", "Revelation"),
+        ("MASTERS OF THE UNIVERSE", "Revelation"), ("MASTERS OF THE UNIVERSE", "Masterverse"), ("MATADOR", None)]
+    assert rows[2]["verlag"] == "Panini"

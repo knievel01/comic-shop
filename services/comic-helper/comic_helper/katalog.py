@@ -19,7 +19,11 @@ log = logging.getLogger(__name__)
 
 ARTICLE = re.compile(r"^(der|die|das|ein|eine|the|le|la|les|el|il) ")
 SERIES_TTL_S = 24 * 3600
-COLUMNS = "ausgabe, seite, serie, serie_key, verlag, jahrgang, nr_von, nr_bis, nr_text, titel, z1"
+PREFIX = re.compile(r"^(SC|HC|Bd\.?|Nr\.?|Heft)\s*:?\s*", re.I)
+NUMBER = r"\(?\d+\)?(?:\s*[-–]\s*\(?\d+\)?)?"
+NUMBER_LIST = re.compile(rf"^{NUMBER}(?:\s*,\s*{NUMBER})*$")
+MAX_RANGE = 2000
+COLUMNS = "ausgabe, seite, serie, serie_key, reihe, verlag, jahrgang, nr_von, nr_bis, nr_text, titel, z1"
 
 
 def series_key(text: str) -> str:
@@ -59,6 +63,22 @@ class Catalog:
                                 "AND ausgabe = (SELECT max(ausgabe) FROM eintrag)", keys).fetchall()
 
 
+def issue_numbers(entry: dict) -> set[int]:
+    """Issue numbers an entry covers: nr_von..nr_bis, else read from the printed text ("1, 5-7", "SC: (1)", "2-4 VC")."""
+    if entry["nr_von"] is not None:
+        return set(range(entry["nr_von"], (entry["nr_bis"] or entry["nr_von"]) + 1))
+    text = PREFIX.sub("", (entry["nr_text"] or "").strip())
+    text = re.sub(r"\s+VC$", "", text)
+    if not NUMBER_LIST.match(text):
+        return set()  # e.g. "1930: 14, 16" (by year) or "Sonderheft"
+    numbers: set[int] = set()
+    for part in text.split(","):
+        bounds = [int(b) for b in re.findall(r"\d+", part)]
+        if bounds[-1] - bounds[0] <= MAX_RANGE:
+            numbers.update(range(bounds[0], bounds[-1] + 1))
+    return numbers
+
+
 def _ratio(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, a, b).ratio()
 
@@ -73,15 +93,20 @@ def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
     entries = [x for x in catalog.entries(candidates) if x["z1"] is not None]
     issue = str(proposal.get("ausgabe") or "")
     if issue.isdigit():
-        n = int(issue)
-        entries = [x for x in entries if x["nr_von"] is not None and x["nr_von"] <= n <= (x["nr_bis"] or x["nr_von"])]
+        entries = [x for x in entries if int(issue) in issue_numbers(x)]
     else:
         per_series: dict[str, int] = {}
         for x in entries:
             per_series[x["serie_key"]] = per_series.get(x["serie_key"], 0) + 1
-        entries = [x for x in entries if x["nr_von"] is None or per_series[x["serie_key"]] == 1]
+        entries = [x for x in entries if not issue_numbers(x) or per_series[x["serie_key"]] == 1]
     verlag, jahr = series_key(proposal.get("verlag") or ""), proposal.get("jahr")
+    sub = series_key(proposal.get("untertitel") or "")
+
+    def sub_series(x: dict) -> float:  # sub-series (reihe) vs. recognized subtitle; without subtitle the main series
+        return _ratio(sub, series_key(x["reihe"] or "")) if sub else float(x["reihe"] is None)
+
     entries.sort(key=lambda x: (-_ratio(key, x["serie_key"]),
+                                -sub_series(x),
                                 not (x["jahrgang"] is not None and x["jahrgang"] == jahr),
                                 -_ratio(verlag, series_key(x["verlag"] or "")) if verlag else 0,
                                 x["titel"] is not None,  # the plain issue before variants (VC, Nullnummer, ...)
@@ -90,7 +115,7 @@ def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
 
 
 def _describe(x: dict) -> str:
-    parts = [f"Katalog {x['ausgabe']}, S. {x['seite']}: {x['serie']}"]
+    parts = [f"Katalog {x['ausgabe']}, S. {x['seite']}: {x['serie']}" + (f" – {x['reihe']}" if x["reihe"] else "")]
     parts += [p for p in (x["verlag"], f"Nr. {x['nr_text']}" if x["nr_text"] else "", x["titel"]) if p]
     return " · ".join(parts) + (f" ({x['jahrgang']})" if x["jahrgang"] else "")
 

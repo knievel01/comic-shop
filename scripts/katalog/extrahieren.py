@@ -272,7 +272,7 @@ AUSGABE = 2027
 SECTIONS = [(97, "vorkrieg"), (626, "nachkrieg"), (731, "manga"), (745, "werbecomics"),
             (759, "sekundaerliteratur"), (10_000, "sammelmappen")]
 CARRY = ("verlag", "format", "erschienen")
-CSV_COLUMNS = ["ausgabe", "seite", "abschnitt", "serie", "verlag", "format", "erschienen", "jahrgang",
+CSV_COLUMNS = ["ausgabe", "seite", "abschnitt", "serie", "reihe", "verlag", "format", "erschienen", "jahrgang",
                "nr_von", "nr_bis", "nr_text", "titel", "z1", "z2", "z3", "zuschlag", "hinweis"]
 BATCH_USD_PER_MTOK = (2.0, 10.0)  # Opus 5.5 batch price (input, output)
 
@@ -282,15 +282,21 @@ def section(page: int) -> str:
 
 
 def assemble(pages: list[tuple[int, dict]]) -> list[dict]:
-    """Rows of all pages in order; rows without a series continue the series (and its publisher) before them."""
+    """Rows of all pages in order; rows without a series continue the series (and its publisher) before them.
+
+    Mixed-case headings ("Revelation" under "MASTERS OF THE UNIVERSE") become `reihe` of the main title.
+    """
     rows, last = [], {}
     for page, answer in pages:
         for z in answer["zeilen"]:
             r = {c: z.get(c) for c in CSV_COLUMNS}
             if not r["serie"]:
-                r["serie"] = last.get("serie")
+                r["serie"], r["reihe"] = last.get("serie"), last.get("reihe")
                 for c in CARRY:
                     r[c] = r[c] or last.get(c)
+            elif r["serie"] != r["serie"].upper() and last.get("serie"):
+                # main titles are printed in capitals, headings in mixed case are sub-series of the last main title
+                r["serie"], r["reihe"] = last["serie"], r["serie"]
             r.update(ausgabe=AUSGABE, seite=page, abschnitt=section(page))
             rows.append(r)
             last = r

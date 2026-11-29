@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "services" / "comic
 
 from comic_helper.katalog import series_key  # noqa: E402
 
-COLUMNS = ["ausgabe", "seite", "abschnitt", "serie", "serie_key", "verlag", "format", "erschienen", "jahrgang",
+COLUMNS = ["ausgabe", "seite", "abschnitt", "serie", "serie_key", "reihe", "verlag", "format", "erschienen", "jahrgang",
            "nr_von", "nr_bis", "nr_text", "titel", "z1", "z2", "z3", "zuschlag", "hinweis"]
 INTS = {"ausgabe", "seite", "jahrgang", "nr_von", "nr_bis"}
 PRICES = {"z1", "z2", "z3"}
@@ -35,7 +35,7 @@ DDL = [
     "DROP TABLE IF EXISTS eintrag",
     """CREATE TABLE eintrag (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), ausgabe smallint NOT NULL,
   seite smallint NOT NULL, abschnitt text NOT NULL, serie text NOT NULL, serie_key text NOT NULL,
-  verlag text, format text, erschienen text, jahrgang smallint, nr_von integer, nr_bis integer,
+  reihe text, verlag text, format text, erschienen text, jahrgang smallint, nr_von integer, nr_bis integer,
   nr_text text, titel text, z1 numeric(10,2), z2 numeric(10,2), z3 numeric(10,2), zuschlag text, hinweis text)""",
     "CREATE INDEX eintrag_serie_key ON eintrag (serie_key)",  # Aurora DSQL: CREATE INDEX ASYNC
 ]
