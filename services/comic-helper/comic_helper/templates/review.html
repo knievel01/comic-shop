@@ -242,14 +242,14 @@
     <section{{ sperre }} class="abschnitt raster preis">
       <h2>Preis</h2>
       {% set standard = cfg.get('standard_preisquelle', 'comicguide') %}
-      {% set prefill = preis_vorschlag and preis_vorschlag.quelle == standard %}
+      {% set prefill = preis_vorschlag and preis_vorschlag.quelle in (standard, 'katalog') %}
       <div class="row">
         <div><label>Preis Zustand 1 (€)</label>
           <input name="basis_z1" id="basis" inputmode="decimal"
             value="{% if v.preis is defined %}{{ '%.2f' % v.preis.basis_z1 }}{% elif prefill %}{{ '%.2f' % preis_vorschlag.basis_z1 }}{% endif %}"></div>
         <div><label>Quelle</label>
           <select name="preisquelle" id="quelle" title="Kein Comicguide-Eintrag? Gedruckten Katalog prüfen, Quelle „katalog“.">
-            {% set q = v.preis.quelle if v.preis is defined else standard %}
+            {% set q = v.preis.quelle if v.preis is defined else (preis_vorschlag.quelle if prefill else standard) %}
             {% for p in cfg.preisquellen %}<option {% if p == q %}selected{% endif %}>{{ p }}</option>{% endfor %}
           </select></div>
       </div>
@@ -257,7 +257,7 @@
         <a id="beleg-link" class="beleg-oeffnen" target="_blank" rel="noopener noreferrer" hidden>Beleg öffnen ↗</a></div>
       <input name="preis_beleg" id="beleg" type="url" maxlength="300" value="{{ v.preis.beleg if v.preis is defined and v.preis.beleg else (preis_vorschlag.beleg if prefill and preis_vorschlag.beleg else '') }}"
         placeholder="{{ links.get('Booklooker', 'https://…') }}">
-      {% if preis_vorschlag and preis_vorschlag.quelle != 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag {{ preis_vorschlag.quelle }}: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong>{% if preis_vorschlag.hinweis %}<br>{{ preis_vorschlag.hinweis }}{% endif %}</p>
+      {% if preis_vorschlag and preis_vorschlag.quelle != 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag {{ preis_vorschlag.quelle }}: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong>{% if preis_vorschlag.hinweis %}<br>{{ preis_vorschlag.hinweis }}{% endif %}</p>{% for a in preis_vorschlag.alternativen or [] %}<p class="links"><button type="button" class="link-knopf katalog-wahl" data-z1="{{ '%.2f' % a.basis_z1 }}">Übernehmen: {{ '%.2f' % a.basis_z1 }} €</button> <small>{{ a.hinweis }}</small></p>{% endfor %}
       {% elif preis_vorschlag %}<p class="vorschlag"><strong>Vorschlag aus Coverpreis: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong><br>{{ '%.2f' % v.coverpreis if v.coverpreis else '' }} {{ v.waehrung }} × {{ cfg.coverpreis.faktor }}, noch lieferbar{% if not prefill %}; Quelle „coverpreis“ wählen, um ihn zu übernehmen{% endif %}.</p>
       {% endif %}{% if side.get('preis_suche') and not (preis_vorschlag and preis_vorschlag.quelle == 'booklooker') %}<p class="vorschlag">Automatische Preissuche: keine passenden Angebote bei Booklooker/ZVAB gefunden. Bitte über die Links suchen.</p>{% endif %}{% if not gesperrt %}<p class="links"><button type="submit" form="preissuche" class="link-knopf">Preis automatisch neu suchen</button> <small>dauert etwa eine halbe Minute</small></p>{% endif %}<p class="links">Nachschlagen: {% for name, url in links.items() %}<a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>{% endfor %}</p>
       <div class="ergebnis"><div class="price burst" aria-live="polite"><span id="preis">?</span></div>
@@ -427,6 +427,12 @@ lager.addEventListener("input", () => { try { speicher?.setItem(LAGER, lager.val
 
 form.addEventListener("input", () => { update(); speichern(); });
 document.getElementById("quelle").addEventListener("change", update);
+for (const b of document.querySelectorAll(".katalog-wahl")) b.addEventListener("click", () => {  // other catalog hits
+  document.getElementById("quelle").value = "katalog";
+  const basis = document.getElementById("basis");
+  basis.value = b.dataset.z1;
+  basis.dispatchEvent(new Event("input", { bubbles: true }));
+});
 form.addEventListener("submit", e => {
   if (!zustaende().length) { e.preventDefault(); alert("Bitte einen Zustand wählen."); return; }
   speichern(true);

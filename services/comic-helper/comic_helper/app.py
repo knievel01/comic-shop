@@ -40,7 +40,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from PIL import Image
 
-from . import inhalt, marktpreis, pdf, pricing, recognition, report, statistik, storage
+from . import inhalt, katalog, marktpreis, pdf, pricing, recognition, report, statistik, storage
 from .config import Settings, pricing_config, settings
 from .shopify import Shopify, ShopifyError, product_handle
 from .storage import AKTIV, EINGANG, Store
@@ -138,6 +138,16 @@ def get_cfg() -> dict:
     return pricing_config()
 
 
+@lru_cache
+def _catalog(dsn: str) -> katalog.Catalog:
+    return katalog.Catalog(dsn)  # one object per DSN keeps the cached series list across requests
+
+
+def get_katalog(s: Settings = Depends(get_settings)) -> katalog.Catalog | None:
+    """Price catalog (ADR-0004 reference data); None without KATALOG_DSN, e.g. in production for now."""
+    return _catalog(s.katalog_dsn) if s.katalog_dsn else None
+
+
 def get_store() -> Store:
     return Store(_s3(), settings().s3_bucket)
 
@@ -195,7 +205,7 @@ def claim(limit: int = 10, store: Store = Depends(get_store), cfg: dict = Depend
 @app.post("/api/scans/{copy_id}/recognize", dependencies=[Depends(require_token)])
 def recognize(copy_id: str, store: Store = Depends(get_store), s: Settings = Depends(get_settings),
               cfg: dict = Depends(get_cfg), claude: anthropic.Anthropic = Depends(get_claude),
-              x_n8n_lauf: str = Header(default="")):
+              kat: katalog.Catalog | None = Depends(get_katalog), x_n8n_lauf: str = Header(default="")):
     _check_id(copy_id)
     started = _utc()
     t0 = time.monotonic()
@@ -246,7 +256,9 @@ def recognize(copy_id: str, store: Store = Depends(get_store), s: Settings = Dep
     ki_status = recognition.classify(confidence, float(cfg["konfidenz_schwelle"]))
     _step(store, key, "preissuche")
     price_usage: dict = {}
-    price_hint = marktpreis.suggest(claude, proposal, cfg, s.anthropic_model, usage_out=price_usage)
+    price_hint = katalog.suggest(proposal, cfg, kat)  # catalog first, the paid web search only without a hit
+    if price_hint is None and (cfg.get("marktpreis") or {}).get("automatisch", True):
+        price_hint = marktpreis.suggest(claude, proposal, cfg, s.anthropic_model, usage_out=price_usage)
     if price_hint is None and proposal["coverpreis"] and pricing.cover_rule_applies(
             proposal["waehrung"], proposal["jahr"], cfg):
         price_hint = {"basis_z1": pricing.base_from_cover_price(proposal["coverpreis"], cfg), "quelle": "coverpreis"}
@@ -263,7 +275,7 @@ def recognize(copy_id: str, store: Store = Depends(get_store), s: Settings = Dep
         "konfidenz": confidence,
         "ki_status": ki_status,
         "preis_vorschlag": price_hint,
-        "preis_suche": _utc(),
+        "preis_suche": _utc() if price_usage.get("attempts") else None,  # only when the web search ran
         "bilder_verfahren": verfahren,
         "bilder_drehung": [g if g in (90, 180, 270) else 0 for g in (result.cover_drehung, result.rueckseite_drehung)],
         "ki_roh": result.model_dump(),

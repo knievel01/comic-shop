@@ -40,6 +40,11 @@ die Trefferquote später auswerten lässt.
 > 1,0 (`aufschlag_je_quelle`), weil Angebote schon Endkundenpreise sind. Kein automatischer Abruf:
 > Booklooker sperrt Programme per `robots.txt`. Mit einer Comicguide-Lizenz wird per Folge-ADR auf `comicguide` umgestellt.
 >
+> **Preiskatalog (ADR-0011, ADR-0004):** Zuerst sucht der Dienst im gedruckten Comic-Preiskatalog 2027 (Datenbank
+> `katalog`, Laden mit `scripts/katalog/laden.py`). Ein Treffer füllt Z1 vor (Quelle `katalog`, Seite im Hinweis und in
+> der Notiz); weitere Treffer lassen sich per Knopf übernehmen. Erst ohne Treffer läuft die Websuche, und auch nur bei
+> `marktpreis.automatisch: true`. Derzeit nur in der Sandbox; in Produktion fehlt `KATALOG_DSN` (AWS-Plan geparkt).
+>
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte
 > Angebote bei Booklooker und ZVAB (der Dienst ruft die Seiten nicht selbst ab). Der **Median** der
 > gefundenen Preise (ohne Versand, mindestens 2 Angebote) füllt Preis, Beleg-Link und die Notiz vor.
@@ -60,7 +65,7 @@ die Trefferquote später auswerten lässt.
 - **Immer:** Direktlinks zu Comicguide, ZVAB, Booklooker und GCD mit Titel und Untertitel,
   auch bei Coverpreis-Vorschlag zur Kontrolle.
 - **Alle anderen:** Die Fachkraft trägt nur den Comicguide-Preis für Zustand 1 ein.
-- **Kein Comicguide-Eintrag:** gedruckten Katalog prüfen, Quelle `katalog`.
+- **Kein Comicguide-Eintrag:** gedruckten Katalog prüfen, Quelle `katalog` (wo die Katalog-DB läuft, kommt der Vorschlag automatisch).
 - ZVAB und Booklooker dienen nur der Plausibilitätsprüfung (Angebots-, keine Verkaufspreise).
 - Der Endpreis wird live angezeigt und kann überschrieben werden (wird als `preis-ueberschrieben=ja` gespeichert).
 
@@ -95,6 +100,7 @@ Die Tests in `tests/test_pricing.py` beschreiben das Beispiel oben und müssen d
 | ZVAB / AbeBooks | Unklar | Direktlink. Bei AbeBooks nach Such-API fragen |
 | Booklooker | API nur für Verkäufer | Direktlink. Optional später zweiter Verkaufskanal |
 | Ximilar | API, aber Preise aus eBay/Mercari/Rakuten | nicht für Preise verwenden |
+| Comic-Preiskatalog 2027 (SR Verlag), gedruckt | Ja, einmal eingelesen (Nutzung geklärt am 29.11.2026) | Datenbank `katalog`, Vorschlag vor der Websuche |
 
 Keine Comicguide-Texte oder -Bilder im Shop. Die Zustandsbeschreibungen in `pricing.yaml` sind
 eigene Formulierungen, die Bilder eigene Scans.

@@ -41,6 +41,7 @@ class Settings:
     mail_from: str = ""
     mail_to_daily: str = ""
     mail_to_alerts: str = ""
+    katalog_dsn: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -67,6 +68,7 @@ class Settings:
             mail_from=env("MAIL_FROM", ""),
             mail_to_daily=env("MAIL_TO_DAILY", ""),
             mail_to_alerts=env("MAIL_TO_ALERTS", ""),
+            katalog_dsn=env("KATALOG_DSN", ""),
         )
 
 

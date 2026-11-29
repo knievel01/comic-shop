@@ -21,6 +21,7 @@ from comic_helper.recognition import Erkennung, Feld
 from comic_helper.shopify import Shopify
 
 from .conftest import BUCKET, upload_scan
+from .test_katalog import e, fake
 
 TOKEN = "t0ken"
 
@@ -1032,3 +1033,53 @@ def test_review_blaettert_zwischen_den_offenen_comics(env):
     c.post(f"/review/{seen[1]}", data=review_form())
     assert 'class="blaettern' not in page(seen[1])
     assert f'href="/review/{seen[1]}"' not in page(seen[0]) and "von 2" in page(seen[0])
+
+
+def _recognize_with_catalog(env, catalog):
+    env.client.app.dependency_overrides[app_module.get_katalog] = lambda: catalog
+    c, cid = env.client, str(uuid.uuid4())
+    upload_scan(env.s3, cid)
+    c.post("/api/scans/claim", headers=H)
+    r = c.post(f"/api/scans/{cid}/recognize", headers=H)
+    assert r.status_code == 200, r.text
+    return cid, env.store.read_json(f"eingang/{cid}.json")
+
+
+def test_catalog_hit_prefills_price_and_skips_web_search(env):
+    env.claude.messages.create = lambda **kw: pytest.fail("web search called")
+    cid, side = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8, seite=123)))
+    assert side["preis_vorschlag"]["quelle"] == "katalog" and side["preis_vorschlag"]["basis_z1"] == 8.0
+    assert side["preis_suche"] is None
+    page = env.client.get(f"/review/{cid}").text
+    assert 'value="8.00"' in page and "<option selected>katalog</option>" in page and "S. 123" in page
+    assert "keine passenden Angebote" not in page
+
+
+def test_catalog_alternatives_are_offered_as_buttons(env):
+    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8, seite=123),
+                                               e("ASTERIX", 12, 12, z1=30, seite=124, titel="VC")))
+    page = env.client.get(f"/review/{cid}").text
+    assert 'data-z1="30.00"' in page and "S. 124" in page
+
+
+def test_no_web_search_when_automatic_off_and_no_hit(env):
+    env.cfg["marktpreis"]["automatisch"] = False
+    env.claude.messages.create = lambda **kw: pytest.fail("web search called")
+    cid, side = _recognize_with_catalog(env, fake())
+    assert side["preis_vorschlag"] == {"basis_z1": 4.66, "quelle": "coverpreis"} and side["preis_suche"] is None
+    page = env.client.get(f"/review/{cid}").text
+    assert "keine passenden Angebote" not in page and "Preis automatisch neu suchen" in page
+
+
+def test_web_search_still_runs_without_catalog_hit_by_default(env):
+    from .test_marktpreis import BL, ZV  # test_marktpreis imports this module
+    env.claude.offers = [(4.0, BL), (6.0, ZV)]
+    _, side = _recognize_with_catalog(env, fake())
+    assert side["preis_vorschlag"]["quelle"] == "booklooker" and side["preis_suche"]
+
+
+def test_catalog_error_keeps_recognition(env):            # Review Focus 4
+    import psycopg
+    cid, side = _recognize_with_catalog(env, fake(error=psycopg.OperationalError("connection refused")))
+    assert env.store.get_tags(f"eingang/{cid}.pdf")["status"] == "offen"
+    assert side["preis_vorschlag"] is None or side["preis_vorschlag"]["quelle"] != "katalog"
