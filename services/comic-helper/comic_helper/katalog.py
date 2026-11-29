@@ -66,7 +66,8 @@ class Catalog:
 def issue_numbers(entry: dict) -> set[int]:
     """Issue numbers an entry covers: nr_von..nr_bis, else read from the printed text ("1, 5-7", "SC: (1)", "2-4 VC")."""
     if entry["nr_von"] is not None:
-        return set(range(entry["nr_von"], (entry["nr_bis"] or entry["nr_von"]) + 1))
+        lo, hi = entry["nr_von"], entry["nr_bis"] or entry["nr_von"]
+        return set(range(lo, hi + 1)) if hi - lo <= MAX_RANGE else set()  # misread range: compare, don't enumerate
     text = PREFIX.sub("", (entry["nr_text"] or "").strip())
     text = re.sub(r"\s+VC$", "", text)
     if not NUMBER_LIST.match(text):
@@ -77,6 +78,17 @@ def issue_numbers(entry: dict) -> set[int]:
         if bounds[-1] - bounds[0] <= MAX_RANGE:
             numbers.update(range(bounds[0], bounds[-1] + 1))
     return numbers
+
+
+def _covers(entry: dict, n: int) -> bool:
+    if entry["nr_von"] is not None:
+        return entry["nr_von"] <= n <= (entry["nr_bis"] or entry["nr_von"])
+    return n in issue_numbers(entry)
+
+
+def _numbered(entry: dict) -> bool:
+    """Any printed number counts, also ones we cannot parse ("1930: 14, 16", "42/1-42/2", "Sonderheft 2")."""
+    return entry["nr_von"] is not None or bool(re.search(r"\d", entry["nr_text"] or ""))
 
 
 def _ratio(a: str, b: str) -> float:
@@ -93,12 +105,12 @@ def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
     entries = [x for x in catalog.entries(candidates) if x["z1"] is not None]
     issue = str(proposal.get("ausgabe") or "")
     if issue.isdigit():
-        entries = [x for x in entries if int(issue) in issue_numbers(x)]
+        entries = [x for x in entries if _covers(x, int(issue))]
     else:
         per_series: dict[str, int] = {}
         for x in entries:
             per_series[x["serie_key"]] = per_series.get(x["serie_key"], 0) + 1
-        entries = [x for x in entries if not issue_numbers(x) or per_series[x["serie_key"]] == 1]
+        entries = [x for x in entries if not _numbered(x) or per_series[x["serie_key"]] == 1]
     verlag, jahr = series_key(proposal.get("verlag") or ""), proposal.get("jahr")
     sub = series_key(proposal.get("untertitel") or "")
 

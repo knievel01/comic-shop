@@ -89,3 +89,9 @@ def test_assemble_puts_mixed_case_headings_under_their_main_title():
         ("MASTERS OF THE UNIVERSE", None), ("MASTERS OF THE UNIVERSE", "Revelation"),
         ("MASTERS OF THE UNIVERSE", "Revelation"), ("MASTERS OF THE UNIVERSE", "Masterverse"), ("MATADOR", None)]
     assert rows[2]["verlag"] == "Panini"
+
+
+def test_assemble_does_not_carry_series_over_a_missing_page():   # review finding 2
+    rows = assemble([(120, {"seite": 120, "zeilen": [row(serie="MICKY MAUS", verlag="Ehapa")]}),
+                     (122, {"seite": 122, "zeilen": [row(nr_text="5")]})])
+    assert rows[1]["serie"] is None and rows[1]["verlag"] is None

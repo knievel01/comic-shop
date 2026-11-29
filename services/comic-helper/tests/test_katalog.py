@@ -116,3 +116,14 @@ def test_suggest_ranks_sub_series_by_subtitle():
     with_sub = suggest(dict(prop("Masters of the Universe", "2", None), untertitel="Revelation"), CFG, fake(*entries))
     without = suggest(prop("Masters of the Universe", "2", None), CFG, fake(*entries))
     assert with_sub["basis_z1"] == 9.0 and "Revelation" in with_sub["hinweis"] and without["basis_z1"] == 5.0
+
+
+def test_suggest_without_issue_number_ignores_unparsable_numbered_entries():   # review finding 1
+    catalog = fake(e("MICKY MAUS", 1, 52, z1=30), e("MICKY MAUS", 53, 99, z1=20),
+                   e("MICKY MAUS", z1=900, nr_text="1930: 14, 16"), e("MICKY MAUS", z1=40, nr_text="42/1-42/2"))
+    assert suggest(prop("Micky Maus", "", None), CFG, catalog) is None
+
+
+def test_huge_ranges_are_compared_not_enumerated():        # review finding (re-graded): misread nr_bis
+    assert issue_numbers(e("X", 1, 10**6)) == set()
+    assert suggest(prop("Micky Maus", "7", None), CFG, fake(e("MICKY MAUS", 1, 10**6, z1=5)))["basis_z1"] == 5.0

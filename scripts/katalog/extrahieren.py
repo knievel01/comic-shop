@@ -286,8 +286,11 @@ def assemble(pages: list[tuple[int, dict]]) -> list[dict]:
 
     Mixed-case headings ("Revelation" under "MASTERS OF THE UNIVERSE") become `reihe` of the main title.
     """
-    rows, last = [], {}
+    rows, last, previous = [], {}, None
     for page, answer in pages:
+        if previous is not None and page != previous + 1:
+            last = {}  # a page is missing: rows without a title stay without series instead of inheriting a wrong one
+        previous = page
         for z in answer["zeilen"]:
             r = {c: z.get(c) for c in CSV_COLUMNS}
             if not r["serie"]:
@@ -337,6 +340,10 @@ def cmd_pruefen(args) -> None:
         tokens[0] += usage["input_tokens"]
         tokens[1] += usage["output_tokens"]
     rows = assemble(pages)
+    if pages:  # pages in the range with neither an answer nor the "no prices" mark (failed batch, not sent yet)
+        done = {p for p, _ in pages} | {int(d.name[1:]) for d in ARBEIT.glob("s[0-9][0-9][0-9]") if (d / "ohne_preise").exists()}
+        findings += [{"seite": p, "art": "fehlt", "wert": ""} for p in range(pages[0][0], pages[-1][0] + 1) if p not in done
+                     and page_dir(p).exists()]
     with open(ARBEIT / "eintraege.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, CSV_COLUMNS)
         w.writeheader()
