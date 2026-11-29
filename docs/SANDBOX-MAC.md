@@ -99,9 +99,15 @@ normal weiter, nur ohne Katalogvorschlag.
 
 ### 7. Vom Handy erreichen (optional, nicht Teil von ADR-0027)
 Die Ports sind absichtlich nur lokal. Wer die Sandbox unterwegs braucht, installiert Tailscale auf dem Mac und
-veröffentlicht den Port im Tailnet mit `tailscale serve`; die genaue Syntax ist **nicht geprüft**, bitte vor Gebrauch
-`tailscale serve --help` lesen. Ports auf `0.0.0.0` zu öffnen ist keine Lösung: Ohne `REVIEW_PASSWORD` könnte dann jedes
-Gerät im Netz Comics bestätigen und hochladen.
+veröffentlicht die Review-Seite nur im Tailnet (geprüft am 29.11.2026 mit der Tailscale-App für macOS):
+```bash
+/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --yes --http=80 8080
+```
+Danach ist sie mit eingeschaltetem VPN unter `http://<Mac-Name>.<tailnet>.ts.net/review/` erreichbar (MagicDNS; die nackte
+Tailscale-IP liefert 404). HTTP reicht, der Verkehr im Tailnet ist verschlüsselt. Abschalten:
+`… Tailscale serve --http=80 off`. Die Freigabe bleibt über Neustarts bestehen, bis sie abgeschaltet wird.
+Ports auf `0.0.0.0` zu öffnen ist keine Lösung: Ohne `REVIEW_PASSWORD` könnte dann jedes Gerät im Netz Comics bestätigen
+und hochladen.
 
 ## Was die Sandbox nicht prüft
 
