@@ -1,6 +1,6 @@
 from collections import Counter
 
-from extrahieren import SCHEMA, assemble, checks, missed_prices, unconfirmed_rows, build_request, catalog_page, column_boxes, cross_check, price_tokens, section
+from extrahieren import SCHEMA, apply_verdicts, schiri_crop, assemble, checks, discrepancies, missed_prices, unconfirmed_rows, build_request, catalog_page, column_boxes, cross_check, price_tokens, section
 
 GUTTERS = [(280, 330), (560, 610)]
 
@@ -193,3 +193,100 @@ def test_holen_keeps_batches_sent_while_it_waited(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "anthropic", types.SimpleNamespace(Anthropic=lambda: client))
     extrahieren.cmd_holen(types.SimpleNamespace(warten=False))
     assert [(b["id"], b["geholt"]) for b in json.loads((tmp_path / "batches.json").read_text())] == [("a", True), ("b", False)]
+
+
+DIS_OCR = ("500 100 750 130\t160,00 100,00 60,00\n500 140 750 170\t45,00 18,00 3,00\n"
+           "500 180 750 210\t60,00 30,00 15,00\n1800 180 1930 210\t3,50\n")
+
+
+def test_discrepancies_pair_misread_rows_with_their_vision_line_and_locate_gaps():
+    rows = [row(serie="A", z1=160.0, z2=100.0, z3=60.0), row(serie="A", z1=45.0, z2=18.0, z3=9.0),
+            row(serie="B", z1=99.0, z2=50.0, z3=20.0)]
+    found = discrepancies(rows, DIS_OCR)
+    assert [(f["art"], f["zeile"], f["ocr"]) for f in found] == [
+        ("preis", 1, ["45,00", "18,00", "3,00"]),
+        ("luecke", None, ["60,00", "30,00", "15,00"]),  # not merged with the 3,50 of the far column
+        ("luecke", None, ["3,50"]),
+        ("ohne_ocr", 2, []),
+    ]
+    assert found[1]["box"] == (500, 180, 750, 210) and found[1]["oben"] == 0  # placed below row 0, same column
+    assert found[2]["oben"] is None
+
+
+def ans(nr_text="", z1=None, z2=None, z3=None, serie=None, lesbar=True, titel=None):
+    return {"lesbar": lesbar, "nr_text": nr_text, "titel": titel, "z1": z1, "z2": z2, "z3": z3, "zuschlag": None,
+            "serie": serie}
+
+
+def page_rows():
+    return [row(serie="ASTERIX", verlag="Ehapa", nr_text="1", z1=20.0, z2=8.0, z3=4.0),
+            row(serie="ASTERIX", verlag="Ehapa", nr_text="2", z1=45.0, z2=18.0, z3=9.0),
+            row(serie="ZACK", verlag="Mosaik", nr_text="101-149", z1=5.0)]
+
+
+PREIS = {"art": "preis", "zeile": 1, "ocr": ["45,00", "18,00", "3,00"], "box": (1, 1, 2, 2), "oben": None}
+
+
+def test_verdict_confirms_claude_against_a_misread_vision_line():
+    rows, open_ = apply_verdicts(page_rows(), [PREIS], {0: ans("2", 45.0, 18.0, 9.0)}, unconfirmed={1})
+    assert rows[1]["pruefung"] == "ok" and rows[1]["z3"] == 9.0 and open_ == []
+
+
+def test_verdict_corrects_claude_when_the_third_reading_agrees_with_vision():
+    rows, open_ = apply_verdicts(page_rows(), [PREIS], {0: ans("2", 45.0, 18.0, 3.0)}, unconfirmed={1})
+    assert rows[1]["z3"] == 3.0 and rows[1]["pruefung"] == "korrigiert" and open_ == []
+
+
+def test_verdict_keeps_the_flag_when_all_three_readings_differ():
+    rows, open_ = apply_verdicts(page_rows(), [PREIS], {0: ans("2", 45.0, 18.0, 8.0)}, unconfirmed={1})
+    assert rows[1]["pruefung"] == "preis_unbestaetigt" and open_[0]["art"] == "preis"
+
+
+def test_verdict_inserts_a_skipped_line_below_its_neighbour():
+    gap = {"art": "luecke", "zeile": None, "ocr": ["25,00", "10,00", "5,00"], "box": (1, 1, 2, 2), "oben": 0}
+    rows, open_ = apply_verdicts(page_rows(), [gap], {0: ans("1a", 25.0, 10.0, 5.0)}, unconfirmed=set())
+    assert [r["nr_text"] for r in rows] == ["1", "1a", "2", "101-149"] and open_ == []
+    assert rows[1]["serie"] == "ASTERIX" and rows[1]["verlag"] == "Ehapa" and rows[1]["pruefung"] == "nachgetragen"
+
+
+def test_verdict_drops_a_gap_whose_line_claude_has_and_confirms_that_row():
+    gap = {"art": "luecke", "zeile": None, "ocr": ["9,00"], "box": (1, 1, 2, 2), "oben": 1}
+    rows, open_ = apply_verdicts(page_rows(), [gap], {0: ans("101-149", 5.0, serie="ZACK")}, unconfirmed={2})
+    assert len(rows) == 3 and rows[2]["pruefung"] == "ok" and open_ == []
+
+
+def test_verdict_leaves_unreadable_or_unplaceable_gaps_open():
+    gap = {"art": "luecke", "zeile": None, "ocr": ["9,00"], "box": (1, 1, 2, 2), "oben": None}
+    for a in (ans(lesbar=False), ans("7", 9.0)):
+        rows, open_ = apply_verdicts(page_rows(), [gap], {0: a}, unconfirmed=set())
+        assert len(rows) == 3 and [f["art"] for f in open_] == ["luecke"]
+
+
+def test_schiri_crop_shows_the_column_with_the_heading_above_and_frames_the_line():
+    crop, mark = schiri_crop((690, 1398, 749, 1424), (2550, 3300))
+    assert crop == (109, 1118, 779, 1574)
+    assert mark == (25, 272, 652, 314)  # relative to the crop: the whole line from the column start to the price
+    assert schiri_crop((690, 100, 749, 130), (2550, 3300))[0][1] == 0  # clipped at the page edge
+
+
+def test_verdict_matches_the_heading_seen_above_against_the_sub_series_too():
+    rows = page_rows() + [row(serie="CUBITUS", reihe="Pocket", nr_text="3", titel="Barracuda (Weinberg)", z1=10.0)]
+    gap = {"art": "luecke", "zeile": None, "ocr": ["0,00"], "box": (1, 1, 2, 2), "oben": 2}
+    rows, open_ = apply_verdicts(rows, [gap], {0: ans("3", 10.0, serie="Pocket", titel="Barracuda (Weinberg)")},
+                                 unconfirmed=set())
+    assert len(rows) == 4 and open_ == []
+
+
+def test_inserted_line_under_a_new_sub_series_heading_keeps_the_main_series():
+    gap = {"art": "luecke", "zeile": None, "ocr": ["7,00"], "box": (1, 1, 2, 2), "oben": 1}
+    rows, _ = apply_verdicts(page_rows(), [gap], {0: ans("1", 7.0, serie="Sonderband")}, unconfirmed=set())
+    assert (rows[2]["serie"], rows[2]["reihe"], rows[2]["pruefung"]) == ("ASTERIX", "Sonderband", "nachgetragen,serie_pruefen")
+
+
+def test_confirming_a_matched_row_frees_its_vision_price_for_an_unconfirmed_twin():
+    # Vision read the 10,00 of line "3" as 0,00; its own 10,00 was matched to row 3, leaving row 4 unconfirmed
+    rows = page_rows() + [row(serie="CUBITUS", reihe="Pocket", nr_text="3", z1=10.0),
+                          row(serie="ZARLA", nr_text="1-5", z1=10.0)]
+    gap = {"art": "luecke", "zeile": None, "ocr": ["0,00"], "box": (1, 1, 2, 2), "oben": 2}
+    rows, open_ = apply_verdicts(rows, [gap], {0: ans("3", 10.0, serie="Pocket")}, unconfirmed={4})
+    assert rows[4]["pruefung"] == "ok" and len(rows) == 5 and open_ == []
