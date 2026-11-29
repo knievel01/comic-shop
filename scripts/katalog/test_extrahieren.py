@@ -1,6 +1,6 @@
 from collections import Counter
 
-from extrahieren import SCHEMA, assemble, checks, build_request, catalog_page, column_boxes, cross_check, price_tokens, section
+from extrahieren import SCHEMA, assemble, checks, unconfirmed_rows, build_request, catalog_page, column_boxes, cross_check, price_tokens, section
 
 GUTTERS = [(280, 330), (560, 610)]
 
@@ -104,9 +104,27 @@ def test_assemble_flags_series_inherited_from_the_previous_page():
 
 
 def test_checks_combine_flags_or_ok():
-    assert checks(row(z1=160.0, z2=100.0, z3=60.0, pruefung=""), set()) == "ok"
-    flags = checks(row(z1=10.0, z2=20.0, hinweis="unleserlich", pruefung="serie_geerbt"), {"20,00"})
+    assert checks(row(z1=160.0, z2=100.0, z3=60.0, pruefung=""), False) == "ok"
+    flags = checks(row(z1=10.0, z2=20.0, hinweis="unleserlich", pruefung="serie_geerbt"), True)
     assert flags == "serie_geerbt,preis_unbestaetigt,reihenfolge,unleserlich"
+
+
+OCR = """1650 100 1950 130\t.......... 160,00 100,00 60,00
+1600 200 1850 230\t45,00 18,00
+1900 202 1950 229\t9,00
+300 205 700 230\tMarx und Engels 1918,20
+"""
+
+
+def test_unconfirmed_rows_compare_whole_price_sequences():
+    rows = [row(z1=160.0, z2=100.0, z3=60.0), row(z1=45.0, z2=18.0, z3=9.0), row(z1=60.0, z2=30.0, z3=15.0),
+            row(zuschlag="Beilage +10,00")]
+    assert unconfirmed_rows(rows, OCR) == {2}  # "60,00" exists on the page, but not the line 60/30/15
+
+
+def test_unconfirmed_rows_count_repeated_lines():
+    rows = [row(z1=45.0, z2=18.0, z3=9.0), row(z1=45.0, z2=18.0, z3=9.0)]
+    assert unconfirmed_rows(rows, OCR) == {1}
 
 
 def test_sub_series_only_attach_to_a_main_title():
@@ -115,3 +133,9 @@ def test_sub_series_only_attach_to_a_main_title():
     assert [(r["serie"], r["reihe"]) for r in rows] == [
         ("Der Beste", None), ("Marvel Now!", None), ("WOLVV", None), ("WOLVV", "Spezial")]
     assert rows[0]["pruefung"] == rows[1]["pruefung"] == "hauptserie_unbekannt"
+
+
+def test_unconfirmed_rows_do_not_let_single_prices_steal_from_longer_lines():
+    ocr = "1650 100 1950 130\t21,00 320,00 130,00 65,00\n1650 300 1950 330\t65,00\n"
+    rows = [row(z1=65.0), row(z1=320.0, z2=130.0, z3=65.0)]
+    assert unconfirmed_rows(rows, ocr) == set()

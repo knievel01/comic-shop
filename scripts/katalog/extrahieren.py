@@ -319,11 +319,53 @@ def _fmt(x: float) -> str:
     return f"{x:.2f}".replace(".", ",")
 
 
-def checks(row: dict, unconfirmed: set[str]) -> str:
+def _ocr_price_lines(ocr_text: str) -> list[list[str]]:
+    """Prices per printed line: Vision boxes on the same height are one line (it sometimes splits "45,00 18,00" | "9,00")."""
+    boxes = []
+    for line in ocr_text.splitlines():
+        if "\t" in line:
+            box, text = line.split("\t", 1)
+            x0, y0, x1, y1 = map(int, box.split())
+            boxes.append(((y0 + y1) / 2, max(y1 - y0, 1), x0, text))
+    lines, current = [], []
+    for box in sorted(boxes):
+        if current and abs(box[0] - current[0][0]) > current[0][1] / 2:
+            lines.append(current)
+            current = []
+        current.append(box)
+    if current:
+        lines.append(current)
+    return [[t.replace(".", "") for b in sorted(line, key=lambda b: b[2]) for t in PRICE.findall(b[3])] for line in lines]
+
+
+def unconfirmed_rows(rows: list[dict], ocr_text: str) -> set[int]:
+    """Indexes of rows whose price sequence (e.g. "60,00 30,00 15,00") is in no line of the Vision text.
+
+    Whole lines are matched first, then parts of lines, longer sequences before shorter ones, so a single "65,00"
+    does not use up the 65,00 of the line "320,00 130,00 65,00".
+    """
+    lines = _ocr_price_lines(ocr_text)
+    used = [[False] * len(line) for line in lines]
+    seqs = {i: [_fmt(r[k]) for k in ("z1", "z2", "z3") if r.get(k) is not None] for i, r in enumerate(rows)}
+    open_rows = sorted((i for i in seqs if seqs[i]), key=lambda i: -len(seqs[i]))
+    for whole in (True, False):
+        for i in list(open_rows):
+            seq = seqs[i]
+            for line, taken in zip(lines, used):
+                starts = [0] if whole and len(line) == len(seq) else [] if whole else range(len(line) - len(seq) + 1)
+                at = next((j for j in starts if line[j:j + len(seq)] == seq and not any(taken[j:j + len(seq)])), None)
+                if at is not None:
+                    taken[at:at + len(seq)] = [True] * len(seq)
+                    open_rows.remove(i)
+                    break
+    return set(open_rows)
+
+
+def checks(row: dict, unconfirmed: bool) -> str:
     """Check status of a row for the database: "ok" or the comma-separated reasons to look at it."""
     flags = [f for f in (row.get("pruefung") or "").split(",") if f]
-    if any(_fmt(row[k]) in unconfirmed for k in ("z1", "z2", "z3") if row.get(k) is not None):
-        flags.append("preis_unbestaetigt")  # the Vision text of the page does not contain this price
+    if unconfirmed:
+        flags.append("preis_unbestaetigt")  # its price line is not in the Vision text of the page
     z = [row.get(k) for k in ("z1", "z2", "z3")]
     if any(a is not None and b is not None and a < b for a, b in zip(z, z[1:])):
         flags.append("reihenfolge")
@@ -362,12 +404,11 @@ def cmd_pruefen(args) -> None:
         tokens[0] += usage["input_tokens"]
         tokens[1] += usage["output_tokens"]
     rows = assemble(pages)
-    unconfirmed: dict[int, set[str]] = {}
-    for f in findings:
-        if f["art"] == "nur_claude":
-            unconfirmed.setdefault(f["seite"], set()).add(f["wert"])
-    for r in rows:
-        r["pruefung"] = checks(r, unconfirmed.get(r["seite"], set()))
+    for page, _ in pages:
+        on_page = [r for r in rows if r["seite"] == page]
+        missing = unconfirmed_rows(on_page, (page_dir(page) / "ocr.txt").read_text(encoding="utf-8"))
+        for i, r in enumerate(on_page):
+            r["pruefung"] = checks(r, i in missing)
     if pages:  # pages in the range with neither an answer nor the "no prices" mark (failed batch, not sent yet)
         done = {p for p, _ in pages} | {int(d.name[1:]) for d in ARBEIT.glob("s[0-9][0-9][0-9]") if (d / "ohne_preise").exists()}
         findings += [{"seite": p, "art": "fehlt", "wert": ""} for p in range(pages[0][0], pages[-1][0] + 1) if p not in done
