@@ -1,0 +1,89 @@
+import logging
+
+import psycopg
+
+from comic_helper.katalog import series_key, suggest
+
+CFG = {"katalog": {"mindest_aehnlichkeit": 0.8}}
+
+
+def prop(titel, ausgabe, jahr, verlag=""):
+    return {"titel": titel, "ausgabe": ausgabe, "jahr": jahr, "verlag": verlag}
+
+
+def e(serie, nr_von=None, nr_bis=None, z1=None, seite=100, jahrgang=None, verlag=None, nr_text=None, titel=None):
+    if nr_text is None:
+        nr_text = "" if nr_von is None else f"{nr_von}-{nr_bis}" if nr_bis and nr_bis != nr_von else str(nr_von)
+    return {"ausgabe": 2027, "seite": seite, "serie": serie, "serie_key": series_key(serie), "verlag": verlag,
+            "jahrgang": jahrgang, "nr_von": nr_von, "nr_bis": nr_bis, "nr_text": nr_text, "titel": titel, "z1": z1}
+
+
+class FakeCatalog:
+    """Stands in for katalog.Catalog: same two methods, no database."""
+
+    def __init__(self, *entries, error=None):
+        self._entries, self._error = entries, error
+
+    def series(self):
+        if self._error:
+            raise self._error
+        return {x["serie_key"]: x["serie"] for x in self._entries}
+
+    def entries(self, keys):
+        return [x for x in self._entries if x["serie_key"] in keys]
+
+
+def fake(*entries, error=None):
+    return FakeCatalog(*entries, error=error)
+
+
+def test_series_key_ignores_case_umlauts_and_articles():
+    assert series_key("Die Abenteuer des Prof. Gütterli") == "abenteuer des prof gutterli"
+    assert series_key("MICKY MAUS") == series_key("Micky  Maus") == "micky maus"
+
+
+def test_suggest_finds_issue_in_range():
+    hint = suggest(prop("Micky Maus", "12", 1958), CFG, fake(e("MICKY MAUS", 1, 52, z1=30, seite=123, jahrgang=1958)))
+    assert hint["basis_z1"] == 30.0 and hint["quelle"] == "katalog" and hint["beleg"] == ""
+    assert "S. 123" in hint["hinweis"] and "Nr. 1-52" in hint["hinweis"] and "(1958)" in hint["hinweis"]
+    assert hint["alternativen"] == [] and "S. 123" in hint["notiz"]
+
+
+def test_suggest_prefers_matching_year():                  # Review Focus 2
+    hint = suggest(prop("Micky Maus", "12", 1958), CFG, fake(
+        e("MICKY MAUS", 1, 52, z1=25, jahrgang=1959, seite=124), e("MICKY MAUS", 1, 52, z1=30, jahrgang=1958)))
+    assert hint["basis_z1"] == 30.0 and hint["alternativen"][0]["basis_z1"] == 25.0
+
+
+def test_suggest_prefers_matching_publisher():             # Review Focus 2
+    hint = suggest(prop("Micky Maus", "12", 1958, verlag="Ehapa"), CFG, fake(
+        e("MICKY MAUS", 1, 52, z1=5, verlag="Condor"), e("MICKY MAUS", 1, 52, z1=30, verlag="Ehapa, Stuttgart")))
+    assert hint["basis_z1"] == 30.0
+
+
+def test_suggest_without_issue_number_needs_unambiguous_entry():   # Review Focus 3
+    two = fake(e("ASTERIX", 1, 1, z1=50), e("ASTERIX", 2, 2, z1=20))
+    assert suggest(prop("Asterix", "", None), CFG, two) is None
+    assert suggest(prop("Ein Fall für Fix", "", None), CFG, fake(e("EIN FALL FÜR FIX", z1=12)))["basis_z1"] == 12.0
+
+
+def test_suggest_skips_entries_without_z1():               # Review Focus 5
+    assert suggest(prop("Micky Maus", "12", None), CFG, fake(e("MICKY MAUS", 1, 52, z1=None))) is None
+
+
+def test_suggest_none_without_title_match():
+    assert suggest(prop("Asterix", "12", None), CFG, fake(e("MICKY MAUS", 1, 52, z1=30))) is None
+
+
+def test_suggest_none_when_number_outside_ranges():
+    assert suggest(prop("Micky Maus", "99", None), CFG, fake(e("MICKY MAUS", 1, 52, z1=30))) is None
+
+
+def test_suggest_db_error_returns_none(caplog):            # Review Focus 4
+    with caplog.at_level(logging.WARNING):
+        hint = suggest(prop("Micky Maus", "12", None), CFG, fake(error=psycopg.OperationalError("connection refused")))
+    assert hint is None and "catalog lookup failed" in caplog.text
+
+
+def test_suggest_disabled_without_catalog():
+    assert suggest(prop("Micky Maus", "12", 1958), CFG, None) is None
