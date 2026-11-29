@@ -350,3 +350,12 @@ def test_page_search_answers_replace_the_area_reading_of_rows_only_claude_saw():
     assert answers[1]["lesbar"] and answers[1]["z1"] == 98.0 and finds[1]["ocr"] == ["98,00", "18,00"]
     rows, _ = apply_verdicts(page_rows(), finds[1:], {0: answers[1]}, unconfirmed={1})
     assert (rows[1]["z1"], rows[1]["pruefung"]) == (98.0, "korrigiert")
+
+
+def test_a_gap_that_is_a_surcharge_claude_has_is_settled():
+    rows = page_rows() + [row(serie="ASTERIX", nr_text="75", titel="F LP Bonbon", zuschlag="+25,00")]
+    gap = {"art": "luecke", "zeile": None, "ocr": ["25,00"], "box": (1, 1, 2, 2), "oben": 2}
+    a = {**ans("75", titel="F LP Bonbon"), "zuschlag": "+25,00"}
+    finds = [gap]
+    rows, open_ = apply_verdicts(rows, finds, {0: a}, unconfirmed=set())
+    assert len(rows) == 4 and open_ == [] and finds[0]["ergebnis"] == "bestaetigt"

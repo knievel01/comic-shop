@@ -731,6 +731,11 @@ def apply_verdicts(rows: list[dict], finds: list[dict], answers: dict, unconfirm
             f["ergebnis"] = "bestaetigt"
             continue
         third = _prices(a) if a and a.get("lesbar") else []
+        surcharge = set(PRICE.findall((a or {}).get("zuschlag") or "")) if a and a.get("lesbar") else set()
+        if f["art"] == "luecke" and not third and surcharge and any(
+                surcharge <= set(PRICE.findall(r.get("zuschlag") or "")) for r in rows):
+            f["ergebnis"] = "bestaetigt"  # a surcharge line Claude has (Vision saw its amount as a price line)
+            continue
         if not third:
             f["ergebnis"] = "offen"
             open_.append({**f, "antwort": a})
