@@ -21,6 +21,11 @@ bei Neustarts nicht verloren gehen.
   werden vom 15-Minuten-Lauf wiederholt.
 - **Löschen verschiebt nach `papierkorb/`** (Tag `status=geloescht`), nie endgültig; nur für `offen` und `fehler`.
 - Versioning an, alte Versionen nach 30 Tagen weg. Die n8n-Postgres-DB enthält keine Comic-Daten.
+- **Ausnahme Referenzdaten (Preiskatalog, ADR-0011):** Die Preise des gedruckten Comic-Preiskatalogs liegen in einer
+  Postgres-kompatiblen Datenbank `katalog`, abgeleitet aus `katalog/<jahr>/eintraege.csv` und jederzeit neu ladbar
+  (`scripts/katalog/laden.py`). Sie enthält keine Exemplardaten. Derzeit nur in der Sandbox (DB `katalog` im
+  Sandbox-Postgres, ADR-0027); der Produktionsstandort ist offen, Aurora DSQL ist geprüft und geparkt
+  (`docs/plaene/2026-11-29-preiskatalog-lokal.md`). Das SQL bleibt DSQL-kompatibel (keine Erweiterungen, Blöcke zu 500 Zeilen).
 
 ## Konsequenzen
 - Kein Datenbankbetrieb für Comics; Zählungen und Statistik über Listings, Tags und Sidecars (bei ~40.000
@@ -31,6 +36,7 @@ bei Neustarts nicht verloren gehen.
 - `papierkorb/` wächst; eine Lifecycle-Regel ist ein späterer Schritt.
 
 ## Verworfene Alternativen
+- Katalogpreise in S3-Metadaten oder als Datei im comic-helper (keine Abfragen über 40.000+ Zeilen, kein SQL zum Nachsehen).
 - Eigene Datenbank (widerspricht dem Zielbild); Status nur in n8n-Wait-Ausführungen (unsichtbar, an n8n gebunden).
 - Metadaten vor Shopify schreiben und die Variant-ID nachtragen (doppelte Schreibvorgänge).
 - Fortschritt über die n8n-REST-API oder WebSockets (weiterer Schlüssel, kennt die Dienst-Schritte nicht).

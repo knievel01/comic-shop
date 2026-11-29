@@ -86,6 +86,16 @@ Minuten ab; danach steht das Exemplar unter „Zu prüfen“.
 dessen Einstellungen beim Login starten. Schläft der Mac, stehen die Container still; laufende Tests also wach halten
 (`caffeinate -i`).
 
+### Preiskatalog (lokale Datenbank)
+Die Katalogpreise (ADR-0004, ADR-0011) liegen in der Datenbank `katalog` im Sandbox-Postgres. Der comic-helper bekommt
+`KATALOG_DSN` aus `compose.yaml`; vom Mac aus ist Postgres nur über `127.0.0.1:5433` erreichbar. Laden (Daten aus
+`scripts/katalog/extrahieren.py`, siehe `docs/plaene/2026-11-29-preiskatalog-lokal.md`):
+```bash
+python scripts/katalog/laden.py --dsn "host=localhost port=5433 dbname=katalog user=n8n password=$(grep ^POSTGRES_PASSWORD= ~/.config/comics/comics.env | cut -d= -f2-)" --csv scripts/katalog/arbeit/eintraege.csv
+```
+Nach `scripts/sandbox-orbstack.sh reset` ist die Datenbank weg: einfach neu laden. Ohne Katalog läuft die Erkennung
+normal weiter, nur ohne Katalogvorschlag.
+
 ### 7. Vom Handy erreichen (optional, nicht Teil von ADR-0027)
 Die Ports sind absichtlich nur lokal. Wer die Sandbox unterwegs braucht, installiert Tailscale auf dem Mac und
 veröffentlicht den Port im Tailnet mit `tailscale serve`; die genaue Syntax ist **nicht geprüft**, bitte vor Gebrauch

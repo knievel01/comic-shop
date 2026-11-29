@@ -15,6 +15,8 @@ services:
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"   # price catalog loader on the Mac (scripts/katalog/laden.py), local only
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U n8n -d n8n"]
       interval: 10s
@@ -77,6 +79,8 @@ services:
     environment:
       TZ: Europe/Berlin
       N8N_INTERNAL_URL: http://n8n:5678
+      # price catalog in the sandbox Postgres (database katalog, loaded with scripts/katalog/laden.py)
+      KATALOG_DSN: "host=postgres port=5432 dbname=katalog user=n8n password=${POSTGRES_PASSWORD}"
     ports:
       - "127.0.0.1:8080:8080"
     networks:
