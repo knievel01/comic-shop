@@ -26,6 +26,9 @@ bei Neustarts nicht verloren gehen.
   (`scripts/katalog/laden.py`). Sie enthält keine Exemplardaten. Derzeit nur in der Sandbox (DB `katalog` im
   Sandbox-Postgres, ADR-0027); der Produktionsstandort ist offen, Aurora DSQL ist geprüft und geparkt
   (`docs/plaene/2026-11-29-preiskatalog-lokal.md`). Das SQL bleibt DSQL-kompatibel (keine Erweiterungen, Blöcke zu 500 Zeilen).
+  Tabelle `eintrag`: eine Zeile je Heft (`nr`, aus der gedruckten Nummer beim Laden zerlegt, z. B. „1, 5-7“ → 4 Zeilen,
+  „1930: 14, 16“ → Jahrgang 1930), dazu `nr_text` wie gedruckt und `pruefung` (ok oder Gründe wie
+  `preis_unbestaetigt`, `nummer_unlesbar`, `serie_geerbt`). Die CSV bleibt eine Zeile je gedruckter Katalogzeile.
 
 ## Konsequenzen
 - Kein Datenbankbetrieb für Comics; Zählungen und Statistik über Listings, Tags und Sidecars (bei ~40.000

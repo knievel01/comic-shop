@@ -2,7 +2,7 @@ import logging
 
 import psycopg
 
-from comic_helper.katalog import issue_numbers, series_key, suggest
+from comic_helper.katalog import expand_issues, series_key, suggest
 
 CFG = {"katalog": {"mindest_aehnlichkeit": 0.8}}
 
@@ -20,18 +20,28 @@ def e(serie, nr_von=None, nr_bis=None, z1=None, seite=100, jahrgang=None, verlag
 
 
 class FakeCatalog:
-    """Stands in for katalog.Catalog: same two methods, no database."""
+    """Stands in for katalog.Catalog: printed lines are expanded to one row per issue like laden.py does."""
 
     def __init__(self, *entries, error=None):
-        self._entries, self._error = entries, error
+        self._error = error
+        self._rows = []
+        for x in entries:
+            issues = expand_issues(x["nr_text"], x.get("nr_von"), x.get("nr_bis"), x["jahrgang"]) or [(x["jahrgang"], None)]
+            self._rows += [{**{k: v for k, v in x.items() if k not in ("nr_von", "nr_bis")}, "jahrgang": j, "nr": n,
+                            "pruefung": "ok"} for j, n in issues]
 
     def series(self):
         if self._error:
             raise self._error
-        return {x["serie_key"]: x["serie"] for x in self._entries}
+        return {x["serie_key"]: x["serie"] for x in self._rows}
 
-    def entries(self, keys):
-        return [x for x in self._entries if x["serie_key"] in keys]
+    def entries(self, keys, nr):
+        rows = [x for x in self._rows if x["serie_key"] in keys]
+        count = {k: sum(1 for x in rows if x["serie_key"] == k) for k in keys}
+        if nr is not None:
+            return [x for x in rows if x["nr"] == nr]
+        return [{**x, "einzeln": count[x["serie_key"]] == 1} for x in rows
+                if x["nr"] is None or count[x["serie_key"]] == 1]
 
 
 def fake(*entries, error=None):
@@ -96,13 +106,6 @@ def test_suggest_prefers_plain_issue_over_variant():
     assert hint["basis_z1"] == 20.0 and hint["alternativen"][0]["basis_z1"] == 30.0
 
 
-def test_issue_numbers_from_printed_text_when_range_missing():
-    assert issue_numbers(e("X", nr_text="1, 5-7")) == {1, 5, 6, 7}
-    assert issue_numbers(e("X", nr_text="SC: (1)")) == {1} and issue_numbers(e("X", nr_text="HC: 2-4 VC")) == {2, 3, 4}
-    assert issue_numbers(e("X", nr_text="1930: 14, 16")) == set() and issue_numbers(e("X", nr_text="Sonderheft")) == set()
-    assert issue_numbers(e("X", 3, 5)) == {3, 4, 5}
-
-
 def test_suggest_matches_issue_from_printed_text():
     hint = suggest(prop("Marvel Now!", "3", None), CFG, fake(e("Marvel Now!", z1=12, nr_text="SC: 1-2"),
                                                              e("Marvel Now!", z1=14, nr_text="SC: 3-4")))
@@ -124,6 +127,18 @@ def test_suggest_without_issue_number_ignores_unparsable_numbered_entries():   #
     assert suggest(prop("Micky Maus", "", None), CFG, catalog) is None
 
 
-def test_huge_ranges_are_compared_not_enumerated():        # review finding (re-graded): misread nr_bis
-    assert issue_numbers(e("X", 1, 10**6)) == set()
-    assert suggest(prop("Micky Maus", "7", None), CFG, fake(e("MICKY MAUS", 1, 10**6, z1=5)))["basis_z1"] == 5.0
+def test_misread_huge_range_never_matches():              # review finding (re-graded): misread nr_bis
+    assert suggest(prop("Micky Maus", "7", None), CFG, fake(e("MICKY MAUS", 1, 10**6, z1=5, nr_text="?"))) is None
+
+
+def test_suggest_finds_issue_in_a_year_list():
+    hint = suggest(prop("A-I-Z", "16", 1930), CFG, fake(e("A-I-Z", z1=100, nr_text="1930: 14, 16; 1931: 8")))
+    assert hint["basis_z1"] == 100.0 and "1930: 14, 16" in hint["hinweis"]
+
+
+def test_hint_shows_the_check_status_when_not_ok():
+    catalog = fake(e("MICKY MAUS", 1, 52, z1=30))
+    catalog._rows = [{**x, "pruefung": "preis_unbestaetigt"} for x in catalog._rows]
+    hint = suggest(prop("Micky Maus", "12", None), CFG, catalog)
+    assert "bitte im Katalog prüfen: preis_unbestaetigt" in hint["hinweis"]
+    assert "prüfen" not in suggest(prop("Micky Maus", "12", None), CFG, fake(e("MICKY MAUS", 1, 52, z1=30)))["hinweis"]

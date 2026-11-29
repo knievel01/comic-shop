@@ -443,3 +443,12 @@ Am Ende prüft ein einzelner Reviewer den ganzen Stand.
 - https://docs.aws.amazon.com/aurora-dsql/latest/userguide/CHAP_quotas.html
 - https://docs.aws.amazon.com/aurora-dsql/latest/userguide/working-with-postgresql-compatibility-unsupported-features.html
 - https://docs.aws.amazon.com/boto3/latest/reference/services/dsql/client/generate_db_connect_auth_token.html
+
+## Nachtrag 29.11.2026: Datenhaltung vor dem Volllauf optimiert
+
+Ergebnis von Pilot und Review, umgesetzt vor dem Volllauf (kein neuer Claude-Lauf nötig, alles aus den gespeicherten Antworten):
+
+- **Eine Zeile je Heft:** `laden.py` zerlegt die gedruckte Nummer mit `katalog.expand_issues` (Parser, nicht das Modell): „1, 5-7“ → 4 Zeilen, „1930: 14, 16; 1931: 8“ → mit Jahrgang, „1 VC (200 Ex.)“ → 1, „1/2“ → 1 und 2. Spalte `nr` statt `nr_von`/`nr_bis`; Abfrage `serie_key IN (…) AND nr = …`, Index `(serie_key, nr)`. Pilot: 559 Katalogzeilen → 1.570 DB-Zeilen; ganzer Katalog grob 110.000–150.000.
+- **Prüfstatus `pruefung` je Zeile:** `ok` oder Gründe (`preis_unbestaetigt`, `reihenfolge`, `unleserlich`, `serie_geerbt`, `hauptserie_unbekannt`, `nummer_unlesbar`). Steht im Hinweis des Vorschlags („bitte im Katalog prüfen: …“).
+- **Unterreihen** hängen nur an einem Haupttitel in Großbuchstaben; nach einer fehlenden Seite wird nichts geerbt.
+- Die CSV bleibt eine Zeile je gedruckter Katalogzeile (zum Prüfen und Korrigieren).

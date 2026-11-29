@@ -24,10 +24,10 @@ from psycopg import conninfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "services" / "comic-helper"))
 
-from comic_helper.katalog import series_key  # noqa: E402
+from comic_helper.katalog import expand_issues, series_key  # noqa: E402
 
 COLUMNS = ["ausgabe", "seite", "abschnitt", "serie", "serie_key", "reihe", "verlag", "format", "erschienen", "jahrgang",
-           "nr_von", "nr_bis", "nr_text", "titel", "z1", "z2", "z3", "zuschlag", "hinweis"]
+           "nr", "nr_text", "titel", "z1", "z2", "z3", "zuschlag", "hinweis", "pruefung"]
 INTS = {"ausgabe", "seite", "jahrgang", "nr_von", "nr_bis"}
 PRICES = {"z1", "z2", "z3"}
 BLOCK = 500
@@ -35,9 +35,10 @@ DDL = [
     "DROP TABLE IF EXISTS eintrag",
     """CREATE TABLE eintrag (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), ausgabe smallint NOT NULL,
   seite smallint NOT NULL, abschnitt text NOT NULL, serie text NOT NULL, serie_key text NOT NULL,
-  reihe text, verlag text, format text, erschienen text, jahrgang smallint, nr_von integer, nr_bis integer,
-  nr_text text, titel text, z1 numeric(10,2), z2 numeric(10,2), z3 numeric(10,2), zuschlag text, hinweis text)""",
-    "CREATE INDEX eintrag_serie_key ON eintrag (serie_key)",  # Aurora DSQL: CREATE INDEX ASYNC
+  reihe text, verlag text, format text, erschienen text, jahrgang smallint, nr integer,
+  nr_text text, titel text, z1 numeric(10,2), z2 numeric(10,2), z3 numeric(10,2), zuschlag text, hinweis text,
+  pruefung text NOT NULL)""",
+    "CREATE INDEX eintrag_serie_nr ON eintrag (serie_key, nr)",  # Aurora DSQL: CREATE INDEX ASYNC
 ]
 
 
@@ -52,13 +53,24 @@ def _value(column: str, raw: str):
 
 
 def rows_from_csv(text: str) -> list[tuple]:
-    """Typed rows in COLUMNS order; rows without a series (start of the catalog) cannot be matched and are skipped."""
+    """One typed row per issue in COLUMNS order ("1, 5-7" gives four rows), so lookups are plain `nr = …`.
+
+    Rows without a series (start of the catalog) cannot be matched and are skipped. A line whose number cannot be
+    read stays one row without nr and gets the check flag nummer_unlesbar.
+    """
     rows = []
-    for r in csv.DictReader(io.StringIO(text)):
-        if not r["serie"]:
+    for raw in csv.DictReader(io.StringIO(text)):
+        if not raw.get("serie"):
             continue
-        r["serie_key"] = series_key(r["serie"])
-        rows.append(tuple(_value(c, r[c]) for c in COLUMNS))
+        r = {c: _value(c, raw[c] or "") for c in raw if c in INTS | PRICES | set(COLUMNS)}
+        r["serie_key"] = series_key(raw["serie"])
+        issues = expand_issues(r.get("nr_text"), r.get("nr_von"), r.get("nr_bis"), r.get("jahrgang"))
+        if issues is None:
+            flags = [f for f in (r.get("pruefung") or "").split(",") if f and f != "ok"] + ["nummer_unlesbar"]
+            r["pruefung"], issues = ",".join(flags), [(r.get("jahrgang"), None)]
+        r["pruefung"] = r.get("pruefung") or "ok"
+        for jahrgang, nr in issues:
+            rows.append(tuple({**r, "jahrgang": jahrgang, "nr": nr}.get(c) for c in COLUMNS))
     return rows
 
 

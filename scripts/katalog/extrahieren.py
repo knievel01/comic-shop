@@ -273,7 +273,7 @@ SECTIONS = [(97, "vorkrieg"), (626, "nachkrieg"), (731, "manga"), (745, "werbeco
             (759, "sekundaerliteratur"), (10_000, "sammelmappen")]
 CARRY = ("verlag", "format", "erschienen")
 CSV_COLUMNS = ["ausgabe", "seite", "abschnitt", "serie", "reihe", "verlag", "format", "erschienen", "jahrgang",
-               "nr_von", "nr_bis", "nr_text", "titel", "z1", "z2", "z3", "zuschlag", "hinweis"]
+               "nr_von", "nr_bis", "nr_text", "titel", "z1", "z2", "z3", "zuschlag", "hinweis", "pruefung"]
 BATCH_USD_PER_MTOK = (2.0, 10.0)  # Opus 5.5 batch price (input, output)
 
 
@@ -286,20 +286,29 @@ def assemble(pages: list[tuple[int, dict]]) -> list[dict]:
 
     Mixed-case headings ("Revelation" under "MASTERS OF THE UNIVERSE") become `reihe` of the main title.
     """
-    rows, last, previous = [], {}, None
+    rows, last, main, previous = [], {}, None, None
     for page, answer in pages:
         if previous is not None and page != previous + 1:
-            last = {}  # a page is missing: rows without a title stay without series instead of inheriting a wrong one
-        previous = page
+            last, main = {}, None  # a page is missing: rows without a title stay without series, not a wrong one
+        previous, titled = page, False
         for z in answer["zeilen"]:
             r = {c: z.get(c) for c in CSV_COLUMNS}
+            r["pruefung"] = ""
+            titled = titled or bool(r["serie"])
             if not r["serie"]:
+                if not titled and last.get("serie"):
+                    r["pruefung"] = "serie_geerbt"  # series started on the previous page
                 r["serie"], r["reihe"] = last.get("serie"), last.get("reihe")
                 for c in CARRY:
                     r[c] = r[c] or last.get(c)
-            elif r["serie"] != r["serie"].upper() and last.get("serie"):
+            elif r["serie"] != r["serie"].upper():
                 # main titles are printed in capitals, headings in mixed case are sub-series of the last main title
-                r["serie"], r["reihe"] = last["serie"], r["serie"]
+                if main:
+                    r["serie"], r["reihe"] = main, r["serie"]
+                else:
+                    r["pruefung"] = "hauptserie_unbekannt"  # its main title is on a page we do not have
+            else:
+                main = r["serie"]
             r.update(ausgabe=AUSGABE, seite=page, abschnitt=section(page))
             rows.append(r)
             last = r
@@ -308,6 +317,19 @@ def assemble(pages: list[tuple[int, dict]]) -> list[dict]:
 
 def _fmt(x: float) -> str:
     return f"{x:.2f}".replace(".", ",")
+
+
+def checks(row: dict, unconfirmed: set[str]) -> str:
+    """Check status of a row for the database: "ok" or the comma-separated reasons to look at it."""
+    flags = [f for f in (row.get("pruefung") or "").split(",") if f]
+    if any(_fmt(row[k]) in unconfirmed for k in ("z1", "z2", "z3") if row.get(k) is not None):
+        flags.append("preis_unbestaetigt")  # the Vision text of the page does not contain this price
+    z = [row.get(k) for k in ("z1", "z2", "z3")]
+    if any(a is not None and b is not None and a < b for a, b in zip(z, z[1:])):
+        flags.append("reihenfolge")
+    if "unleserlich" in (row.get("hinweis") or "").lower():
+        flags.append("unleserlich")
+    return ",".join(flags) or "ok"
 
 
 def cross_check(page: int, rows: list[dict], ocr_text: str, printed: int | None) -> list[dict]:
@@ -340,6 +362,12 @@ def cmd_pruefen(args) -> None:
         tokens[0] += usage["input_tokens"]
         tokens[1] += usage["output_tokens"]
     rows = assemble(pages)
+    unconfirmed: dict[int, set[str]] = {}
+    for f in findings:
+        if f["art"] == "nur_claude":
+            unconfirmed.setdefault(f["seite"], set()).add(f["wert"])
+    for r in rows:
+        r["pruefung"] = checks(r, unconfirmed.get(r["seite"], set()))
     if pages:  # pages in the range with neither an answer nor the "no prices" mark (failed batch, not sent yet)
         done = {p for p, _ in pages} | {int(d.name[1:]) for d in ARBEIT.glob("s[0-9][0-9][0-9]") if (d / "ohne_preise").exists()}
         findings += [{"seite": p, "art": "fehlt", "wert": ""} for p in range(pages[0][0], pages[-1][0] + 1) if p not in done
@@ -354,7 +382,8 @@ def cmd_pruefen(args) -> None:
         w.writerows(findings)
     usd = sum(t * p / 1e6 for t, p in zip(tokens, BATCH_USD_PER_MTOK))
     by_kind = Counter(f["art"] for f in findings)
-    print(f"{len(pages)} Seiten, {len(rows)} Zeilen, Befunde: {dict(by_kind) or 'keine'}")
+    print(f"{len(pages)} Seiten, {len(rows)} Zeilen ({sum(r['pruefung'] == 'ok' for r in rows)} ok), "
+          f"Befunde: {dict(by_kind) or 'keine'}")
     print(f"Tokens {tokens[0]} ein / {tokens[1]} aus, Kosten {usd:.2f} USD ({usd / max(len(pages), 1):.3f} USD je Seite)")
     print(f"-> {ARBEIT / 'eintraege.csv'}, {ARBEIT / 'pruefliste.csv'}")
 

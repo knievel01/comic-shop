@@ -19,11 +19,8 @@ log = logging.getLogger(__name__)
 
 ARTICLE = re.compile(r"^(der|die|das|ein|eine|the|le|la|les|el|il) ")
 SERIES_TTL_S = 24 * 3600
-PREFIX = re.compile(r"^(SC|HC|Bd\.?|Nr\.?|Heft)\s*:?\s*", re.I)
-NUMBER = r"\(?\d+\)?(?:\s*[-–]\s*\(?\d+\)?)?"
-NUMBER_LIST = re.compile(rf"^{NUMBER}(?:\s*,\s*{NUMBER})*$")
-MAX_RANGE = 2000
-COLUMNS = "ausgabe, seite, serie, serie_key, reihe, verlag, jahrgang, nr_von, nr_bis, nr_text, titel, z1"
+MAX_RANGE = 2000  # longer printed ranges are treated as misread
+COLUMNS = "ausgabe, seite, serie, serie_key, reihe, verlag, jahrgang, nr, nr_text, titel, z1, pruefung"
 
 
 def series_key(text: str) -> str:
@@ -53,42 +50,76 @@ class Catalog:
             self._loaded = time.monotonic()
         return self._series
 
-    def entries(self, keys: list[str]) -> list[dict]:
-        """All entries of these series from the newest catalog edition."""
+    def entries(self, keys: list[str], nr: int | None) -> list[dict]:
+        """Rows of these series from the newest edition: issue `nr`, or without a number all rows that have no nr
+        plus the only row of single-row series (flag `einzeln`). One row per issue, see scripts/katalog/laden.py."""
         if not keys:
             return []
         marks = ", ".join(["%s"] * len(keys))
+        newest = "ausgabe = (SELECT max(ausgabe) FROM eintrag)"
         with _connect(self.dsn) as conn:
-            return conn.execute(f"SELECT {COLUMNS} FROM eintrag WHERE serie_key IN ({marks}) "
-                                "AND ausgabe = (SELECT max(ausgabe) FROM eintrag)", keys).fetchall()
+            if nr is not None:
+                return conn.execute(f"SELECT {COLUMNS} FROM eintrag WHERE serie_key IN ({marks}) AND nr = %s "
+                                    f"AND {newest}", [*keys, nr]).fetchall()
+            single = (f"SELECT serie_key FROM eintrag WHERE serie_key IN ({marks}) AND {newest} "
+                      "GROUP BY serie_key HAVING count(*) = 1")
+            return conn.execute(f"SELECT {COLUMNS}, serie_key IN ({single}) AS einzeln FROM eintrag "
+                                f"WHERE serie_key IN ({marks}) AND {newest} AND (nr IS NULL OR serie_key IN ({single}))",
+                                [*keys, *keys, *keys]).fetchall()
 
 
-def issue_numbers(entry: dict) -> set[int]:
-    """Issue numbers an entry covers: nr_von..nr_bis, else read from the printed text ("1, 5-7", "SC: (1)", "2-4 VC")."""
-    if entry["nr_von"] is not None:
-        lo, hi = entry["nr_von"], entry["nr_bis"] or entry["nr_von"]
-        return set(range(lo, hi + 1)) if hi - lo <= MAX_RANGE else set()  # misread range: compare, don't enumerate
-    text = PREFIX.sub("", (entry["nr_text"] or "").strip())
-    text = re.sub(r"\s+VC$", "", text)
-    if not NUMBER_LIST.match(text):
-        return set()  # e.g. "1930: 14, 16" (by year) or "Sonderheft"
-    numbers: set[int] = set()
+YEAR_LIST = re.compile(r"^(?:\s*(?:18|19|20)\d\d\s*:[^;]+;?)+$")
+COMMENT = re.compile(r"\((?![\d\s]*\))[^)]*\)")         # "(2. Aufl.)", but not "(3)"
+PREFIXES = [re.compile(r"^\d+\.(?:\s*-\s*\d+\.)?\s*Jg\.\s*"), re.compile(r"^(?:SC|HC|Bd\.?|Nr\.?|Heft)\s*:?\s*", re.I)]
+VARIANT = re.compile(r"\s+VC(?:\s+[A-Z])?$")
+
+
+def _numbers(text: str) -> list[int] | None:
+    """ "1, 5-7", "(3)", "1/2" (double issue) -> issue numbers in printed order; None if not a plain number list."""
+    out: list[int] = []
     for part in text.split(","):
-        bounds = [int(b) for b in re.findall(r"\d+", part)]
-        if bounds[-1] - bounds[0] <= MAX_RANGE:
-            numbers.update(range(bounds[0], bounds[-1] + 1))
-    return numbers
+        part = part.strip()
+        if m := re.fullmatch(r"\(?(\d+)\)?(?:\s*[-–]\s*\(?(\d+)\)?)?", part):
+            lo, hi = int(m[1]), int(m[2] or m[1])
+            if hi < lo or hi - lo > MAX_RANGE:
+                return None
+            out += range(lo, hi + 1)
+        elif (m := re.fullmatch(r"(\d+)/(\d+)", part)) and int(m[2]) == int(m[1]) + 1:
+            out += [int(m[1]), int(m[2])]
+        else:
+            return None
+    return out
 
 
-def _covers(entry: dict, n: int) -> bool:
-    if entry["nr_von"] is not None:
-        return entry["nr_von"] <= n <= (entry["nr_bis"] or entry["nr_von"])
-    return n in issue_numbers(entry)
+def expand_issues(nr_text: str | None, nr_von: int | None, nr_bis: int | None,
+                  jahrgang: int | None) -> list[tuple[int | None, int | None]] | None:
+    """(jahrgang, nr) for every issue a printed catalog line covers; [(jahrgang, None)] without a number,
+    None if the line has a number we cannot read ("3211-A.3B", "35/49") - such lines never match an issue."""
+    text = (nr_text or "").strip()
+    if YEAR_LIST.match(text):
+        pairs = []
+        for part in filter(None, (p.strip() for p in text.split(";"))):
+            year, numbers = part.split(":", 1)
+            found = _numbers(numbers)
+            if found is None:
+                return None
+            pairs += [(int(year), n) for n in found]
+        return pairs
+    text = COMMENT.sub("", text).strip()
+    for prefix in PREFIXES:
+        text = prefix.sub("", text)
+    text = VARIANT.sub("", text).strip()
+    if not text and nr_von is None:
+        return [(jahrgang, None)]
+    found = _numbers(text) if text else None
+    if found is None and nr_von is not None and (nr_bis or nr_von) - nr_von <= MAX_RANGE:
+        found = list(range(nr_von, (nr_bis or nr_von) + 1))  # the model's reading as fallback
+    return None if found is None else [(jahrgang, n) for n in found]
 
 
 def _numbered(entry: dict) -> bool:
-    """Any printed number counts, also ones we cannot parse ("1930: 14, 16", "42/1-42/2", "Sonderheft 2")."""
-    return entry["nr_von"] is not None or bool(re.search(r"\d", entry["nr_text"] or ""))
+    """Any printed number counts, also ones we cannot parse ("42/1-42/2", "Sonderheft 2")."""
+    return entry["nr"] is not None or bool(re.search(r"\d", entry["nr_text"] or ""))
 
 
 def _ratio(a: str, b: str) -> float:
@@ -102,15 +133,12 @@ def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
         return []
     cutoff = float(cfg["katalog"]["mindest_aehnlichkeit"])
     candidates = difflib.get_close_matches(key, list(catalog.series()), n=5, cutoff=cutoff)
-    entries = [x for x in catalog.entries(candidates) if x["z1"] is not None]
     issue = str(proposal.get("ausgabe") or "")
     if issue.isdigit():
-        entries = [x for x in entries if _covers(x, int(issue))]
-    else:
-        per_series: dict[str, int] = {}
-        for x in entries:
-            per_series[x["serie_key"]] = per_series.get(x["serie_key"], 0) + 1
-        entries = [x for x in entries if not _numbered(x) or per_series[x["serie_key"]] == 1]
+        entries = catalog.entries(candidates, int(issue))
+    else:  # without a number: unnumbered lines, or the only line of a series
+        entries = [x for x in catalog.entries(candidates, None) if x["einzeln"] or not _numbered(x)]
+    entries = [x for x in entries if x["z1"] is not None]
     verlag, jahr = series_key(proposal.get("verlag") or ""), proposal.get("jahr")
     sub = series_key(proposal.get("untertitel") or "")
 
@@ -129,7 +157,9 @@ def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
 def _describe(x: dict) -> str:
     parts = [f"Katalog {x['ausgabe']}, S. {x['seite']}: {x['serie']}" + (f" – {x['reihe']}" if x["reihe"] else "")]
     parts += [p for p in (x["verlag"], f"Nr. {x['nr_text']}" if x["nr_text"] else "", x["titel"]) if p]
-    return " · ".join(parts) + (f" ({x['jahrgang']})" if x["jahrgang"] else "")
+    check = x.get("pruefung") or "ok"
+    return (" · ".join(parts) + (f" ({x['jahrgang']})" if x["jahrgang"] else "")
+            + (f" – bitte im Katalog prüfen: {check}" if check != "ok" else ""))
 
 
 def suggest(proposal: dict, cfg: dict, catalog) -> dict | None:

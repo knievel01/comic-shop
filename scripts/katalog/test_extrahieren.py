@@ -1,6 +1,6 @@
 from collections import Counter
 
-from extrahieren import SCHEMA, assemble, build_request, catalog_page, column_boxes, cross_check, price_tokens, section
+from extrahieren import SCHEMA, assemble, checks, build_request, catalog_page, column_boxes, cross_check, price_tokens, section
 
 GUTTERS = [(280, 330), (560, 610)]
 
@@ -95,3 +95,23 @@ def test_assemble_does_not_carry_series_over_a_missing_page():   # review findin
     rows = assemble([(120, {"seite": 120, "zeilen": [row(serie="MICKY MAUS", verlag="Ehapa")]}),
                      (122, {"seite": 122, "zeilen": [row(nr_text="5")]})])
     assert rows[1]["serie"] is None and rows[1]["verlag"] is None
+
+
+def test_assemble_flags_series_inherited_from_the_previous_page():
+    rows = assemble([(120, {"seite": 120, "zeilen": [row(serie="MICKY MAUS")]}),
+                     (121, {"seite": 121, "zeilen": [row(nr_text="13-20"), row(serie="MINI"), row(nr_text="2")]})])
+    assert [r["pruefung"] for r in rows] == ["", "serie_geerbt", "", ""]
+
+
+def test_checks_combine_flags_or_ok():
+    assert checks(row(z1=160.0, z2=100.0, z3=60.0, pruefung=""), set()) == "ok"
+    flags = checks(row(z1=10.0, z2=20.0, hinweis="unleserlich", pruefung="serie_geerbt"), {"20,00"})
+    assert flags == "serie_geerbt,preis_unbestaetigt,reihenfolge,unleserlich"
+
+
+def test_sub_series_only_attach_to_a_main_title():
+    rows = assemble([(610, {"seite": 610, "zeilen": [row(serie="Der Beste", z1=15.0), row(serie="Marvel Now!", z1=12.0),
+                                                     row(serie="WOLVV", z1=3.0), row(serie="Spezial", z1=4.0)]})])
+    assert [(r["serie"], r["reihe"]) for r in rows] == [
+        ("Der Beste", None), ("Marvel Now!", None), ("WOLVV", None), ("WOLVV", "Spezial")]
+    assert rows[0]["pruefung"] == rows[1]["pruefung"] == "hauptserie_unbekannt"

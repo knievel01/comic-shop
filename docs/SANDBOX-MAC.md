@@ -93,7 +93,8 @@ Die Katalogpreise (ADR-0004, ADR-0011) liegen in der Datenbank `katalog` im Sand
 ```bash
 python scripts/katalog/laden.py --dsn "host=localhost port=5433 dbname=katalog user=n8n password=$(grep ^POSTGRES_PASSWORD= ~/.config/comics/comics.env | cut -d= -f2-)" --csv scripts/katalog/arbeit/eintraege.csv
 ```
-Nach `scripts/sandbox-orbstack.sh reset` ist die Datenbank weg: einfach neu laden. Ohne Katalog läuft die Erkennung
+Nach dem Laden den comic-helper neu starten (`docker restart comics-sandbox-comic-helper-1`), er hält die Serienliste
+sonst bis zu 24 Stunden. Nach `scripts/sandbox-orbstack.sh reset` ist die Datenbank weg: einfach neu laden. Ohne Katalog läuft die Erkennung
 normal weiter, nur ohne Katalogvorschlag.
 
 ### 7. Vom Handy erreichen (optional, nicht Teil von ADR-0027)

@@ -1,20 +1,51 @@
+import csv
+import io
 from decimal import Decimal
 
 from extrahieren import CSV_COLUMNS
 from laden import COLUMNS, blocks, rows_from_csv
 
-HEADER = ",".join(CSV_COLUMNS)
 COL = {c: i for i, c in enumerate(COLUMNS)}
 
 
+def csv_text(*rows):
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, CSV_COLUMNS)
+    w.writeheader()
+    for r in rows:
+        w.writerow({"ausgabe": 2027, "seite": 86, "abschnitt": "vorkrieg", "pruefung": "ok", **r})
+    return buf.getvalue()
+
+
+def get(row, col):
+    return row[COL[col]]
+
+
 def test_rows_from_csv_types_values_and_adds_key():
-    (r,) = rows_from_csv(HEADER + "\n2027,86,vorkrieg,ADAMSON,,Erich Zander,BQ,1924,,,,,,100.0,50.0,25.0,,\n")
-    assert r[COL["z1"]] == Decimal("100.00") and r[COL["seite"]] == 86 and r[COL["jahrgang"]] is None
-    assert r[COL["serie_key"]] == "adamson" and r[COL["titel"]] is None and r[COL["verlag"]] == "Erich Zander"
+    (r,) = rows_from_csv(csv_text({"serie": "ADAMSON", "verlag": "Erich Zander", "format": "BQ", "erschienen": "1924",
+                                   "z1": 100.0, "z2": 50.0, "z3": 25.0}))
+    assert get(r, "z1") == Decimal("100.00") and get(r, "seite") == 86 and get(r, "nr") is None
+    assert get(r, "serie_key") == "adamson" and get(r, "titel") is None and get(r, "pruefung") == "ok"
+
+
+def test_one_row_per_issue():
+    rows = rows_from_csv(csv_text({"serie": "MICKY MAUS", "nr_text": "1, 5-7", "z1": 30.0}))
+    assert [get(r, "nr") for r in rows] == [1, 5, 6, 7]
+    assert {get(r, "nr_text") for r in rows} == {"1, 5-7"} and {get(r, "z1") for r in rows} == {Decimal("30.0")}
+
+
+def test_year_lists_set_the_year_per_issue():
+    rows = rows_from_csv(csv_text({"serie": "A-I-Z", "nr_text": "1930: 14, 16; 1931: 8", "z1": 100.0}))
+    assert [(get(r, "jahrgang"), get(r, "nr")) for r in rows] == [(1930, 14), (1930, 16), (1931, 8)]
+
+
+def test_unreadable_number_keeps_one_row_and_is_flagged():
+    (r,) = rows_from_csv(csv_text({"serie": "BILDERBOGEN", "nr_text": "3211-A.3B", "z1": 40.0}))
+    assert get(r, "nr") is None and get(r, "pruefung") == "nummer_unlesbar"
 
 
 def test_rows_without_series_are_skipped():
-    assert rows_from_csv(HEADER + "\n2027,86,vorkrieg,,,,,,,,,,10.0,,,,\n") == []
+    assert rows_from_csv(csv_text({"serie": "", "z1": 10.0})) == []
 
 
 def test_blocks_respect_dsql_limit():
