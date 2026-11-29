@@ -84,6 +84,7 @@ def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
     entries.sort(key=lambda x: (-_ratio(key, x["serie_key"]),
                                 not (x["jahrgang"] is not None and x["jahrgang"] == jahr),
                                 -_ratio(verlag, series_key(x["verlag"] or "")) if verlag else 0,
+                                x["titel"] is not None,  # the plain issue before variants (VC, Nullnummer, ...)
                                 x["seite"]))
     return entries[:3]
 

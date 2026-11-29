@@ -87,3 +87,9 @@ def test_suggest_db_error_returns_none(caplog):            # Review Focus 4
 
 def test_suggest_disabled_without_catalog():
     assert suggest(prop("Micky Maus", "12", 1958), CFG, None) is None
+
+
+def test_suggest_prefers_plain_issue_over_variant():
+    hint = suggest(prop("Firestorm", "1", None), CFG, fake(
+        e("FIRESTORM", 1, 1, z1=30, titel="VC (CA 2012, 222 Ex.)"), e("FIRESTORM", 1, 3, z1=20)))
+    assert hint["basis_z1"] == 20.0 and hint["alternativen"][0]["basis_z1"] == 30.0
