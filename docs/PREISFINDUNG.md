@@ -45,6 +45,13 @@ die Trefferquote später auswerten lässt.
 > der Notiz); weitere Treffer lassen sich per Knopf übernehmen. Erst ohne Treffer läuft die Websuche, und auch nur bei
 > `marktpreis.automatisch: true`. Derzeit nur in der Sandbox; in Produktion fehlt `KATALOG_DSN` (AWS-Plan geparkt).
 >
+> **Abgleich mit dem Katalog** (`comic_helper/katalog.py`):
+> - Der Serientitel wird unscharf verglichen, auch ohne Klammerzusatz („Batman“ findet „BATMAN (Panini)“).
+> - Den Ausschlag geben dann: Unterreihe gegen den Untertitel, Jahrgang (aus „1987/23“ oder dem Jahr), Verlag (auch aus dem Klammerzusatz, „SIGURD (Hethke)“).
+> - Sekundärliteratur und Sammelmappen kommen erst nach den Comics.
+> - Hat eine Nummer nur Varianten (Auflagen, VC, Luxus), wird die günstigste vorgeschlagen. Der Hinweis nennt dann die Spanne („13 Einträge für Nr. 5: 8–400 €, bitte Auflage/Variante prüfen“), die Alternativen stehen als Knöpfe im Formular.
+> - „Bitte im Katalog prüfen“ erscheint nur bei echten Zweifeln aus der Einlesung: unbestätigter Preis, unlesbar, Nummer unlesbar, Serie prüfen.
+>
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte
 > Angebote bei Booklooker und ZVAB (der Dienst ruft die Seiten nicht selbst ab). Der **Median** der
 > gefundenen Preise (ohne Versand, mindestens 2 Angebote) füllt Preis, Beleg-Link und die Notiz vor.

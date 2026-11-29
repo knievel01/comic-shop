@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 ARTICLE = re.compile(r"^(der|die|das|ein|eine|the|le|la|les|el|il) ")
 SERIES_TTL_S = 24 * 3600
 MAX_RANGE = 2000  # longer printed ranges are treated as misread
-COLUMNS = "ausgabe, seite, serie, serie_key, reihe, verlag, jahrgang, nr, nr_text, titel, z1, pruefung"
+COLUMNS = "ausgabe, seite, abschnitt, serie, serie_key, reihe, verlag, jahrgang, nr, nr_text, titel, z1, pruefung"
 
 
 def series_key(text: str) -> str:
@@ -126,40 +126,94 @@ def _ratio(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, a, b).ratio()
 
 
+NOTE = re.compile(r"\(([^)]*)\)")
+SECONDARY = {"sekundaerliteratur", "sammelmappen"}  # books about comics, club articles: after the comics themselves
+SHOWN = 5  # best entry and alternatives offered in the review form
+PUBLISHER_MIN = 0.7
+DOUBTS = {"preis_unbestaetigt", "unleserlich", "nummer_unlesbar", "serie_pruefen", "hauptserie_unbekannt", "reihenfolge"}
+
+
+def _aliases(serie: str) -> set[str]:
+    """Keys a series is found by: as printed, and without its note in brackets ("BATMAN (Panini)" -> "batman")."""
+    return {k for k in (series_key(serie), series_key(NOTE.sub(" ", serie or ""))) if k}
+
+
+_alias_cache: tuple[object, dict[str, set[str]]] = (None, {})
+
+
+def _alias_map(series: dict[str, str]) -> dict[str, set[str]]:
+    """alias -> series keys, built once per loaded series list."""
+    global _alias_cache
+    if _alias_cache[0] is not series:
+        aliases: dict[str, set[str]] = {}
+        for key, serie in series.items():
+            for a in _aliases(serie) | {key}:
+                aliases.setdefault(a, set()).add(key)
+        _alias_cache = (series, aliases)
+    return _alias_cache[1]
+
+
+def _issue(proposal: dict) -> tuple[int | None, int | None]:
+    """(issue number, year) from the recognized issue: "12", "1987/23" (year/issue), "21/3" (volume/issue)."""
+    issue, year = str(proposal.get("ausgabe") or "").strip(), proposal.get("jahr")
+    if issue.isdigit():
+        return int(issue), year
+    if m := re.fullmatch(r"(\d{1,4})\s*/\s*(\d{1,4})", issue):
+        a, b = int(m[1]), int(m[2])
+        if b == a + 1 and a < 1800:
+            return a, year  # double issue "12/13"
+        return b, a  # catalog year lists and volume numbers both sit in jahrgang
+    return None, year
+
+
 def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
-    """Best matching catalog entries for a recognized comic, best first, at most 3."""
+    """Matching catalog entries for a recognized comic, best first."""
     key = series_key(proposal.get("titel") or "")
     if not key:
         return []
     cutoff = float(cfg["katalog"]["mindest_aehnlichkeit"])
-    candidates = difflib.get_close_matches(key, list(catalog.series()), n=5, cutoff=cutoff)
-    issue = str(proposal.get("ausgabe") or "")
-    if issue.isdigit():
-        entries = catalog.entries(candidates, int(issue))
+    aliases = _alias_map(catalog.series())
+    candidates = sorted({k for a in difflib.get_close_matches(key, list(aliases), n=8, cutoff=cutoff) for k in aliases[a]})
+    nr, jahr = _issue(proposal)
+    if nr is not None:
+        entries = catalog.entries(candidates, nr)
     else:  # without a number: unnumbered lines, or the only line of a series
         entries = [x for x in catalog.entries(candidates, None) if x["einzeln"] or not _numbered(x)]
     entries = [x for x in entries if x["z1"] is not None]
-    verlag, jahr = series_key(proposal.get("verlag") or ""), proposal.get("jahr")
-    sub = series_key(proposal.get("untertitel") or "")
+    verlag, sub = series_key(proposal.get("verlag") or ""), series_key(proposal.get("untertitel") or "")
+
+    def title(x: dict) -> float:
+        return max(_ratio(key, a) for a in _aliases(x["serie"]) | {x["serie_key"]})
 
     def sub_series(x: dict) -> float:  # sub-series (reihe) vs. recognized subtitle; without subtitle the main series
         return _ratio(sub, series_key(x["reihe"] or "")) if sub else float(x["reihe"] is None)
 
-    entries.sort(key=lambda x: (-_ratio(key, x["serie_key"]),
+    def publisher(x: dict) -> float:  # the publisher may also be the note of the series: "SIGURD (Hethke)"
+        texts = [series_key(t) for t in (x["verlag"], " ".join(NOTE.findall(x["serie"] or ""))) if t]
+        scores = [1.0 if f" {verlag} " in f" {t} " else _ratio(verlag, t) for t in texts if t]
+        return max((v for v in scores if v >= PUBLISHER_MIN), default=0.0)  # "Ehapa" vs "Delta" (0.4) is noise
+
+    entries.sort(key=lambda x: (-title(x),
+                                x.get("abschnitt") in SECONDARY,
                                 -sub_series(x),
                                 not (x["jahrgang"] is not None and x["jahrgang"] == jahr),
-                                -_ratio(verlag, series_key(x["verlag"] or "")) if verlag else 0,
+                                -publisher(x) if verlag else 0,
                                 x["titel"] is not None,  # the plain issue before variants (VC, Nullnummer, ...)
+                                float(x["z1"]),  # only variants: the cheapest, the range goes into the hint
                                 x["seite"]))
-    return entries[:3]
+    return entries
+
+
+def _euro(v) -> str:
+    return f"{float(v):.2f}".replace(".", ",").removesuffix(",00")
 
 
 def _describe(x: dict) -> str:
     parts = [f"Katalog {x['ausgabe']}, S. {x['seite']}: {x['serie']}" + (f" – {x['reihe']}" if x["reihe"] else "")]
     parts += [p for p in (x["verlag"], f"Nr. {x['nr_text']}" if x["nr_text"] else "", x["titel"]) if p]
-    check = x.get("pruefung") or "ok"
+    doubts = [f for f in (x.get("pruefung") or "").split(",") if f in DOUBTS]  # not "serie_geerbt", "korrigiert"
     return (" · ".join(parts) + (f" ({x['jahrgang']})" if x["jahrgang"] else "")
-            + (f" – bitte im Katalog prüfen: {check}" if check != "ok" else ""))
+            + (f" – bitte im Katalog prüfen: {', '.join(doubts)}" if doubts else ""))
 
 
 def suggest(proposal: dict, cfg: dict, catalog) -> dict | None:
@@ -173,8 +227,13 @@ def suggest(proposal: dict, cfg: dict, catalog) -> dict | None:
         return None
     if not found:
         return None
-    best, rest = found[0], found[1:]
+    best, rest = found[0], found[1:SHOWN]
     hint = _describe(best)
+    variant = lambda x: (x["serie_key"], x["nr"], x["reihe"], x["jahrgang"])  # noqa: E731
+    same = [x for x in found if variant(x) == variant(best)]
+    if best["nr"] is not None and len({float(x["z1"]) for x in same}) > 1:
+        hint += (f" – {len(same)} Einträge für Nr. {best['nr']}: {_euro(min(x['z1'] for x in same))}–"
+                 f"{_euro(max(x['z1'] for x in same))} €, bitte Auflage/Variante prüfen")
     notiz = f"Preis aus dem Comic-Preiskatalog: {hint}, Zustand 1 = {float(best['z1']):.2f} €."
     if rest:
         notiz += "\nWeitere Treffer: " + "; ".join(f"{_describe(x)} = {float(x['z1']):.2f} €" for x in rest)

@@ -515,6 +515,9 @@ def assemble(pages: list[tuple[int, dict]]) -> list[dict]:
                     r["pruefung"] = "hauptserie_unbekannt"  # its main title is on a page we do not have
             else:
                 main = r["serie"]
+            if r["serie"] == last.get("serie") and r["reihe"] == last.get("reihe"):
+                for c in CARRY:  # the same series goes on (e.g. repeated on a new page): its publisher too
+                    r[c] = r[c] or last.get(c)
             r.update(ausgabe=AUSGABE, seite=page, abschnitt=section(page))
             rows.append(r)
             last = r

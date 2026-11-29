@@ -11,12 +11,14 @@ def prop(titel, ausgabe, jahr, verlag=""):
     return {"titel": titel, "ausgabe": ausgabe, "jahr": jahr, "verlag": verlag}
 
 
-def e(serie, nr_von=None, nr_bis=None, z1=None, seite=100, jahrgang=None, verlag=None, nr_text=None, titel=None):
+def e(serie, nr_von=None, nr_bis=None, z1=None, seite=100, jahrgang=None, verlag=None, nr_text=None, titel=None,
+      abschnitt="nachkrieg", pruefung="ok"):
     if nr_text is None:
         nr_text = "" if nr_von is None else f"{nr_von}-{nr_bis}" if nr_bis and nr_bis != nr_von else str(nr_von)
     return {"ausgabe": 2027, "seite": seite, "serie": serie, "serie_key": series_key(serie), "reihe": None,
             "verlag": verlag,
-            "jahrgang": jahrgang, "nr_von": nr_von, "nr_bis": nr_bis, "nr_text": nr_text, "titel": titel, "z1": z1}
+            "jahrgang": jahrgang, "nr_von": nr_von, "nr_bis": nr_bis, "nr_text": nr_text, "titel": titel, "z1": z1,
+            "abschnitt": abschnitt, "pruefung": pruefung}
 
 
 class FakeCatalog:
@@ -27,8 +29,7 @@ class FakeCatalog:
         self._rows = []
         for x in entries:
             issues = expand_issues(x["nr_text"], x.get("nr_von"), x.get("nr_bis"), x["jahrgang"]) or [(x["jahrgang"], None)]
-            self._rows += [{**{k: v for k, v in x.items() if k not in ("nr_von", "nr_bis")}, "jahrgang": j, "nr": n,
-                            "pruefung": "ok"} for j, n in issues]
+            self._rows += [{**{k: v for k, v in x.items() if k not in ("nr_von", "nr_bis")}, "jahrgang": j, "nr": n} for j, n in issues]
 
     def series(self):
         if self._error:
@@ -142,3 +143,56 @@ def test_hint_shows_the_check_status_when_not_ok():
     hint = suggest(prop("Micky Maus", "12", None), CFG, catalog)
     assert "bitte im Katalog prüfen: preis_unbestaetigt" in hint["hinweis"]
     assert "prüfen" not in suggest(prop("Micky Maus", "12", None), CFG, fake(e("MICKY MAUS", 1, 52, z1=30)))["hinweis"]
+
+
+def test_a_series_with_a_publisher_note_matches_the_title_on_the_cover():
+    hint = suggest(prop("Batman", "104", None), CFG, fake(e("BATMAN (Panini)", 1, 200, z1=5), e("BATMANN", 1, 200, z1=1)))
+    assert hint["basis_z1"] == 5.0
+
+
+def test_the_publisher_note_decides_between_editions_of_a_series():
+    cat = fake(e("SIGURD (Lehning Piccolos + ND)", 1, 300, z1=8), e("SIGURD (Hethke)", 1, 100, z1=3))
+    assert suggest(prop("Sigurd", "33", None, "Hethke"), CFG, cat)["basis_z1"] == 3.0
+    assert suggest(prop("Sigurd", "33", None, "Lehning"), CFG, cat)["basis_z1"] == 8.0
+
+
+def test_year_and_issue_in_the_issue_field():
+    cat = fake(e("MICKYVISION", nr_text="1966: 1-12", z1=40), e("MICKYVISION", nr_text="1967: 1-12", z1=30),
+               e("MICKYVISION", z1=99))
+    assert suggest(prop("Mickyvision", "1966/2", None), CFG, cat)["basis_z1"] == 40.0
+    assert suggest(prop("Mickyvision", "1967/2", None), CFG, cat)["basis_z1"] == 30.0
+
+
+def test_secondary_literature_comes_after_the_comic_itself():
+    cat = fake(e("ASTERIX", nr_text="5", titel="Die goldene Sichel, 2. Aufl.", z1=20, seite=124),
+               e("ASTERIX", nr_text="1-12", titel="Characterbooks", z1=14, verlag="Ehapa", seite=747,
+                 abschnitt="sekundaerliteratur"))
+    assert suggest(prop("Asterix", "5", None, "Ehapa"), CFG, cat)["basis_z1"] == 20.0
+
+
+def test_only_variants_suggest_the_cheapest_and_show_the_price_range():
+    cat = fake(e("ASTERIX", nr_text="5", titel="1. Aufl. a)", z1=400, seite=124),
+               e("ASTERIX", nr_text="5", titel="2. Aufl.", z1=20, seite=124),
+               e("ASTERIX", nr_text="5", titel="Nd. 2020", z1=10, seite=124))
+    hint = suggest(prop("Asterix", "5", None), CFG, cat)
+    assert hint["basis_z1"] == 10.0 and "3 Einträge für Nr. 5: 10–400 €" in hint["hinweis"]
+    assert sorted(a["basis_z1"] for a in hint["alternativen"]) == [20.0, 400.0]
+
+
+def test_a_weak_publisher_similarity_does_not_beat_a_missing_publisher():
+    cat = fake(e("ASTERIX", nr_text="5", titel="2. Aufl.", z1=20, seite=124),
+               e("ASTERIX", nr_text="2-7", titel="(1. Aufl. 1984)", verlag="Delta", z1=50, seite=125))
+    assert suggest(prop("Asterix", "5", None, "Ehapa"), CFG, cat)["basis_z1"] == 20.0
+
+
+def test_the_variant_range_only_counts_entries_of_the_same_year():
+    cat = fake(e("MICKY MAUS", nr_text="1987: 1-53", z1=4), e("MICKY MAUS", nr_text="1951: 1-30", z1=320))
+    hint = suggest(prop("Micky Maus", "1987/23", None), CFG, cat)
+    assert hint["basis_z1"] == 4.0 and "Einträge für Nr." not in hint["hinweis"]
+
+
+def test_only_real_doubts_ask_to_check_the_catalog():
+    for flag, warned in (("serie_geerbt", False), ("korrigiert", False), ("preis_unbestaetigt", True),
+                         ("serie_geerbt,nummer_unlesbar", True), ("nachgetragen,serie_pruefen", True)):
+        hint = suggest(prop("Asterix", "5", None), CFG, fake(e("ASTERIX", 5, z1=10, pruefung=flag)))
+        assert ("bitte im Katalog prüfen" in hint["hinweis"]) == warned, flag

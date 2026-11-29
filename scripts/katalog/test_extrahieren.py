@@ -366,3 +366,10 @@ def test_a_main_title_with_a_publisher_note_in_brackets_is_no_sub_series():
                                                      row(serie="Sonderband", z1=9.0)]})])
     assert [(r["serie"], r["reihe"]) for r in rows] == [
         ("THE SPIDER KING", None), ("SPIDER-MAN (Panini)", None), ("SPIDER-MAN (Panini)", "Sonderband")]
+
+
+def test_assemble_carries_the_publisher_while_the_same_series_continues():
+    rows = assemble([(123, {"seite": 123, "zeilen": [row(serie="ASTERIX", verlag="Ehapa", format="Gb", nr_text="1")]}),
+                     (124, {"seite": 124, "zeilen": [row(serie="ASTERIX", verlag=None, nr_text="5"),
+                                                     row(serie="ASTERIX", verlag="Delta", nr_text="2-7")]})])
+    assert [r["verlag"] for r in rows] == ["Ehapa", "Ehapa", "Delta"] and rows[1]["format"] == "Gb"
