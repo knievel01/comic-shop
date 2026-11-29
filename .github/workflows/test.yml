@@ -19,6 +19,8 @@ jobs:
         run: |
           pip install -r requirements-dev.txt
           python -m pytest -q
+      - name: Preiskatalog-Skripte (scripts/katalog)
+        run: python -m pytest -q scripts/katalog
       - name: comic-pedal tests
         working-directory: services/comic-pedal
         run: python -m pytest -q

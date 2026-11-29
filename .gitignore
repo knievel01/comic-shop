@@ -42,3 +42,6 @@ testdata/
 
 .DS_Store
 *.egg-info/
+
+# Preiskatalog: Bilder, OCR, Claude-Antworten, CSV (urheberrechtlich geschützt, nie committen)
+scripts/katalog/arbeit/
