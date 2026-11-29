@@ -957,6 +957,9 @@ def review_submit(
     preisquelle: str = Form(...),
     preis_override: str = Form(""),
     preis_beleg: str = Form(""),
+    katalog_z1: str = Form(""),
+    katalog_z2: str = Form(""),
+    katalog_z3: str = Form(""),
     notiz: str = Form(""),
     lagerposition: str = Form(""),
     inhalt_text: str = Form("", alias="inhalt"),
@@ -979,8 +982,12 @@ def review_submit(
     try:
         basis = money(basis_z1)
         override = money(preis_override)
+        katalog = {z: money(v) for z, v in ((1, katalog_z1), (2, katalog_z2), (3, katalog_z3))}
     except ValueError:
         return back("Preis bitte als Zahl eingeben, z. B. 12,50")
+    katalog = {z: p for z, p in katalog.items() if p and p > 0}
+    if preisquelle != "katalog" or basis is None or not katalog.get(1) or abs(katalog[1] - basis) >= 0.005:
+        katalog = {}  # the catalog's condition prices only while Z1 is still the catalog's Z1
     if not titel.strip():
         return back("Titel fehlt")
     lagerposition = lagerposition.strip()
@@ -998,9 +1005,11 @@ def review_submit(
         return back("Mehrere Zustände nur bei einem Sammelposten (Anzahl größer 1)")
     try:
         zustaende = pricing.condition_range(zustand, cfg)
-        price = pricing.calculate(basis, zustaende, preisquelle, cfg).as_dict()
+        price = pricing.calculate(basis, zustaende, preisquelle, cfg, katalog=katalog).as_dict()
     except ValueError as e:
         return back(str(e))
+    if katalog:
+        price["katalog"] = {str(z): p for z, p in sorted(katalog.items())}
     zustand_wert = zustaende[0] if len(zustaende) == 1 else pricing.condition_key(zustaende)
     beleg = preis_beleg.strip()
     if beleg and not beleg.startswith(("https://", "http://")):

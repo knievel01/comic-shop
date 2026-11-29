@@ -11,14 +11,14 @@ def prop(titel, ausgabe, jahr, verlag=""):
     return {"titel": titel, "ausgabe": ausgabe, "jahr": jahr, "verlag": verlag}
 
 
-def e(serie, nr_von=None, nr_bis=None, z1=None, seite=100, jahrgang=None, verlag=None, nr_text=None, titel=None,
+def e(serie, nr_von=None, nr_bis=None, z1=None, seite=100, z2=None, z3=None, jahrgang=None, verlag=None, nr_text=None, titel=None,
       abschnitt="nachkrieg", pruefung="ok"):
     if nr_text is None:
         nr_text = "" if nr_von is None else f"{nr_von}-{nr_bis}" if nr_bis and nr_bis != nr_von else str(nr_von)
     return {"ausgabe": 2027, "seite": seite, "serie": serie, "serie_key": series_key(serie), "reihe": None,
             "verlag": verlag,
             "jahrgang": jahrgang, "nr_von": nr_von, "nr_bis": nr_bis, "nr_text": nr_text, "titel": titel, "z1": z1,
-            "abschnitt": abschnitt, "pruefung": pruefung}
+            "z2": z2, "z3": z3, "abschnitt": abschnitt, "pruefung": pruefung}
 
 
 class FakeCatalog:
@@ -210,3 +210,10 @@ def test_the_cheapest_entry_wins_even_against_a_line_without_variant_note():
     cat = fake(e("ASTERIX", nr_text="25", z1=25, seite=124), e("ASTERIX", nr_text="1-40", titel="höh. Aufl. ab Bd. 25", z1=8, seite=124))
     hint = suggest(prop("Asterix", "25", None), CFG, cat)
     assert hint["basis_z1"] == 8.0 and "2 Einträge für Nr. 25: 8–25 €" in hint["hinweis"]
+
+
+def test_the_suggestion_carries_the_catalog_prices_of_all_conditions():
+    hint = suggest(prop("Rex Danny", "29", None), CFG, fake(e("REX DANNY", 16, 30, z1=18, z2=6, z3=3),
+                                                           e("REX DANNY", 16, 30, z1=25, z2=8, z3=4)))
+    assert hint["zustandspreise"] == {"1": 18.0, "2": 6.0, "3": 3.0}
+    assert hint["alternativen"][0]["zustandspreise"] == {"1": 25.0, "2": 8.0, "3": 4.0}

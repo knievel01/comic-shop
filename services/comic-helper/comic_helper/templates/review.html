@@ -253,11 +253,14 @@
             {% for p in cfg.preisquellen %}<option {% if p == q %}selected{% endif %}>{{ p }}</option>{% endfor %}
           </select></div>
       </div>
+      {# the catalog's own prices per condition: final prices for source "katalog" (pricing.catalog_price) #}
+      {% set kz = v.preis.katalog if v.preis is defined and v.preis.katalog else (preis_vorschlag.zustandspreise if prefill and preis_vorschlag.quelle == 'katalog' and preis_vorschlag.zustandspreise else {}) %}
+      {% for z in ('1', '2', '3') %}<input type="hidden" name="katalog_z{{ z }}" id="katalog-z{{ z }}" value="{{ '%.2f' % kz[z] if kz.get(z) is not none else '' }}">{% endfor %}
       <div class="beleg-kopf"><label>Beleg-Link <small>(bei Booklooker Pflicht)</small></label>
         <a id="beleg-link" class="beleg-oeffnen" target="_blank" rel="noopener noreferrer" hidden>Beleg öffnen ↗</a></div>
       <input name="preis_beleg" id="beleg" type="url" maxlength="300" value="{{ v.preis.beleg if v.preis is defined and v.preis.beleg else (preis_vorschlag.beleg if prefill and preis_vorschlag.beleg else '') }}"
         placeholder="{{ links.get('Booklooker', 'https://…') }}">
-      {% if preis_vorschlag and preis_vorschlag.quelle != 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag {{ preis_vorschlag.quelle }}: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong>{% if preis_vorschlag.hinweis %}<br>{{ preis_vorschlag.hinweis }}{% endif %}</p>{% for a in preis_vorschlag.alternativen or [] %}<p class="links"><button type="button" class="link-knopf katalog-wahl" data-z1="{{ '%.2f' % a.basis_z1 }}">Übernehmen: {{ '%.2f' % a.basis_z1 }} €</button> <small>{{ a.hinweis }}</small></p>{% endfor %}
+      {% if preis_vorschlag and preis_vorschlag.quelle != 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag {{ preis_vorschlag.quelle }}: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong>{% if preis_vorschlag.hinweis %}<br>{{ preis_vorschlag.hinweis }}{% endif %}</p>{% for a in preis_vorschlag.alternativen or [] %}<p class="links"><button type="button" class="link-knopf katalog-wahl" data-z1="{{ '%.2f' % a.basis_z1 }}"{% for z in ('1', '2', '3') %} data-k{{ z }}="{{ '%.2f' % a.zustandspreise[z] if a.zustandspreise and a.zustandspreise.get(z) is not none else '' }}"{% endfor %}>Übernehmen: {{ '%.2f' % a.basis_z1 }} €</button> <small>{{ a.hinweis }}</small></p>{% endfor %}
       {% elif preis_vorschlag %}<p class="vorschlag"><strong>Vorschlag aus Coverpreis: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong><br>{{ '%.2f' % v.coverpreis if v.coverpreis else '' }} {{ v.waehrung }} × {{ cfg.coverpreis.faktor }}, noch lieferbar{% if not prefill %}; Quelle „coverpreis“ wählen, um ihn zu übernehmen{% endif %}.</p>
       {% endif %}{% if side.get('preis_suche') and not (preis_vorschlag and preis_vorschlag.quelle == 'booklooker') %}<p class="vorschlag">Automatische Preissuche: keine passenden Angebote bei Booklooker/ZVAB gefunden. Bitte über die Links suchen.</p>{% endif %}{% if not gesperrt %}<p class="links"><button type="submit" form="preissuche" class="link-knopf">Preis automatisch neu suchen</button> <small>dauert etwa eine halbe Minute</small></p>{% endif %}<p class="links">Nachschlagen: {% for name, url in links.items() %}<a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>{% endfor %}</p>
       <div class="ergebnis"><div class="price burst" aria-live="polite"><span id="preis">?</span></div>
@@ -314,12 +317,24 @@ function update() {
 const zustaende = () => [...document.querySelectorAll("input[name=zustand]:checked")].map(i => i.value);
 const anzahl = () => Math.max(1, parseInt(document.getElementById("anzahl").value, 10) || 1);
 // Factor of a lot = rule over the factors of all conditions in the range (pricing.combined_factor, ADR-0012)
-function faktor(zs) {
-  const f = zs.map(z => Number(CFG.faktoren[z]));
+function kombiniert(f) {
   if (f.length === 1) return f[0];
   if (CFG.preisregel === "schlechtester") return Math.min(...f);
   if (CFG.preisregel === "bester") return Math.max(...f);
   return Math.round(f.reduce((a, b) => a + b, 0) / f.length * 10000) / 10000;
+}
+const faktor = zs => kombiniert(zs.map(z => Number(CFG.faktoren[z])));
+// Catalog prices per condition are final prices (pricing.catalog_price), as long as Z1 is still the catalog's Z1
+function katalogPreise(basis, q) {
+  if (q !== "katalog") return null;
+  const k = {};
+  for (const z of [1, 2, 3]) { const p = num(document.getElementById("katalog-z" + z).value); if (p) k[z] = p; }
+  return k[1] && Math.abs(k[1] - basis) < 0.005 ? k : null;
+}
+function katalogPreis(z, k) {  // a condition the catalog does not print: nearest printed one x factor ratio
+  if (k[z]) return k[z];
+  const c = Object.keys(k).map(Number).sort((a, b) => Math.abs(a - z) - Math.abs(b - z) || a - b)[0];
+  return k[c] * Number(CFG.faktoren[z]) / Number(CFG.faktoren[c]);
 }
 function show() {
   const zs = zustaende(), n = anzahl();
@@ -334,9 +349,16 @@ function show() {
   if (!zs.length || !basis) { out.textContent = "?"; calc.textContent = "Zustand und Preis Z1 eingeben"; return; }
   const q = document.getElementById("quelle").value, a = CFG.aufschlag_je_quelle[q] ?? CFG.aufschlag;
   document.getElementById("beleg").required = CFG.beleg_pflicht.includes(q);
+  const herkunft = zs.length > 1 ? `${CFG.preisregel} aus Zustand ${bereich}` : `Zustand ${bereich}`;
+  const kat = katalogPreise(basis, q);
+  if (kat) {
+    const p = kombiniert(zs.map(z => katalogPreis(Number(z), kat))), raw = p * a;
+    out.textContent = eur(roundShop(raw));
+    calc.textContent = `Katalogpreis ${herkunft}: ${eur(p)} × ${a} Aufschlag (${q}) = ${eur(raw)} → gerundet`;
+    return;
+  }
   const f = faktor(zs), raw = basis * f * a;
   out.textContent = eur(roundShop(raw));
-  const herkunft = zs.length > 1 ? `${CFG.preisregel} aus Zustand ${bereich}` : `Zustand ${bereich}`;
   calc.textContent = `${eur(basis)} × ${f} (${herkunft}) × ${a} Aufschlag (${q}) = ${eur(raw)} → gerundet`;
 }
 const form = document.getElementById("f");
@@ -429,6 +451,7 @@ form.addEventListener("input", () => { update(); speichern(); });
 document.getElementById("quelle").addEventListener("change", update);
 for (const b of document.querySelectorAll(".katalog-wahl")) b.addEventListener("click", () => {  // other catalog hits
   document.getElementById("quelle").value = "katalog";
+  for (const z of [1, 2, 3]) document.getElementById("katalog-z" + z).value = b.dataset["k" + z];
   const basis = document.getElementById("basis");
   basis.value = b.dataset.z1;
   basis.dispatchEvent(new Event("input", { bubbles: true }));

@@ -1083,3 +1083,23 @@ def test_catalog_error_keeps_recognition(env):            # Review Focus 4
     cid, side = _recognize_with_catalog(env, fake(error=psycopg.OperationalError("connection refused")))
     assert env.store.get_tags(f"eingang/{cid}.pdf")["status"] == "offen"
     assert side["preis_vorschlag"] is None or side["preis_vorschlag"]["quelle"] != "katalog"
+
+
+def test_confirming_a_catalog_price_takes_the_catalog_price_of_the_condition(env):
+    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=18, z2=6, z3=3, seite=123)))
+    page = env.client.get(f"/review/{cid}").text
+    assert 'name="katalog_z2" id="katalog-z2" value="6.00"' in page
+    form = review_form(basis_z1="18,00", zustand="2", preisquelle="katalog", katalog_z1="18.00", katalog_z2="6.00",
+                       katalog_z3="3.00")
+    assert env.client.post(f"/review/{cid}", data=form, follow_redirects=False).status_code == 303
+    price = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
+    assert (price["final"], price["aufschlag"], price["katalog"]) == (5.99, 1.0, {"1": 18.0, "2": 6.0, "3": 3.0})
+
+
+def test_a_hand_changed_z1_drops_the_catalog_condition_prices(env):
+    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=18, z2=6, z3=3, seite=123)))
+    form = review_form(basis_z1="20,00", zustand="2", preisquelle="katalog", katalog_z1="18.00", katalog_z2="6.00",
+                       katalog_z3="3.00")
+    env.client.post(f"/review/{cid}", data=form)
+    price = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
+    assert price["final"] == 7.99 and "katalog" not in price  # 20 x 0.4 x 1.0 = 8.00

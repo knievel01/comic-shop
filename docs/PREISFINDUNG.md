@@ -52,6 +52,12 @@ die Trefferquote später auswerten lässt.
 > - Hat eine Nummer mehrere Einträge (Auflagen, VC, Luxus), wird der günstigste vorgeschlagen. Der Hinweis nennt dann die Spanne („13 Einträge für Nr. 5: 8–400 €, bitte Auflage/Variante prüfen“), die Alternativen stehen als Knöpfe im Formular.
 > - „Bitte im Katalog prüfen“ erscheint nur bei echten Zweifeln aus der Einlesung: unbestätigter Preis, unlesbar, Nummer unlesbar, Serie prüfen.
 >
+> **Katalogpreise sind gesetzt** (Roman, 29.11.2026): Bei Quelle `katalog` ist der Katalogpreis des gewählten Zustands der
+> Endpreis, ohne Aufschlag (`aufschlag_je_quelle.katalog: 1.0`) und ohne Comicguide-Faktor. Rex Danny 29 (Katalog
+> 18 / 6 / 3 €) in Zustand 2 kostet 5,99 €. Zustände, die der Katalog nicht druckt (0, 4, leere Spalte), kommen vom
+> nächsten gedruckten Zustand über das Verhältnis der Faktoren, also Zustand 4 = Z3 × 0,5. Ein Sammelposten nimmt den
+> Mittelwert der Katalogpreise. Wird Z1 von Hand geändert, gilt wieder Z1 × Faktor.
+>
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte
 > Angebote bei Booklooker und ZVAB (der Dienst ruft die Seiten nicht selbst ab). Der **Median** der
 > gefundenen Preise (ohne Versand, mindestens 2 Angebote) füllt Preis, Beleg-Link und die Notiz vor.

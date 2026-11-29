@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 ARTICLE = re.compile(r"^(der|die|das|ein|eine|the|le|la|les|el|il) ")
 SERIES_TTL_S = 24 * 3600
 MAX_RANGE = 2000  # longer printed ranges are treated as misread
-COLUMNS = "ausgabe, seite, abschnitt, serie, serie_key, reihe, verlag, jahrgang, nr, nr_text, titel, z1, pruefung"
+COLUMNS = "ausgabe, seite, abschnitt, serie, serie_key, reihe, verlag, jahrgang, nr, nr_text, titel, z1, z2, z3, pruefung"
 
 
 def series_key(text: str) -> str:
@@ -242,4 +242,11 @@ def suggest(proposal: dict, cfg: dict, catalog) -> dict | None:
     if rest:
         notiz += "\nWeitere Treffer: " + "; ".join(f"{_describe(x)} = {float(x['z1']):.2f} €" for x in rest)
     return {"basis_z1": float(best["z1"]), "quelle": "katalog", "beleg": "", "hinweis": hint, "notiz": notiz,
-            "alternativen": [{"basis_z1": float(x["z1"]), "hinweis": _describe(x)} for x in rest]}
+            "zustandspreise": _condition_prices(best),
+            "alternativen": [{"basis_z1": float(x["z1"]), "hinweis": _describe(x), "zustandspreise": _condition_prices(x)}
+                             for x in rest]}
+
+
+def _condition_prices(x: dict) -> dict[str, float]:
+    """The catalog's own prices per condition; they are final prices (config aufschlag_je_quelle.katalog)."""
+    return {str(z): float(x[f"z{z}"]) for z in (1, 2, 3) if x.get(f"z{z}") is not None}

@@ -45,7 +45,32 @@ def test_calculate_example(cfg):
 
 
 def test_condition_zero_is_premium(cfg):
-    assert pricing.calculate(20.0, 0, "katalog", cfg).roh == 45.0
+    assert pricing.calculate(20.0, 0, "comicguide", cfg).roh == 45.0
+
+
+KAT = {1: 18.0, 2: 6.0, 3: 3.0}  # catalog prices for conditions 1-3 (Rex Danny 29, Katalog 2027 S. 481)
+
+
+def test_catalog_prices_are_final_prices(cfg):
+    assert pricing.markup_for("katalog", cfg) == 1.0
+
+
+@pytest.mark.parametrize("zustand,roh,final", [(1, 18.0, 17.99), (2, 6.0, 5.99), (3, 3.0, 2.99),
+                                                (0, 27.0, 26.99),  # Z1 x 1.5/1.0
+                                                (4, 1.5, 2.50)])   # Z3 x 0.1/0.2, minimum price
+def test_catalog_price_of_the_chosen_condition(cfg, zustand, roh, final):
+    r = pricing.calculate(18.0, zustand, "katalog", cfg, katalog=KAT)
+    assert (r.roh, r.final, r.aufschlag) == (roh, final, 1.0)
+
+
+def test_catalog_lot_takes_the_mean_of_the_catalog_prices(cfg):
+    r = pricing.calculate(18.0, [1, 3], "katalog", cfg, katalog=KAT)  # (18 + 6 + 3) / 3
+    assert (r.roh, r.final) == (9.0, 8.99)
+
+
+def test_a_missing_catalog_column_is_derived_from_the_nearest_one(cfg):
+    assert pricing.calculate(18.0, 3, "katalog", cfg, katalog={1: 18.0, 2: 6.0}).roh == 3.0  # Z2 x 0.2/0.4
+    assert pricing.calculate(18.0, 2, "katalog", cfg).roh == 7.2  # no catalog prices: Z1 x factor
 
 
 def test_cover_price_rule(cfg):
