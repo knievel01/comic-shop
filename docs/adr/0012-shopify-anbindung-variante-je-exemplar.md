@@ -12,7 +12,8 @@ benutzerdefinierten Apps im Shop-Admin mehr; neue Apps entstehen im Dev Dashboar
 - **Modell:** Ein Produkt je Titel + Ausgabe + Verlag (Handle aus diesen Teilen). Optionen `Zustand` und `Exemplar`
   (a, b, c …); jede Variante Menge 1 und eigene SKU. Anlegen idempotent: erst SKU-Suche, dann Handle, sonst neu.
   Verkaufte Varianten bleiben mit Bestand 0 stehen. Bilder sind die eigenen Scans.
-- **SKU** = laufende Nummer ab 11000 (`config/pricing.yaml`, `sku.nummer_start`), eindeutig, vergeben beim Bestätigen im
+- **SKU** = `cmx-` + laufende Nummer ab 11000, z. B. `cmx-11000` (`config/pricing.yaml`, `sku.praefix`/`sku.nummer_start`; das Präfix trennt
+  Comics von anderen Artikeln des Shops), eindeutig, vergeben beim Bestätigen im
   Review. Die Nummer wird in S3 als Objekt `skunummern/<8-stellig>` belegt (Inhalt: Exemplar-ID, angelegt mit
   If-None-Match): atomar ohne Datenbank, und zugleich die Rückwärtssuche Nummer → Exemplar. Erneutes Bestätigen nach
   „Zurückholen“ behält die Nummer; Lücken (Absturz, bevor die Nummer gespeichert ist) sind möglich. Die Kurz-ID

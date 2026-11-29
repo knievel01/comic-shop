@@ -78,7 +78,7 @@ Pro Comic:
    schreiben“** entsteht ein neuer Vorschlag (ersetzt den Text im Feld).
 6. **Lagerposition** eintragen (Pflicht), z. B. `Regal1/Fach2` oder `Postbox4711`. Der Browser merkt sich den Wert für alle
    weiteren Comics, bis du ihn änderst. Wer morgens anfängt, trägt ihn einmal ein.
-7. **Bestätigen und in den Shop.** Dabei bekommt das Heft seine SKU-Nummer (ab 11000), sie steht danach im Kopf der Seite. Das nächste Exemplar öffnet sich automatisch.
+7. **Bestätigen und in den Shop.** Dabei bekommt das Heft seine SKU-Nummer (`cmx-11000`, `cmx-11001` …), sie steht danach im Kopf der Seite. Das nächste Exemplar öffnet sich automatisch.
 
 Der Comic kommt danach von selbst in den Shop. Nichts weiter tun.
 

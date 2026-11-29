@@ -488,7 +488,7 @@ def to_shopify(copy_id: str, store: Store = Depends(get_store), cfg: dict = Depe
         res = shop.add_copy(copy_short_id=storage.short_id(copy_id), proposal=d, zustand=conditions_of(d),
                             price=d["preis"]["final"], image_urls=urls, cfg=cfg, anzahl=d.get("anzahl", 1),
                             inhalt=(d.get("inhalt") or {}).get("text"),
-                            sku=str(d["sku_nummer"]) if d.get("sku_nummer") else None,
+                            sku=f'{cfg["sku"]["praefix"]}{d["sku_nummer"]}' if d.get("sku_nummer") else None,
                             lagerposition=d.get("lagerposition", ""))
     except (ShopifyError, httpx2.HTTPError) as e:
         raise HTTPException(502, f"Shopify: {e}")
