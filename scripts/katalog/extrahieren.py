@@ -297,6 +297,15 @@ SCHIRI_PROMPT = """Das Bild ist ein Ausschnitt aus dem Allgemeinen Deutschen Com
 - lesbar: false, wenn die Zeile abgeschnitten ist oder die Preise nicht sicher zu lesen sind. Nicht raten."""
 
 
+def _schiri_prompt(find: dict, rows: list[dict]) -> str:
+    if find["art"] != "ohne_ocr":
+        return SCHIRI_PROMPT
+    r = rows[find["zeile"]]
+    line = " ".join(filter(None, [r.get("nr_text"), r.get("titel")])) or "ohne Nummer"
+    return SCHIRI_PROMPT.replace("Lies nur die rot umrahmte Zeile.",
+                                 f"Im rot umrahmten Bereich steht die Zeile „{line}“. Lies nur diese Zeile.")
+
+
 def schiri_crop(box: tuple[int, int, int, int], size: tuple[int, int]):
     """Crop around a price run (its column, some lines above for the heading) and the frame of its line in the crop."""
     x0, y0, x1, y1 = box
@@ -321,15 +330,22 @@ def cmd_schiri_senden(args) -> None:
     requests, size = [], 0
     for d in sorted(ARBEIT.glob("s[0-9][0-9][0-9]")):
         page = int(d.name[1:])
-        if not (d / "claude.json").exists() or (d / "schiri.json").exists() or (args.seiten and page not in args.seiten):
+        if not (d / "claude.json").exists() or (args.seiten and page not in args.seiten):
             continue
+        old = json.loads((d / "schiri.json").read_text()) if (d / "schiri.json").exists() else []
+        if any(f["art"] == "ohne_ocr" for f in old):
+            continue  # this page is done
         rows = json.loads((d / "claude.json").read_text(encoding="utf-8"))["zeilen"]
-        finds = [f for f in discrepancies(rows, (d / "ocr.txt").read_text(encoding="utf-8")) if f["art"] != "ohne_ocr"]
-        if not finds:
+        fresh = [f for f in discrepancies(rows, (d / "ocr.txt").read_text(encoding="utf-8")) if f["box"]]
+        # earlier runs kept their numbering (answers refer to it), new kinds of finds are appended
+        finds = old + [f for f in fresh if f["art"] == "ohne_ocr"] if old else fresh
+        if len(finds) == len(old):
             continue
         img = _render(*where[page])
         (d / "schiri").mkdir(exist_ok=True)
         for k, f in enumerate(finds):
+            if k < len(old):
+                continue
             crop, mark = schiri_crop(f["box"], img.size)
             part = img.crop(crop)
             ImageDraw.Draw(part).rectangle(mark, outline=(230, 0, 0), width=4)
@@ -341,7 +357,7 @@ def cmd_schiri_senden(args) -> None:
                 messages=[{"role": "user", "content": [
                     {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                  "data": base64.b64encode(data).decode()}},
-                    {"type": "text", "text": SCHIRI_PROMPT}]}],
+                    {"type": "text", "text": _schiri_prompt(f, rows)}]}],
                 output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHIRI_SCHEMA}})})
         (d / "schiri.json").write_text(json.dumps(finds), encoding="utf-8")
         print(f"S. {page}: {len(finds)} Stellen")
@@ -538,7 +554,10 @@ def discrepancies(rows: list[dict], ocr_text: str) -> list[dict]:
         score = {r: sum((seq & Counter(t for t, _ in runs[r])).values()) for r in free}
         best = max(score, key=lambda r: (score[r], -abs(len(runs[r]) - sum(seq.values()))), default=None)
         if best is None or score[best] == 0:
-            found.append({"art": "ohne_ocr", "zeile": i, "ocr": [], "box": None, "oben": None})
+            box = _between(i, where)
+            inside = [t for line in lines for t, b in line if box and box[1] <= (b[1] + b[3]) / 2 <= box[3]
+                      and abs(b[2] - box[2]) < COLUMN_JUMP / 2]
+            found.append({"art": "ohne_ocr", "zeile": i, "ocr": inside, "box": box, "oben": None})
             continue
         free.remove(best)
         found.append({"art": "preis", "zeile": i, "ocr": [t for t, _ in runs[best]], "box": _span(runs[best]),
@@ -551,6 +570,26 @@ def discrepancies(rows: list[dict], ocr_text: str) -> list[dict]:
                      "oben": max(above, key=lambda i: where[i][1], default=None)})
     preis = [f for f in found if f["art"] == "preis"]
     return preis + gaps + [f for f in found if f["art"] == "ohne_ocr"]
+
+
+def _between(i: int, where: dict) -> tuple[int, int, int, int] | None:
+    """Where to look for row i: between the nearest confirmed rows before and after it (reading order) if they are in
+    one column, else below the row before it, or above the row after it when the row before ends its column."""
+    before, after = [j for j in where if j < i], [j for j in where if j > i]
+    a = where[max(before)] if before else None
+    b = where[min(after)] if after else None
+    if a and b and abs(a[2] - b[2]) < COLUMN_JUMP / 2 and 0 < b[3] - a[1] <= MAX_BETWEEN:
+        return min(a[0], b[0]), a[1], max(a[2], b[2]), b[3]
+    if a and (a[3] < COLUMN_END or not b):
+        return a[0], a[1], a[2], a[3] + SEARCH
+    if b:
+        return b[0], max(b[1] - SEARCH, 0), b[2], b[3]
+    return None
+
+
+MAX_BETWEEN = 1200  # px: a taller area is too vague to find the line in
+SEARCH = 350        # px, about ten catalog lines
+COLUMN_END = 2400   # px: a row below this is at the end of its column (pages are about 2700 px high)
 
 
 def _span(run) -> tuple[int, int, int, int]:
@@ -571,6 +610,7 @@ def checks(row: dict, unconfirmed: bool) -> str:
     return ",".join(flags) or "ok"
 
 
+NEAR = 8  # rows between a gap's neighbour and Claude's copy of the line
 CONTEXT = ("serie", "reihe", "verlag", "format", "erschienen", "ausgabe", "seite", "abschnitt")
 
 
@@ -604,6 +644,20 @@ def apply_verdicts(rows: list[dict], finds: list[dict], answers: dict, unconfirm
         if not third:
             open_.append({**f, "antwort": a})
             continue
+        if f["art"] == "ohne_ocr":  # only Claude and the third reading saw this line: Vision must back a change
+            if f["zeile"] in confirmed:  # already settled by a gap reading (its Vision price was misread)
+                continue
+            r = rows[f["zeile"]]
+            changed = [_fmt(x) for x, y in zip(third + [None] * 3, _prices(r) + [None] * 3) if x is not None and x != y]
+            if third == _prices(r):
+                confirmed.add(f["zeile"])
+            elif _same_line(a, r) and changed and all(c in f["ocr"] for c in changed):
+                r.update({c: a.get(c) for c in ("z1", "z2", "z3")})
+                confirmed.add(f["zeile"])
+                corrected.add(f["zeile"])
+            else:
+                open_.append({**f, "antwort": a})
+            continue
         if f["art"] == "preis":
             r = rows[f["zeile"]]
             if third == _prices(r):
@@ -617,20 +671,22 @@ def apply_verdicts(rows: list[dict], finds: list[dict], answers: dict, unconfirm
             continue
         same_series = lambda r: not a.get("serie") or max(  # noqa: E731  the heading above may be the sub-series
             SequenceMatcher(None, _plain(a["serie"]), _plain(r.get(c))).ratio() for c in ("serie", "reihe")) >= 0.8
-        hit = next((j for j, r in enumerate(rows) if _prices(r) == third and _same_line(a, r) and same_series(r)), None)
+        twins = [j for j, r in enumerate(rows) if _prices(r) == third and _same_line(a, r)]
+        # Claude has the line if a twin sits next to the neighbour row; the heading seen above is a weak hint only
+        # (the reading often reports a publisher line or a volume note as "serie")
+        hit = next((j for j in twins if f["oben"] is not None and abs(j - f["oben"]) <= NEAR), None)
+        hit = hit if hit is not None else next((j for j in twins if j in unconfirmed or same_series(rows[j])), None)
         if hit is not None:  # Claude has the line, Vision misread it
             if hit not in unconfirmed:  # its Vision price went to a twin row with the same prices: confirm that one
                 hit = next((j for j in sorted(unconfirmed - confirmed) if _prices(rows[j]) == third), hit)
             confirmed.add(hit)
-        elif f["oben"] is not None or a.get("serie"):
-            base = rows[f["oben"]] if f["oben"] is not None else {}
+        elif f["oben"] is not None:
+            base = rows[f["oben"]]
             new = {**{c: base.get(c) for c in CONTEXT}, "nr_text": a.get("nr_text") or "", "titel": a.get("titel"),
-                   "zuschlag": a.get("zuschlag"), **{c: a.get(c) for c in ("z1", "z2", "z3")}, "pruefung": "nachgetragen"}
-            if a.get("serie") and not same_series(base):  # a heading between: main title in capitals, else sub-series
-                new.update({"serie": a["serie"], "reihe": None} if a["serie"] == a["serie"].upper() or not base
-                           else {"reihe": a["serie"]}, pruefung="nachgetragen,serie_pruefen")
-            inserts.append((f["oben"] if f["oben"] is not None else len(rows) - 1, new))
-        else:
+                   "zuschlag": a.get("zuschlag"), **{c: a.get(c) for c in ("z1", "z2", "z3")},
+                   "pruefung": "nachgetragen" if same_series(base) else "nachgetragen,serie_pruefen"}
+            inserts.append((f["oben"], new))
+        else:  # no neighbour to take the series from
             open_.append({**f, "antwort": a})
     for i, r in enumerate(rows):
         if i in corrected:

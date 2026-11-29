@@ -203,12 +203,12 @@ def test_discrepancies_pair_misread_rows_with_their_vision_line_and_locate_gaps(
     rows = [row(serie="A", z1=160.0, z2=100.0, z3=60.0), row(serie="A", z1=45.0, z2=18.0, z3=9.0),
             row(serie="B", z1=99.0, z2=50.0, z3=20.0)]
     found = discrepancies(rows, DIS_OCR)
-    assert [(f["art"], f["zeile"], f["ocr"]) for f in found] == [
+    assert [(f["art"], f["zeile"], f["ocr"]) for f in found[:3]] == [
         ("preis", 1, ["45,00", "18,00", "3,00"]),
         ("luecke", None, ["60,00", "30,00", "15,00"]),  # not merged with the 3,50 of the far column
         ("luecke", None, ["3,50"]),
-        ("ohne_ocr", 2, []),
     ]
+    assert (found[3]["art"], found[3]["zeile"], found[3]["box"]) == ("ohne_ocr", 2, (500, 100, 750, 480))  # below row 0
     assert found[1]["box"] == (500, 180, 750, 210) and found[1]["oben"] == 0  # placed below row 0, same column
     assert found[2]["oben"] is None
 
@@ -280,7 +280,8 @@ def test_verdict_matches_the_heading_seen_above_against_the_sub_series_too():
 def test_inserted_line_under_a_new_sub_series_heading_keeps_the_main_series():
     gap = {"art": "luecke", "zeile": None, "ocr": ["7,00"], "box": (1, 1, 2, 2), "oben": 1}
     rows, _ = apply_verdicts(page_rows(), [gap], {0: ans("1", 7.0, serie="Sonderband")}, unconfirmed=set())
-    assert (rows[2]["serie"], rows[2]["reihe"], rows[2]["pruefung"]) == ("ASTERIX", "Sonderband", "nachgetragen,serie_pruefen")
+    # the heading seen above is only a hint (it may be a publisher line); the series comes from the neighbour row
+    assert (rows[2]["serie"], rows[2].get("reihe"), rows[2]["pruefung"]) == ("ASTERIX", None, "nachgetragen,serie_pruefen")
 
 
 def test_confirming_a_matched_row_frees_its_vision_price_for_an_unconfirmed_twin():
@@ -290,3 +291,37 @@ def test_confirming_a_matched_row_frees_its_vision_price_for_an_unconfirmed_twin
     gap = {"art": "luecke", "zeile": None, "ocr": ["0,00"], "box": (1, 1, 2, 2), "oben": 2}
     rows, open_ = apply_verdicts(rows, [gap], {0: ans("3", 10.0, serie="Pocket")}, unconfirmed={4})
     assert rows[4]["pruefung"] == "ok" and len(rows) == 5 and open_ == []
+
+
+def test_a_gap_is_claudes_existing_line_next_to_its_neighbour_whatever_heading_was_seen():
+    gap = {"art": "luecke", "zeile": None, "ocr": ["45,00", "18,00", "3,00"], "box": (1, 1, 2, 2), "oben": 0}
+    rows, open_ = apply_verdicts(page_rows(), [gap], {0: ans("2", 45.0, 18.0, 9.0, serie="Lohmann, P")}, unconfirmed=set())
+    assert len(rows) == 3 and open_ == []
+
+
+def test_a_gap_without_neighbour_row_is_left_for_a_person():
+    gap = {"art": "luecke", "zeile": None, "ocr": ["24,00"], "box": (1, 1, 2, 2), "oben": None}
+    rows, open_ = apply_verdicts(page_rows(), [gap], {0: ans("", 24.0, serie="25: Homers Odyssee")}, unconfirmed=set())
+    assert len(rows) == 3 and [f["art"] for f in open_] == ["luecke"]
+
+
+def test_rows_without_vision_line_are_located_between_their_confirmed_neighbours():
+    ocr = "500 100 750 130\t20,00 8,00 4,00\n500 140 750 170\t98,00\n500 180 750 210\t60,00 30,00 15,00\n"
+    rows = [row(nr_text="1", z1=20.0, z2=8.0, z3=4.0), row(nr_text="2", z1=77.0), row(nr_text="3", z1=60.0, z2=30.0, z3=15.0)]
+    (gap, orphan) = discrepancies(rows, ocr)
+    assert orphan["art"] == "ohne_ocr" and orphan["zeile"] == 1
+    assert orphan["box"] == (500, 100, 750, 210) and orphan["ocr"] == ["20,00", "8,00", "4,00", "98,00", "60,00", "30,00", "15,00"]
+
+
+def test_verdict_for_a_located_row_needs_the_vision_text_to_agree_before_correcting():
+    orphan = {"art": "ohne_ocr", "zeile": 1, "ocr": ["98,00", "20,00"], "box": (1, 1, 2, 2), "oben": None}
+    for third, z, flag in ((45.0, 45.0, "ok"), (98.0, 98.0, "korrigiert"), (97.0, 45.0, "preis_unbestaetigt")):
+        rows, _ = apply_verdicts(page_rows(), [orphan], {0: ans("2", third, 18.0, 9.0)}, unconfirmed={1})
+        assert (rows[1]["z1"], rows[1]["pruefung"]) == (z, flag), third
+
+
+def test_a_row_at_a_column_break_is_searched_below_its_predecessor_or_above_its_successor():
+    from extrahieren import _between
+    assert _between(1, {0: (500, 1000, 750, 1030), 2: (1100, 200, 1330, 230)}) == (500, 1000, 750, 1380)
+    assert _between(1, {0: (500, 2500, 750, 2530), 2: (1100, 200, 1330, 230)}) == (1100, 0, 1330, 230)  # 2500: column end
+    assert _between(1, {2: (1100, 900, 1330, 930)}) == (1100, 550, 1330, 930)
