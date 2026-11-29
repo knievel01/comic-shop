@@ -392,8 +392,76 @@ def cmd_schiri_senden(args) -> None:
     _save_batches(_batches() + sent)
 
 
+SUCHE_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["zeilen"],
+    "properties": {"zeilen": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False,
+        "required": ["k", "gefunden", "nr_text", "titel", "z1", "z2", "z3"],
+        "properties": {"k": {"type": "integer"}, "gefunden": {"type": "boolean"}, "nr_text": {"type": "string"},
+                       "titel": {"type": ["string", "null"]}, "z1": {"type": ["number", "null"]},
+                       "z2": {"type": ["number", "null"]}, "z3": {"type": ["number", "null"]}}}}},
+}
+SUCHE_PROMPT = """Die Bilder zeigen eine Seite des Allgemeinen Deutschen Comic-Preiskatalogs in sechs Ausschnitten
+(Spalte 1 oben, Spalte 1 unten, Spalte 2 oben, Spalte 2 unten, Spalte 3 oben, Spalte 3 unten).
+Suche die folgenden Katalogzeilen und lies ihre Preise ab:
+
+{zeilen}
+
+Gib für jede Zeile k zurück: gefunden, nr_text und titel wie gedruckt, z1, z2, z3 (Preise in Euro für Zustand 1, 2, 3
+von links nach rechts, fehlende Spalten null). Ist die Zeile nicht zu finden oder nicht sicher zu lesen: gefunden=false.
+Nicht raten."""
+
+
+def merge_search(finds: list[dict], answers: dict, search: dict, ocr_text: str) -> tuple[list[dict], dict]:
+    """Use the page-wide search for rows only Claude saw: its reading replaces the area reading, and every price of
+    the page's Vision text may back a change (the area was a guess)."""
+    tokens = [t for line in _ocr_token_lines(ocr_text) for t, _ in line]
+    finds, answers = list(finds), dict(answers)
+    for item in search.get("zeilen", []):
+        k = item["k"]
+        if 0 <= k < len(finds) and finds[k]["art"] == "ohne_ocr":
+            answers[k] = {"lesbar": item["gefunden"], "nr_text": item["nr_text"], "titel": item["titel"],
+                          "z1": item["z1"], "z2": item["z2"], "z3": item["z3"], "zuschlag": None, "serie": None}
+            finds[k] = {**finds[k], "ocr": tokens}
+    return finds, answers
+
+
+def cmd_schiri_suche(args) -> None:
+    """Rows only Claude saw that their area reading did not settle: search them on the whole page."""
+    import anthropic
+
+    todo = {}
+    with open(ARBEIT / "schiri-ergebnis.csv", encoding="utf-8") as f:
+        for x in csv.DictReader(f):
+            if x["ergebnis"] == "offen" and x["art"] == "ohne_ocr":
+                todo.setdefault(int(x["seite"]), []).append(int(x["nr"]))
+    requests = []
+    for page, ks in sorted(todo.items()):
+        d = page_dir(page)
+        finds = json.loads((d / "schiri.json").read_text())
+        rows = json.loads((d / "claude.json").read_text(encoding="utf-8"))["zeilen"]
+        lines = "\n".join(
+            f"k={k}: Serie „{rows[finds[k]['zeile']].get('serie') or '?'}“, Nummer „{rows[finds[k]['zeile']].get('nr_text') or ''}“"
+            + (f", Titel „{rows[finds[k]['zeile']]['titel']}“" if rows[finds[k]['zeile']].get("titel") else "") for k in ks)
+        content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(
+            (d / f"{i}.jpg").read_bytes()).decode()}} for i in range(1, 7)]
+        content.append({"type": "text", "text": SUCHE_PROMPT.format(zeilen=lines)})
+        requests.append({"custom_id": f"s{page:03d}-suche", "params": dict(
+            model=MODEL, max_tokens=16000, messages=[{"role": "user", "content": content}],
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SUCHE_SCHEMA}})})
+    client, sent = anthropic.Anthropic(), []
+    for i in range(0, len(requests), BATCH_PAGES):
+        batch = client.messages.batches.create(requests=requests[i:i + BATCH_PAGES])
+        sent.append({"id": batch.id, "seiten": [], "geholt": False, "schiri": True})
+        print(f"Batch {batch.id}: {len(requests[i:i + BATCH_PAGES])} Seiten")
+    _save_batches(_batches() + sent)
+
+
 def _store_schiri(custom_id: str, answer: dict) -> None:
     page, k = custom_id[1:].split("-")
+    if k == "suche":
+        (page_dir(int(page)) / "suche-antwort.json").write_text(json.dumps(answer, ensure_ascii=False), encoding="utf-8")
+        return
     f = page_dir(int(page)) / "schiri-antwort.json"
     answers = json.loads(f.read_text()) if f.exists() else {}
     answers[k] = answer
@@ -771,6 +839,9 @@ def cmd_pruefen(args) -> None:
             finds = json.loads((d / "schiri.json").read_text(encoding="utf-8"))
             if (d / "schiri-antwort.json").exists():
                 answers = {int(k): v for k, v in json.loads((d / "schiri-antwort.json").read_text()).items()}
+            if (d / "suche-antwort.json").exists():
+                finds, answers = merge_search(finds, answers, json.loads((d / "suche-antwort.json").read_text()),
+                                              (d / "ocr.txt").read_text(encoding="utf-8"))
             findings = [f for f in findings if not (f["seite"] == page and f["art"] == "fehlt_in_claude")]
         missing = unconfirmed_rows(on_page, (d / "ocr.txt").read_text(encoding="utf-8"))
         before = on_page
@@ -828,6 +899,8 @@ def main(argv: list[str] | None = None) -> None:
     sc.add_argument("--nochmal-offen", metavar="ARTEN", help="read open finds of these kinds again, e.g. preis,luecke")
     sc.add_argument("--seiten", type=lambda v: {int(x) for x in v.split(",")}, help="only these printed pages")
     sc.set_defaults(func=cmd_schiri_senden)
+    sub.add_parser("schiri-suche", help="search unsettled rows only Claude saw on the whole page").set_defaults(
+        func=cmd_schiri_suche)
     sub.add_parser("pruefen", help="assemble rows, cross-check with the Vision text, write CSV").set_defaults(
         func=cmd_pruefen)
     args = p.parse_args(argv)
