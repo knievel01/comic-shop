@@ -459,3 +459,16 @@ Ergebnis von Pilot und Review, umgesetzt vor dem Volllauf (kein neuer Claude-Lau
 - Neue Gegenrichtung der Prüfung: `missed_prices` sucht Preiszeilen der Texterkennung, die keine Claude-Zeile abdeckt. Heftnummern („1-9,11-12“), alte Heftpreise („DM 1,50“) und Preise in Titel oder Hinweis zählen nicht als Lücke. Befundart `fehlt_in_claude` in der Prüfliste.
 - Alle Seiten mit Lücke gehen mit `effort: medium` (0,12 $ je Seite, `max_tokens` 64000) erneut an Claude. Bei 40 Probeseiten fielen die Lücken damit von 1.251 auf 23. Der Rest wird von Hand geprüft. Die Voreinstellung ist jetzt `medium`.
 - Falsch gelesene Preise sind bei `low` nicht häufiger als bei `medium` (2,1 % gegenüber 3,7 % unbestätigt), es geht nur ums Auslassen.
+
+## Nachtrag 29.11.2026: Schiedsrichter-Lesung, Ergebnis des Volllaufs
+
+- Jede Stelle, an der Claude und die Texterkennung verschieden lesen, bekommt eine dritte Lesung (`schiri-senden`): ein Ausschnitt mit rot umrahmter Zeile bis zum Spaltenrand. Zwei gleiche Lesungen gelten (`apply_verdicts`).
+  - Preis abweichend: Claude bestätigt, oder der Preis wird übernommen (Prüfstatus `korrigiert`).
+  - Lücke: Claude hat die Zeile (Lesefehler der Texterkennung), oder sie wird unter der Nachbarzeile nachgetragen (`nachgetragen`, bei abweichender Überschrift zusätzlich `serie_pruefen`).
+  - Zeile nur bei Claude: Suche auf der ganzen Seite (`schiri-suche`). Eine Änderung braucht die Texterkennung als Stütze.
+- Offene Stellen erneut lesen: `schiri-senden --nochmal-offen preis,luecke`. Jedes Ergebnis steht in `arbeit/schiri-ergebnis.csv`.
+- Ergebnis 2027:
+  - 659 Preisseiten, 47.114 Katalogzeilen, 166.143 Hefte in der Sandbox-DB.
+  - Von 1.942 Abweichungen: 1.620 bestätigt, 64 korrigiert, 90 nachgetragen, 168 offen zur Prüfung von Hand.
+  - Claude-Kosten insgesamt 94,39 $ (Batch).
+- Offene Stellen tragen in der DB den Prüfstatus `preis_unbestaetigt`. Der Preisvorschlag zeigt dann „bitte im Katalog prüfen“.
