@@ -196,8 +196,8 @@ def build_request(page: int, images: list[bytes]) -> dict:
                                             "data": base64.standard_b64encode(img).decode()}} for img in images]
     content.append({"type": "text", "text": PROMPT})
     return Request(custom_id=f"s{page:03d}", params=MessageCreateParamsNonStreaming(
-        model=MODEL, max_tokens=32000, messages=[{"role": "user", "content": content}],
-        output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMA}}))
+        model=MODEL, max_tokens=64000, messages=[{"role": "user", "content": content}],
+        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}}))
 
 
 def _batches() -> list[dict]:
@@ -264,7 +264,10 @@ def cmd_holen(args) -> None:
                 (page_dir(page) / "usage.json").write_text(json.dumps(
                     {"input_tokens": msg.usage.input_tokens, "output_tokens": msg.usage.output_tokens}))
             b["geholt"] = True
-            _save_batches(batches)
+            fresh = _batches()  # re-read: batches sent while we waited must not be dropped
+            for f in fresh:
+                f["geholt"] = f["geholt"] or f["id"] == b["id"]
+            _save_batches(fresh)
             print(f"Batch {b['id']}: fertig" + (f", fehlgeschlagen: {', '.join(failed)} (neu: senden)" if failed else ""))
 
 
@@ -319,6 +322,9 @@ def _fmt(x: float) -> str:
     return f"{x:.2f}".replace(".", ",")
 
 
+COVER = re.compile(rf"(?:DM|€|Pf\.?)\s*(?:{PRICE.pattern})|(?:{PRICE.pattern})\s*(?:DM|€)")  # old cover prices in text
+
+
 def _ocr_price_lines(ocr_text: str) -> list[list[str]]:
     """Prices per printed line: Vision boxes on the same height are one line (it sometimes splits "45,00 18,00" | "9,00")."""
     boxes = []
@@ -335,14 +341,16 @@ def _ocr_price_lines(ocr_text: str) -> list[list[str]]:
         current.append(box)
     if current:
         lines.append(current)
-    return [[t.replace(".", "") for b in sorted(line, key=lambda b: b[2]) for t in PRICE.findall(b[3])] for line in lines]
+    return [[t.replace(".", "") for b in sorted(line, key=lambda b: b[2]) for t in PRICE.findall(COVER.sub(" ", b[3]))]
+            for line in lines]
 
 
-def unconfirmed_rows(rows: list[dict], ocr_text: str) -> set[int]:
-    """Indexes of rows whose price sequence (e.g. "60,00 30,00 15,00") is in no line of the Vision text.
+def _match(rows: list[dict], ocr_text: str) -> tuple[list[int], list[list[str]], list[list[bool]]]:
+    """Match each row's price sequence (e.g. "60,00 30,00 15,00") to a line of the Vision text.
 
     Whole lines are matched first, then parts of lines, longer sequences before shorter ones, so a single "65,00"
-    does not use up the 65,00 of the line "320,00 130,00 65,00".
+    does not use up the 65,00 of the line "320,00 130,00 65,00". Returns the unmatched rows, the lines and which
+    prices of them are used.
     """
     lines = _ocr_price_lines(ocr_text)
     used = [[False] * len(line) for line in lines]
@@ -358,7 +366,41 @@ def unconfirmed_rows(rows: list[dict], ocr_text: str) -> set[int]:
                     taken[at:at + len(seq)] = [True] * len(seq)
                     open_rows.remove(i)
                     break
-    return set(open_rows)
+    return open_rows, lines, used
+
+
+def unconfirmed_rows(rows: list[dict], ocr_text: str) -> set[int]:
+    """Indexes of rows whose price sequence is in no line of the Vision text."""
+    return set(_match(rows, ocr_text)[0])
+
+
+def missed_prices(rows: list[dict], ocr_text: str) -> list[list[str]]:
+    """Prices of the Vision text that no row accounts for, as runs per printed line: catalog lines Claude skipped.
+
+    After the sequence match, prices of unconfirmed rows (misread lines) and surcharges use up single prices anywhere,
+    so a misread line leaves only its differing price and is not reported as a whole missing line.
+    """
+    open_rows, lines, used = _match(rows, ocr_text)
+    singles = [_fmt(rows[i][k]) for i in open_rows for k in ("z1", "z2", "z3") if rows[i].get(k) is not None]
+    # prices written in a row's text: surcharges, issue lists read as prices ("1-9,11-12"), "10 Streifen á 6,00"
+    singles += [t.replace(".", "") for r in rows for k in ("zuschlag", "nr_text", "titel", "hinweis")
+                for t in set(PRICE.findall(r.get(k) or "")) | set(PRICE.findall((r.get(k) or "").replace(" ", "")))]
+    for value in singles:
+        for line, taken in zip(lines, used):
+            j = next((j for j, t in enumerate(line) if t == value and not taken[j]), None)
+            if j is not None:
+                taken[j] = True
+                break
+    runs = []
+    for line, taken in zip(lines, used):
+        run = []
+        for t, u in zip(line + [None], taken + [True]):
+            if not u:
+                run.append(t)
+            elif run:
+                runs.append(run)
+                run = []
+    return runs
 
 
 def checks(row: dict, unconfirmed: bool) -> str:
@@ -387,6 +429,7 @@ def cross_check(page: int, rows: list[dict], ocr_text: str, printed: int | None)
     ocr = price_tokens(ocr_text)
     found += [{"seite": page, "art": "nur_claude", "wert": v} for v in sorted((claude - ocr).elements())]
     found += [{"seite": page, "art": "nur_ocr", "wert": v} for v in sorted((ocr - claude).elements())]
+    found += [{"seite": page, "art": "fehlt_in_claude", "wert": " ".join(run)} for run in missed_prices(rows, ocr_text)]
     if printed is not None and printed != page:
         found.append({"seite": page, "art": "seitenzahl", "wert": str(printed)})
     return found

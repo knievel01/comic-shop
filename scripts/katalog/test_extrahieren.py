@@ -1,6 +1,6 @@
 from collections import Counter
 
-from extrahieren import SCHEMA, assemble, checks, unconfirmed_rows, build_request, catalog_page, column_boxes, cross_check, price_tokens, section
+from extrahieren import SCHEMA, assemble, checks, missed_prices, unconfirmed_rows, build_request, catalog_page, column_boxes, cross_check, price_tokens, section
 
 GUTTERS = [(280, 330), (560, 610)]
 
@@ -45,7 +45,7 @@ def test_build_request_has_six_images_and_schema():
     assert req["custom_id"] == "s086" and [b["type"] for b in blocks].count("image") == 6
     assert blocks[-1]["type"] == "text" and req["params"]["model"] == "claude-opus-5-5"
     assert req["params"]["output_config"]["format"]["type"] == "json_schema"
-    assert req["params"]["output_config"]["effort"] == "low"
+    assert req["params"]["output_config"]["effort"] == "medium" and req["params"]["max_tokens"] == 64000  # low skips lines
     assert SCHEMA["properties"]["zeilen"]["items"]["required"] == ["nr_text"]  # nulls may be left out
 
 
@@ -139,3 +139,57 @@ def test_unconfirmed_rows_do_not_let_single_prices_steal_from_longer_lines():
     ocr = "1650 100 1950 130\t21,00 320,00 130,00 65,00\n1650 300 1950 330\t65,00\n"
     rows = [row(z1=65.0), row(z1=320.0, z2=130.0, z3=65.0)]
     assert unconfirmed_rows(rows, ocr) == set()
+
+
+def test_missed_prices_lists_vision_lines_no_row_covers():
+    ocr = ("100 100 400 130\tADAMSON 160,00 100,00 60,00\n100 200 400 230\tHeft 2 45,00 18,00 9,00\n"
+           "100 300 400 330\tHeft 3 60,00 30,00 15,00\n100 400 400 430\tBeilage +10,00\n")
+    rows = [row(z1=160.0, z2=100.0, z3=60.0), row(z1=45.0, z2=18.0, z3=3.0), row(zuschlag="+10,00")]
+    # line 3 is missing entirely; of the misread 45/18/3 only the 9,00 stays open
+    assert missed_prices(rows, ocr) == [["9,00"], ["60,00", "30,00", "15,00"]]
+
+
+def test_missed_prices_empty_when_everything_is_covered():
+    ocr = "1650 100 1950 130\t320,00 130,00 65,00\n1650 300 1950 330\t65,00\n"
+    assert missed_prices([row(z1=65.0), row(z1=320.0, z2=130.0, z3=65.0)], ocr) == []
+
+
+def test_missed_prices_ignore_issue_numbers_and_old_cover_prices():
+    ocr = ("100 100 400 130\t1-9,11-12\n500 100 700 130\t20,00 8,00 4,00\n"
+           "100 200 700 230\tzum Preis von DM 0,90 anstatt DM 1,50, später 2,50 €\n500 300 700 330\t3,50\n")
+    rows = [row(nr_text="1-9, 11-12", z1=20.0, z2=8.0, z3=4.0)]
+    assert missed_prices(rows, ocr) == [["3,50"]]
+
+
+def test_missed_prices_count_prices_quoted_in_title_or_note():
+    ocr = "100 100 400 130\t10 Streifen á 6,00.\n500 100 700 130\tkpl. 65,00\n"
+    rows = [row(titel="Micky Maus und der schwarze Zauberer", hinweis="10 Streifen á 6,00", z1=65.0)]
+    assert missed_prices(rows, ocr) == []
+
+
+def test_cross_check_reports_vision_lines_claude_skipped():
+    found = cross_check(399, [row(z1=12.0)], "687 1327 749 1350\t12,00\n692 1398 749 1424\t3,50\n", 399)
+    assert {"seite": 399, "art": "fehlt_in_claude", "wert": "3,50"} in found
+
+
+def test_holen_keeps_batches_sent_while_it_waited(tmp_path, monkeypatch):
+    import json, sys, types
+    import extrahieren
+
+    monkeypatch.setattr(extrahieren, "ARBEIT", tmp_path)
+    (tmp_path / "batches.json").write_text(json.dumps([{"id": "a", "seiten": [], "geholt": False}]))
+
+    class Batches:
+        def retrieve(self, _id):
+            # another `senden` registers batch b while this one is being fetched
+            (tmp_path / "batches.json").write_text(json.dumps(
+                [{"id": "a", "seiten": [], "geholt": False}, {"id": "b", "seiten": [1], "geholt": False}]))
+            return types.SimpleNamespace(processing_status="ended")
+
+        def results(self, _id):
+            return []
+
+    client = types.SimpleNamespace(messages=types.SimpleNamespace(batches=Batches()))
+    monkeypatch.setitem(sys.modules, "anthropic", types.SimpleNamespace(Anthropic=lambda: client))
+    extrahieren.cmd_holen(types.SimpleNamespace(warten=False))
+    assert [(b["id"], b["geholt"]) for b in json.loads((tmp_path / "batches.json").read_text())] == [("a", True), ("b", False)]

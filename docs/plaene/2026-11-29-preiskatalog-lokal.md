@@ -452,3 +452,10 @@ Ergebnis von Pilot und Review, umgesetzt vor dem Volllauf (kein neuer Claude-Lau
 - **Prüfstatus `pruefung` je Zeile:** `ok` oder Gründe (`preis_unbestaetigt`, `reihenfolge`, `unleserlich`, `serie_geerbt`, `hauptserie_unbekannt`, `nummer_unlesbar`). Steht im Hinweis des Vorschlags („bitte im Katalog prüfen: …“).
 - **Unterreihen** hängen nur an einem Haupttitel in Großbuchstaben; nach einer fehlenden Seite wird nichts geerbt.
 - Die CSV bleibt eine Zeile je gedruckter Katalogzeile (zum Prüfen und Korrigieren).
+
+## Nachtrag 29.11.2026: Volllauf und Vollständigkeit
+
+- Volllauf S. 86–768 mit `effort: low`: 658 Seiten, 45.875 Zeilen, 51,45 $. Dabei fiel auf: Mit niedrigem Denkaufwand lässt Claude Zeilen aus, auf einzelnen Seiten fast alle (S. 252: 2 statt 94 Zeilen), auf vielen Seiten vereinzelt.
+- Neue Gegenrichtung der Prüfung: `missed_prices` sucht Preiszeilen der Texterkennung, die keine Claude-Zeile abdeckt. Heftnummern („1-9,11-12“), alte Heftpreise („DM 1,50“) und Preise in Titel oder Hinweis zählen nicht als Lücke. Befundart `fehlt_in_claude` in der Prüfliste.
+- Alle Seiten mit Lücke gehen mit `effort: medium` (0,12 $ je Seite, `max_tokens` 64000) erneut an Claude. Bei 40 Probeseiten fielen die Lücken damit von 1.251 auf 23. Der Rest wird von Hand geprüft. Die Voreinstellung ist jetzt `medium`.
+- Falsch gelesene Preise sind bei `low` nicht häufiger als bei `medium` (2,1 % gegenüber 3,7 % unbestätigt), es geht nur ums Auslassen.
