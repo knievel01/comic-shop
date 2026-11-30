@@ -36,7 +36,8 @@ Der Comic-Rechner holt seinen Stand per `ansible-pull` aus `main` (ADR-0002); de
 - Wer den SSH-Schlüssel hat, hat wegen `sudo` ohne Passwort Root auf dem Comic-Rechner: Schlüssel in Schlüsselbund bzw.
   SSH-Agent, Mac gesperrt halten. Die LAN-Adresse kann sich ändern (DHCP); dann hier anpassen oder feste Adresse vergeben.
 - Shopify-App und Anthropic-Konto sind für Sandbox und Produktion noch gemeinsam; sind beide Systeme aktiv, schreiben
-  beide Entwürfe in denselben Shop. Ein eigener Dev-Shop für die Sandbox steht aus.
+  beide Entwürfe in denselben Shop. Ein eigener Dev-Shop für die Sandbox steht aus. Bis dahin trennt die Sandbox sich über `SKU_PRAEFIX=cmx-sbx-` und
+  `SHOPIFY_PRODUKT_STATUS=DRAFT` (compose.yaml, Beschluss Roman 30.11.2026): keine gleichen SKUs, keine sichtbaren Produkte.
 
 ## Verworfene Alternativen
 - PoC nach dem Go-Live abbauen (kein Testort außer dem Laden); zweiter Namespace auf dem Comic-Rechner (teilt Risiko).

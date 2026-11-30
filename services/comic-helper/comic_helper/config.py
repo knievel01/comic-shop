@@ -79,12 +79,24 @@ def settings() -> Settings:
     return Settings.from_env()
 
 
+def _environment_overrides(cfg: dict) -> None:
+    """Only the sandbox sets these (compose.yaml): it writes into the same Shopify shop as production, so its SKUs
+    need their own prefix and its products must stay drafts. Everything else is a business value of pricing.yaml."""
+    if prefix := os.environ.get("SKU_PRAEFIX"):
+        cfg["sku"]["praefix"] = prefix
+    if status := os.environ.get("SHOPIFY_PRODUKT_STATUS"):
+        if status not in ("ACTIVE", "DRAFT", "ARCHIVED"):
+            raise ValueError(f"SHOPIFY_PRODUKT_STATUS must be ACTIVE, DRAFT or ARCHIVED, got {status!r}")
+        cfg.setdefault("shopify", {})["produkt_status"] = status
+
+
 def load_pricing(path: Path | None = None) -> dict:
     candidates = [path] if path else _default_pricing_paths()
     for p in candidates:
         if p and p.is_file():
             cfg = yaml.safe_load(p.read_text(encoding="utf-8"))
             cfg["zustaende"] = {int(k): v for k, v in cfg["zustaende"].items()}
+            _environment_overrides(cfg)
             return cfg
     raise FileNotFoundError(f"pricing.yaml not found in {candidates}")
 

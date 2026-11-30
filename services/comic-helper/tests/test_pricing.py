@@ -126,3 +126,18 @@ def test_lot_texts(cfg):
 
 def test_production_config_searches_the_web_only_on_request(cfg):
     assert cfg["marktpreis"]["automatisch"] is False  # the catalog answers first (ADR-0011); the button still searches
+
+
+def test_sandbox_can_override_sku_prefix_and_product_status(monkeypatch):
+    """The sandbox shares the shop with production: its SKUs get their own prefix, its products stay drafts."""
+    assert load_pricing()["sku"]["praefix"] == "cmx-" and load_pricing()["shopify"]["produkt_status"] == "ACTIVE"
+    monkeypatch.setenv("SKU_PRAEFIX", "cmx-sbx-")
+    monkeypatch.setenv("SHOPIFY_PRODUKT_STATUS", "DRAFT")
+    cfg = load_pricing()
+    assert cfg["sku"]["praefix"] == "cmx-sbx-" and cfg["shopify"]["produkt_status"] == "DRAFT"
+
+
+def test_product_status_override_rejects_typos(monkeypatch):
+    monkeypatch.setenv("SHOPIFY_PRODUKT_STATUS", "draft ")
+    with pytest.raises(ValueError, match="SHOPIFY_PRODUKT_STATUS"):
+        load_pricing()

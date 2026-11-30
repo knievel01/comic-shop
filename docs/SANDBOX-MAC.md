@@ -56,7 +56,10 @@ ersetzt nur den geänderten Container.
    scripts/sandbox-orbstack.sh import
    ```
 4. Credentials zuordnen und Workflows aktivieren. Sinnvoll: **01** (Scan-Ingest und Erkennung) und **02**
-   (Bestätigt → Shopify, nur mit Entwicklungsshop); **04** und **99** nur mit SMTP. Aktiv-Zustand liegt in der
+   (Bestätigt → Shopify, nur mit Shopify-Zugang in `comics.env`); **04** und **99** nur mit SMTP. Schreibt die Sandbox in den
+   Shop der Produktion, trennt `compose.yaml` sie davon: SKU-Präfix `cmx-sbx-` (`SKU_PRAEFIX`) und Produkte nur als
+   Entwurf (`SHOPIFY_PRODUKT_STATUS=DRAFT`). Kommt ein Test-Heft zu einem Titel, den es im Shop schon gibt, wird es als
+   Variante an das echte Produkt gehängt (Handle aus dem Titel): dafür einen nicht vorhandenen Titel nehmen. Aktiv-Zustand liegt in der
    n8n-Datenbank, nicht im Repo (dort bleibt `active: false`). Aktivieren per CLI statt Oberfläche (n8n 2.x, geprüft am
    29.11.2026 mit 2.46), Workflow 01 hat die ID `cmxScanIngest001`:
    ```bash
