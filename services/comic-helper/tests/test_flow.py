@@ -226,6 +226,10 @@ def test_full_lifecycle(env):
     side = env.store.read_json(f"eingang/{cid}.json")
     assert side["entscheidung"]["preis"]["final"] == 5.99   # 10 x 0.4 x 1.5 = 6.00 -> 5.99
     assert side["entscheidung"]["korrigiert"] is False
+    # the webhook takes a fresh confirmation to Shopify; the 15-minute poll must not run it a second time
+    assert c.get("/api/scans/confirmed", headers=H).json()["ids"] == []
+    side["entscheidung"]["am"] = "2026-01-01T10:00:00Z"   # webhook lost: the poll picks it up later
+    env.store.write_json(f"eingang/{cid}.json", side)
     assert c.get("/api/scans/confirmed", headers=H).json()["ids"] == [cid]
     # confirmed copy stays visible with its status until Shopify, but no longer counts as open
     page = c.get("/review/?fertig=1")

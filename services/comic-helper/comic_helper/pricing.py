@@ -52,8 +52,8 @@ def round_shop_price(value: float, cfg: dict) -> float:
     if r.get("modus", "naechste") == "aufrunden":
         best = min(c for c in candidates if c >= value - 1e-9)
     else:
-        # nearest; ties go up (in Sepp's favour)
-        best = min(candidates, key=lambda c: (abs(c - value), -c))
+        # nearest; ties go up (in Sepp's favour). Rounded distance: 8.745 is a tie, though float says 8.50 is nearer
+        best = min(candidates, key=lambda c: (round(abs(c - value), 9), -c))
     return _money(best)
 
 

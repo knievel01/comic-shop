@@ -74,3 +74,26 @@ def test_statistik_zaehlt_inhalt_als_eigenen_kostenposten(env):  # noqa: F811
     assert round(st["kosten"] - st["kosten_teile"]["erkennung"] - st["kosten_teile"]["preissuche"], 6) == round(expected, 6)
     page = c.get("/review/statistik/kosten").text
     assert "Inhaltstext" in page
+
+
+def test_collect_reads_sidecars_in_parallel():
+    """One S3 read per comic: 40 x 50 ms one after another would be 2 s (24,000 comics after a year: minutes)."""
+    import time
+    from datetime import datetime, timezone
+    from comic_helper.storage import ScanObject
+
+    class SlowStore:
+        def list_scans(self, prefix):
+            now = datetime.now(timezone.utc)
+            return [ScanObject(str(uuid.uuid4()), prefix, f"{prefix}/x.pdf", now) for _ in range(40)] if prefix == "aktiv" else []
+
+        def sidecar_key(self, prefix, copy_id):
+            return f"{prefix}/{copy_id}.json"
+
+        def read_json(self, key):
+            time.sleep(0.05)
+            return {}
+
+    t0 = time.monotonic()
+    statistik.collect(SlowStore(), pricing_config())
+    assert time.monotonic() - t0 < 1.0

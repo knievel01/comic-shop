@@ -23,7 +23,7 @@ import secrets
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -127,7 +127,8 @@ templates.env.filters["posten"] = _lot_info
 def _s3():
     s = settings()
     return boto3.client("s3", region_name=s.aws_region, endpoint_url=s.s3_endpoint_url,
-                        config=Config(retries={"max_attempts": 5, "mode": "standard"}))
+                        config=Config(retries={"max_attempts": 5, "mode": "standard"},
+                                      max_pool_connections=statistik.READERS))
 
 
 def get_settings() -> Settings:
@@ -470,9 +471,24 @@ def retry(copy_id: str, store: Store = Depends(get_store)):
 
 
 # --- after confirmation: Shopify, then metadata --------------------------------
+WEBHOOK_GRACE_S = 300  # the webhook run of workflow 02 takes seconds; the poll only picks up what it missed
+
+
 @app.get("/api/scans/confirmed", dependencies=[Depends(require_token)])
 def confirmed(store: Store = Depends(get_store)):
-    ids = [o.copy_id for o in store.list_scans(EINGANG) if store.get_tags(o.key).get("status") == "bestaetigt"]
+    """Confirmed copies for the 15-minute poll of workflow 02. A fresh confirmation belongs to the webhook run:
+    both runs at once would each create the product in Shopify (a new title twice, handle "-1")."""
+    cutoff = _utc(datetime.now(timezone.utc) - timedelta(seconds=WEBHOOK_GRACE_S))
+    ids = []
+    for o in store.list_scans(EINGANG):
+        if store.get_tags(o.key).get("status") != "bestaetigt":
+            continue
+        try:
+            am = (store.read_json(store.sidecar_key(EINGANG, o.copy_id)).get("entscheidung") or {}).get("am", "")
+        except storage.NotFound:
+            am = ""
+        if am < cutoff:  # ISO timestamps in UTC compare as text
+            ids.append(o.copy_id)
     return {"ids": ids}
 
 

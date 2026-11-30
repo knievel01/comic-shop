@@ -8,6 +8,7 @@ Minutes saved are an estimate from the assumed manual effort per step (pricing.y
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from .storage import AKTIV, EINGANG, PAPIERKORB, NotFound, Store
@@ -44,6 +45,16 @@ def entries_of(side: dict) -> list[dict]:
              "preissuche": None}]
 
 
+READERS = 32  # parallel S3 reads; the S3 client in app.py keeps as many connections (boto3 is thread-safe)
+
+
+def _sidecar(store: Store, prefix: str, obj) -> dict | None:
+    try:
+        return store.read_json(store.sidecar_key(prefix, obj.copy_id))
+    except NotFound:
+        return None
+
+
 def collect(store: Store, cfg: dict) -> dict:
     conf = cfg.get("statistik") or {}
     minutes = conf.get("gespart_minuten_je_lauf") or {}
@@ -54,64 +65,64 @@ def collect(store: Store, cfg: dict) -> dict:
     measured = {"comics": set(), "kosten": 0.0}
     by_part = {"erkennung": 0.0, "preissuche": 0.0, "inhalt": 0.0}
     cost_total = 0.0
-    for prefix in (EINGANG, AKTIV, PAPIERKORB):
-        for obj in store.list_scans(prefix):
-            try:
-                side = store.read_json(store.sidecar_key(prefix, obj.copy_id))
-            except NotFound:
-                continue
-            entries = entries_of(side)
-            if not entries:
-                continue
-            useful = prefix != PAPIERKORB  # deleted copies cost money but saved no work
-            n["comics"] += 1
-            n["alt"] += not side.get("laeufe")
-            n["shopify"] += bool(useful and side.get("shopify"))
-            for e in entries:
-                end = _ts(e.get("zeit"))
-                key = "alt" if e.get("alt") else e.get("n8n") or f"manuell-{obj.copy_id}-{e.get('zeit')}"
-                run = runs.setdefault(key, {"id": e.get("n8n") or "", "alt": bool(e.get("alt")),
-                                            "manuell": not e.get("n8n") and not e.get("alt"), "start": None,
-                                            "ende": None, "comics": set(), "nutzbar": 0, "kosten": 0.0,
-                                            "kosten_erkennung": 0.0, "kosten_preissuche": 0.0, "kosten_inhalt": 0.0,
-                                            "claude_s": 0.0, "gemessen": True})
-                run["comics"].add(obj.copy_id)
-                start = _ts(e.get("start")) or end
-                if start and (run["start"] is None or start < run["start"]):
-                    run["start"] = start
-                if end and (run["ende"] is None or end > run["ende"]):
-                    run["ende"] = end
-                for part_name in ("erkennung", "preissuche", "inhalt"):
-                    part = e.get(part_name)
-                    if not part:
-                        continue
-                    c = part_cost(part, conf)
-                    run["kosten"] += c
-                    run["kosten_" + part_name] += c
-                    cost_total += c
-                    by_part[part_name] += c
-                    if not e.get("alt"):
-                        measured["comics"].add(obj.copy_id)
-                        measured["kosten"] += c
-                    m = models.setdefault(part.get("modell") or "?", {"aufrufe": 0, "kosten": 0.0, "sekunden": 0.0,
-                                                                       "gemessen": 0})
-                    m["aufrufe"] += 1
-                    m["kosten"] += c
-                    if part.get("sekunden") is not None:
-                        m["sekunden"] += part["sekunden"]
-                        m["gemessen"] += 1
-                        run["claude_s"] += part["sekunden"]
-                    else:
-                        run["gemessen"] = False
-                    if part_name == "erkennung":
-                        n["erkennungen"] += 1
-                        if useful:
-                            n["nutzbar"] += 1
-                            run["nutzbar"] += 1
-                    elif part_name == "preissuche":
-                        n["preissuchen"] += 1
-                    else:
-                        n["inhalte"] += 1
+    items = [(prefix, obj) for prefix in (EINGANG, AKTIV, PAPIERKORB) for obj in store.list_scans(prefix)]
+    with ThreadPoolExecutor(READERS) as pool:  # one S3 read per comic; one after another takes minutes at 20,000
+        sides = list(pool.map(lambda item: _sidecar(store, *item), items))
+    for (prefix, obj), side in zip(items, sides):
+        if side is None:
+            continue
+        entries = entries_of(side)
+        if not entries:
+            continue
+        useful = prefix != PAPIERKORB  # deleted copies cost money but saved no work
+        n["comics"] += 1
+        n["alt"] += not side.get("laeufe")
+        n["shopify"] += bool(useful and side.get("shopify"))
+        for e in entries:
+            end = _ts(e.get("zeit"))
+            key = "alt" if e.get("alt") else e.get("n8n") or f"manuell-{obj.copy_id}-{e.get('zeit')}"
+            run = runs.setdefault(key, {"id": e.get("n8n") or "", "alt": bool(e.get("alt")),
+                                        "manuell": not e.get("n8n") and not e.get("alt"), "start": None,
+                                        "ende": None, "comics": set(), "nutzbar": 0, "kosten": 0.0,
+                                        "kosten_erkennung": 0.0, "kosten_preissuche": 0.0, "kosten_inhalt": 0.0,
+                                        "claude_s": 0.0, "gemessen": True})
+            run["comics"].add(obj.copy_id)
+            start = _ts(e.get("start")) or end
+            if start and (run["start"] is None or start < run["start"]):
+                run["start"] = start
+            if end and (run["ende"] is None or end > run["ende"]):
+                run["ende"] = end
+            for part_name in ("erkennung", "preissuche", "inhalt"):
+                part = e.get(part_name)
+                if not part:
+                    continue
+                c = part_cost(part, conf)
+                run["kosten"] += c
+                run["kosten_" + part_name] += c
+                cost_total += c
+                by_part[part_name] += c
+                if not e.get("alt"):
+                    measured["comics"].add(obj.copy_id)
+                    measured["kosten"] += c
+                m = models.setdefault(part.get("modell") or "?", {"aufrufe": 0, "kosten": 0.0, "sekunden": 0.0,
+                                                                   "gemessen": 0})
+                m["aufrufe"] += 1
+                m["kosten"] += c
+                if part.get("sekunden") is not None:
+                    m["sekunden"] += part["sekunden"]
+                    m["gemessen"] += 1
+                    run["claude_s"] += part["sekunden"]
+                else:
+                    run["gemessen"] = False
+                if part_name == "erkennung":
+                    n["erkennungen"] += 1
+                    if useful:
+                        n["nutzbar"] += 1
+                        run["nutzbar"] += 1
+                elif part_name == "preissuche":
+                    n["preissuchen"] += 1
+                else:
+                    n["inhalte"] += 1
     run_list = []
     for r in runs.values():
         dauer = (r["ende"] - r["start"]).total_seconds() if r["start"] and r["ende"] else None

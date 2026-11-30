@@ -25,6 +25,8 @@ def test_condition_factors_match_plan(cfg):
         (15.30, 15.50),
         (0.40, 2.50),   # minimum price 2.00 -> nearest ending above it
         (2.00, 2.50),
+        (8.745, 8.99),  # tie between 8.50 and 8.99: up, also when float subtraction says otherwise
+        (8.245, 8.50),
     ],
 )
 def test_round_nearest(cfg, value, expected):
