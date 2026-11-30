@@ -61,8 +61,7 @@ def reader_statements(role: str, arn: str) -> tuple[list[str], list[str]]:
     The SELECT grant goes after the load because DROP TABLE drops it. Both values end up inside SQL text."""
     if not ROLE.match(role) or not ARN.match(arn):
         raise ValueError("--leser needs a role name like katalog_leser and an IAM role ARN")
-    return ([f"AWS IAM GRANT {role} TO '{arn}'", f"GRANT USAGE ON SCHEMA public TO {role}"],
-            [f"GRANT SELECT ON eintrag TO {role}"])
+    return ([f"AWS IAM GRANT {role} TO '{arn}'"], [f"GRANT SELECT ON eintrag TO {role}"])
 
 
 def _value(column: str, raw: str):
@@ -140,7 +139,7 @@ def load(dsn: str, rows: list[tuple], reader: tuple[str, str] | None = None) -> 
         for statement in ddl(dsql):  # each statement on its own, never mixed with the inserts
             result = conn.execute(statement)
             if dsql and statement.startswith("CREATE INDEX ASYNC"):
-                conn.execute("SELECT sys.wait_for_job(%s)", (str(result.fetchone()[0]),))
+                conn.execute("CALL sys.wait_for_job(%s)", (str(result.fetchone()[0]),))
     insert = f"INSERT INTO eintrag ({', '.join(COLUMNS)}) VALUES ({', '.join(['%s'] * len(COLUMNS))})"
     with connect(dsn) as conn:
         for block in blocks(rows):

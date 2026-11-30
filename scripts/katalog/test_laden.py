@@ -62,7 +62,7 @@ def test_ddl_uses_async_index_only_on_dsql():
 def test_reader_statements_map_the_iam_role_and_grant_select():
     arn = "arn:aws:iam::389656351684:role/comics-katalog-leser"
     before, after = reader_statements("katalog_leser", arn)
-    assert before == [f"AWS IAM GRANT katalog_leser TO '{arn}'", "GRANT USAGE ON SCHEMA public TO katalog_leser"]
+    assert before == [f"AWS IAM GRANT katalog_leser TO '{arn}'"]  # DSQL rejects GRANT USAGE on the system schema public
     assert after == ["GRANT SELECT ON eintrag TO katalog_leser"]  # after the load: DROP TABLE drops the grant
 
 
