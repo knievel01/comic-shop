@@ -39,6 +39,9 @@ jobs:
       - name: Terraform validate
         working-directory: infra/aws
         run: terraform init -backend=false -input=false && terraform validate && terraform fmt -check
+      - name: Terraform validate (Preiskatalog)
+        working-directory: infra/aws-katalog
+        run: terraform init -backend=false -input=false && terraform validate && terraform fmt -check
       - name: Workflows are valid JSON without credentials data
         run: |
           for f in workflows/*.json; do

@@ -23,6 +23,10 @@ infra/aws/*.tfstate.*
 infra/aws/*.tfvars
 !infra/aws/*.tfvars.example
 infra/aws/.terraform.lock.hcl.bak
+infra/aws-katalog/.terraform/
+infra/aws-katalog/*.tfstate
+infra/aws-katalog/*.tfstate.*
+infra/aws-katalog/*.tfvars
 
 # Build artefacts
 os/build/
