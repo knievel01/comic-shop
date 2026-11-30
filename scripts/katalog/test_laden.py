@@ -3,7 +3,8 @@ import io
 from decimal import Decimal
 
 from extrahieren import CSV_COLUMNS
-from laden import COLUMNS, blocks, rows_from_csv
+import pytest
+from laden import COLUMNS, blocks, ddl, reader_statements, rows_from_csv
 
 COL = {c: i for i, c in enumerate(COLUMNS)}
 
@@ -50,3 +51,22 @@ def test_rows_without_series_are_skipped():
 
 def test_blocks_respect_dsql_limit():
     assert [len(b) for b in blocks(list(range(1201)))] == [500, 500, 201]
+
+
+def test_ddl_uses_async_index_only_on_dsql():
+    assert any(s.startswith("CREATE INDEX eintrag_serie_nr") for s in ddl(dsql=False))
+    assert not any("ASYNC" in s for s in ddl(dsql=False))
+    assert any(s.startswith("CREATE INDEX ASYNC eintrag_serie_nr") for s in ddl(dsql=True))
+
+
+def test_reader_statements_map_the_iam_role_and_grant_select():
+    arn = "arn:aws:iam::389656351684:role/comics-katalog-leser"
+    before, after = reader_statements("katalog_leser", arn)
+    assert before == [f"AWS IAM GRANT katalog_leser TO '{arn}'", "GRANT USAGE ON SCHEMA public TO katalog_leser"]
+    assert after == ["GRANT SELECT ON eintrag TO katalog_leser"]  # after the load: DROP TABLE drops the grant
+
+
+@pytest.mark.parametrize("role,arn", [("x; DROP TABLE eintrag", "arn:aws:iam::1:role/r"), ("katalog_leser", "arn:' OR 1=1 --")])
+def test_reader_statements_reject_anything_but_a_name_and_an_arn(role, arn):
+    with pytest.raises(ValueError):
+        reader_statements(role, arn)

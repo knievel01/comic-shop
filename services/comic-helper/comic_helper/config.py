@@ -42,6 +42,7 @@ class Settings:
     mail_to_daily: str = ""
     mail_to_alerts: str = ""
     katalog_dsn: str = ""
+    katalog_role_arn: str = ""  # IAM role the reader assumes for Aurora DSQL (empty: own credentials)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -69,6 +70,7 @@ class Settings:
             mail_to_daily=env("MAIL_TO_DAILY", ""),
             mail_to_alerts=env("MAIL_TO_ALERTS", ""),
             katalog_dsn=env("KATALOG_DSN", ""),
+            katalog_role_arn=env("KATALOG_ROLE_ARN", ""),
         )
 
 

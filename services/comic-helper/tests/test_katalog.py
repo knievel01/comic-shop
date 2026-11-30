@@ -2,6 +2,9 @@ import logging
 
 import psycopg
 
+from psycopg.conninfo import conninfo_to_dict
+
+from comic_helper import katalog
 from comic_helper.katalog import expand_issues, series_key, suggest
 
 CFG = {"katalog": {"mindest_aehnlichkeit": 0.8}}
@@ -217,3 +220,64 @@ def test_the_suggestion_carries_the_catalog_prices_of_all_conditions():
                                                            e("REX DANNY", 16, 30, z1=25, z2=8, z3=4)))
     assert hint["zustandspreise"] == {"1": 18.0, "2": 6.0, "3": 3.0}
     assert hint["alternativen"][0]["zustandspreise"] == {"1": 25.0, "2": 8.0, "3": 4.0}
+
+
+# --- Aurora DSQL: IAM token instead of a password (plan 2026-11-30) -----------------------------------------
+HOST = "abc123.dsql.eu-central-1.on.aws"
+
+
+class FakeBoto:
+    """Records which token method ran with which credentials."""
+
+    def __init__(self, fail=None):
+        self.calls, self.fail = [], fail
+
+    def client(self, service, region_name=None, **creds):
+        boto = self
+
+        class C:
+            def assume_role(self, **kw):
+                if boto.fail:
+                    raise boto.fail
+                boto.calls.append(("assume_role", kw["RoleArn"]))
+                return {"Credentials": {"AccessKeyId": "AK", "SecretAccessKey": "SK", "SessionToken": "ST"}}
+
+            def generate_db_connect_auth_token(self, host, region):
+                boto.calls.append(("reader", host, region, creds.get("aws_session_token")))
+                return "reader-token"
+
+            def generate_db_connect_admin_auth_token(self, host, region):
+                boto.calls.append(("admin", host, region, creds.get("aws_session_token")))
+                return "admin-token"
+        return C()
+
+
+def test_conninfo_assumes_role_for_reader(monkeypatch):
+    fake = FakeBoto()
+    monkeypatch.setattr(katalog, "boto3", fake)
+    params = conninfo_to_dict(katalog.conninfo(f"host={HOST} dbname=postgres user=katalog_leser", "arn:aws:iam::1:role/r"))
+    assert params["password"] == "reader-token" and params["sslmode"] == "require"
+    assert fake.calls == [("assume_role", "arn:aws:iam::1:role/r"), ("reader", HOST, "eu-central-1", "ST")]
+
+
+def test_conninfo_uses_admin_token_for_admin(monkeypatch):
+    fake = FakeBoto()
+    monkeypatch.setattr(katalog, "boto3", fake)
+    params = conninfo_to_dict(katalog.conninfo(f"host={HOST} dbname=postgres user=admin", "arn:aws:iam::1:role/r"))
+    assert params["password"] == "admin-token" and fake.calls == [("admin", HOST, "eu-central-1", None)]
+
+
+def test_conninfo_leaves_local_postgres_alone(monkeypatch):
+    fake = FakeBoto()
+    monkeypatch.setattr(katalog, "boto3", fake)
+    dsn = "host=postgres port=5432 dbname=katalog user=n8n password=x"
+    assert katalog.conninfo(dsn, "arn:aws:iam::1:role/r") == dsn and fake.calls == []
+
+
+def test_suggest_returns_none_when_role_fails(monkeypatch, caplog):  # Review Focus 1
+    from botocore.exceptions import ClientError
+    monkeypatch.setattr(katalog, "boto3", FakeBoto(fail=ClientError({"Error": {"Code": "AccessDenied"}}, "AssumeRole")))
+    cat = katalog.Catalog(f"host={HOST} dbname=postgres user=katalog_leser", role_arn="arn:aws:iam::1:role/r")
+    with caplog.at_level(logging.WARNING):
+        assert suggest(prop("Micky Maus", "12", 1958), CFG, cat) is None
+    assert "catalog lookup failed" in caplog.text

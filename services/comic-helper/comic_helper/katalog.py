@@ -12,7 +12,10 @@ import re
 import time
 import unicodedata
 
+import boto3
 import psycopg
+from botocore.exceptions import BotoCoreError, ClientError
+from psycopg import conninfo as pg_conninfo
 from psycopg.rows import dict_row
 
 log = logging.getLogger(__name__)
@@ -30,21 +33,45 @@ def series_key(text: str) -> str:
     return ARTICLE.sub("", s)
 
 
-def _connect(dsn: str) -> psycopg.Connection:
-    # the only place that opens connections (Aurora DSQL would pass an IAM token as password here)
-    return psycopg.connect(dsn, connect_timeout=5, row_factory=dict_row)
+DSQL_HOST = re.compile(r"^[a-z0-9]+\.dsql\.([a-z0-9-]+)\.on\.aws$")
+
+
+def conninfo(dsn: str, role_arn: str = "") -> str:
+    """Aurora DSQL has no passwords: the DSN gets a short-lived IAM token (15 min) as password. A reader takes the IAM
+    role `role_arn` first (DSQL maps database roles to IAM roles); user `admin` (laden.py) uses its own credentials.
+    Any other DSN (local Postgres) stays as it is."""
+    params = pg_conninfo.conninfo_to_dict(dsn)
+    m = DSQL_HOST.match(params.get("host", ""))
+    if not m or params.get("password"):
+        return dsn
+    host, region = params["host"], m.group(1)
+    creds = {}
+    if params.get("user") != "admin" and role_arn:
+        c = boto3.client("sts", region_name=region).assume_role(
+            RoleArn=role_arn, RoleSessionName="comic-helper", DurationSeconds=900)["Credentials"]
+        creds = {"aws_access_key_id": c["AccessKeyId"], "aws_secret_access_key": c["SecretAccessKey"],
+                 "aws_session_token": c["SessionToken"]}
+    dsql = boto3.client("dsql", region_name=region, **creds)
+    token = (dsql.generate_db_connect_admin_auth_token(host, region) if params.get("user") == "admin"
+             else dsql.generate_db_connect_auth_token(host, region))
+    return pg_conninfo.make_conninfo(dsn, password=token, sslmode="require")
+
+
+def _connect(dsn: str, role_arn: str = "") -> psycopg.Connection:
+    # the only place that opens connections
+    return psycopg.connect(conninfo(dsn, role_arn), connect_timeout=5, row_factory=dict_row)
 
 
 class Catalog:
-    def __init__(self, dsn: str) -> None:
-        self.dsn = dsn
+    def __init__(self, dsn: str, role_arn: str = "") -> None:
+        self.dsn, self.role_arn = dsn, role_arn
         self._series: dict[str, str] | None = None
         self._loaded = 0.0
 
     def series(self) -> dict[str, str]:
         """series_key -> printed series title, cached for a day."""
         if self._series is None or time.monotonic() - self._loaded > SERIES_TTL_S:
-            with _connect(self.dsn) as conn:
+            with _connect(self.dsn, self.role_arn) as conn:
                 rows = conn.execute("SELECT DISTINCT serie_key, serie FROM eintrag").fetchall()
             self._series = {r["serie_key"]: r["serie"] for r in rows}
             self._loaded = time.monotonic()
@@ -57,7 +84,7 @@ class Catalog:
             return []
         marks = ", ".join(["%s"] * len(keys))
         newest = "ausgabe = (SELECT max(ausgabe) FROM eintrag)"
-        with _connect(self.dsn) as conn:
+        with _connect(self.dsn, self.role_arn) as conn:
             if nr is not None:
                 return conn.execute(f"SELECT {COLUMNS} FROM eintrag WHERE serie_key IN ({marks}) AND nr = %s "
                                     f"AND {newest}", [*keys, nr]).fetchall()
@@ -226,7 +253,7 @@ def suggest(proposal: dict, cfg: dict, catalog) -> dict | None:
         return None
     try:
         found = matches(proposal, catalog, cfg)
-    except psycopg.Error as e:
+    except (psycopg.Error, BotoCoreError, ClientError) as e:
         log.warning("catalog lookup failed: %s", e)
         return None
     if not found:

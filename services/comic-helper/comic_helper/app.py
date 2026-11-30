@@ -140,13 +140,13 @@ def get_cfg() -> dict:
 
 
 @lru_cache
-def _catalog(dsn: str) -> katalog.Catalog:
-    return katalog.Catalog(dsn)  # one object per DSN keeps the cached series list across requests
+def _catalog(dsn: str, role_arn: str) -> katalog.Catalog:
+    return katalog.Catalog(dsn, role_arn)  # one object per DSN keeps the cached series list across requests
 
 
 def get_katalog(s: Settings = Depends(get_settings)) -> katalog.Catalog | None:
     """Price catalog (ADR-0004 reference data); None without KATALOG_DSN, e.g. in production for now."""
-    return _catalog(s.katalog_dsn) if s.katalog_dsn else None
+    return _catalog(s.katalog_dsn, s.katalog_role_arn) if s.katalog_dsn else None
 
 
 def get_store() -> Store:
