@@ -164,6 +164,7 @@ def env(s3, store):
                         review_base_url="https://comics-01", n8n_internal_url="http://127.0.0.1:9")
     claude = FakeClaude()
     cfg = load_pricing()
+    cfg["marktpreis"]["automatisch"] = True  # the flows test the automatic web search; pricing.yaml has it off
     shop_api = FakeShopifyAPI()
     shop = Shopify("test.myshopify.com", "tok", "2026-07", "1", transport=httpx2.MockTransport(shop_api))
     app = app_module.app
@@ -1075,7 +1076,7 @@ def test_no_web_search_when_automatic_off_and_no_hit(env):
     assert "keine passenden Angebote" not in page and "Preis automatisch neu suchen" in page
 
 
-def test_web_search_still_runs_without_catalog_hit_by_default(env):
+def test_web_search_runs_without_catalog_hit_when_automatic_is_on(env):
     from .test_marktpreis import BL, ZV  # test_marktpreis imports this module
     env.claude.offers = [(4.0, BL), (6.0, ZV)]
     _, side = _recognize_with_catalog(env, fake())

@@ -91,16 +91,21 @@ Minuten ab; danach steht das Exemplar unter „Zu prüfen“.
 dessen Einstellungen beim Login starten. Schläft der Mac, stehen die Container still; laufende Tests also wach halten
 (`caffeinate -i`).
 
-### Preiskatalog (lokale Datenbank)
-Die Katalogpreise (ADR-0004, ADR-0011) liegen in der Datenbank `katalog` im Sandbox-Postgres. Der comic-helper bekommt
-`KATALOG_DSN` aus `compose.yaml`; vom Mac aus ist Postgres nur über `127.0.0.1:5433` erreichbar. Laden (Daten aus
-`scripts/katalog/extrahieren.py`, siehe `docs/plaene/2026-11-29-preiskatalog-lokal.md`):
+### Preiskatalog (Aurora DSQL)
+Die Katalogpreise (ADR-0004, ADR-0011) liegen in Aurora DSQL (`infra/aws-katalog`), dieselbe Datenbank wie in Produktion,
+von der Sandbox nur gelesen (Ausnahme zu „keine gemeinsamen Daten“, ADR-0027: es sind Referenzdaten). `compose.yaml` setzt
+`KATALOG_DSN` und `KATALOG_ROLE_ARN`; ein Geheimnis ist nicht dabei: der comic-helper übernimmt die IAM-Rolle mit den
+Sandbox-Schlüsseln aus `comics.env` und meldet sich mit einem Token als Datenbankrolle `katalog_leser` an. Geladen wird
+vom Mac aus mit dem Profil `admin`, siehe `docs/BETRIEB.md`, Abschnitt „Katalog neu laden“. Ohne AWS-Zugang oder bei einem
+Fehler läuft die Erkennung normal weiter, nur ohne Katalogvorschlag.
+
+Rückfall ohne AWS: lokale Datenbank `katalog` im Sandbox-Postgres (nur über `127.0.0.1:5433` erreichbar). In `compose.yaml`
+den lokalen DSN aus dem Kommentar eintragen, `KATALOG_ROLE_ARN` weglassen und laden:
 ```bash
 python scripts/katalog/laden.py --dsn "host=localhost port=5433 dbname=katalog user=n8n password=$(grep ^POSTGRES_PASSWORD= ~/.config/comics/comics.env | cut -d= -f2-)" --csv scripts/katalog/arbeit/eintraege.csv
 ```
 Nach dem Laden den comic-helper neu starten (`docker restart comics-sandbox-comic-helper-1`), er hält die Serienliste
-sonst bis zu 24 Stunden. Nach `scripts/sandbox-orbstack.sh reset` ist die Datenbank weg: einfach neu laden. Ohne Katalog läuft die Erkennung
-normal weiter, nur ohne Katalogvorschlag.
+sonst bis zu 24 Stunden. Nach `scripts/sandbox-orbstack.sh reset` ist die lokale Datenbank weg: einfach neu laden.
 
 ### 7. Vom Handy erreichen (optional, nicht Teil von ADR-0027)
 Die Ports sind absichtlich nur lokal. Wer die Sandbox unterwegs braucht, installiert Tailscale auf dem Mac und

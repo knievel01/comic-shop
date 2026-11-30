@@ -122,3 +122,7 @@ def test_lot_texts(cfg):
     assert pricing.lot_label([2]) == "Sammelposten · Zustand 2"
     assert pricing.condition_key([2, 3]) == "2-3"
     assert pricing.lot_range_words([1, 2], cfg) == "Zustand 1 bis 2 (sehr gut bis gut)"
+
+
+def test_production_config_searches_the_web_only_on_request(cfg):
+    assert cfg["marktpreis"]["automatisch"] is False  # the catalog answers first (ADR-0011); the button still searches

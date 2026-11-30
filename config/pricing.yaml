@@ -77,8 +77,8 @@ suchlinks:
 marktpreis:
   aktiv: true
   # true = Websuche bei jeder Erkennung ohne Katalogtreffer (ca. 0,29 $ je Comic). false = nur per Knopf
-  # "Preis automatisch neu suchen"; erst einschalten, wenn es eine Produktions-Katalog-DB gibt (ADR-0011).
-  automatisch: true
+  # "Preis automatisch neu suchen". Aus seit 30.11.2026: der Katalog läuft in Produktion (Aurora DSQL, ADR-0011).
+  automatisch: false
   min_angebote: 2     # weniger belegte Angebote -> kein Vorschlag
   max_suchen: 4       # Websuchen je Comic (Kostenbremse)
   versuche: 2         # zweiter Anlauf, wenn der erste zu wenige Angebote liefert

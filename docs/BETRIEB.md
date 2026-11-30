@@ -62,6 +62,19 @@ Der Export enthält keine Credentials (kein `--decrypted`).
 Datei im Repo ändern → commit/push → auf dem Rechner `sudo comics-update` (oder `--tags apps`).
 Der comic-helper wird dabei neu gebaut (`podman`) und neu gestartet.
 
+## Katalog neu laden (Aurora DSQL)
+Der Preiskatalog (ADR-0004) liegt in einem Aurora-DSQL-Cluster (`infra/aws-katalog`). Die Quelle ist die CSV
+`s3://<Bucket>/katalog/<Jahr>/eintraege.csv` (nicht unter `backup/`, das läuft nach 90 Tagen ab). Neu laden, etwa bei
+einer neuen Katalogausgabe, vom Mac aus mit dem Admin-Profil; die Tabelle wird neu aufgebaut, dabei gibt es etwa
+10 Minuten keinen Katalogvorschlag, die Erkennung läuft weiter:
+```bash
+AWS_PROFILE=admin python scripts/katalog/laden.py \
+  --dsn "host=<endpoint> dbname=postgres user=admin" --csv eintraege.csv \
+  --leser katalog_leser arn:aws:iam::<Konto>:role/comics-katalog-leser
+```
+`endpoint` und `role_arn` liefert `terraform output` in `infra/aws-katalog`. Danach den comic-helper neu starten
+(er hält die Serienliste bis zu 24 Stunden). Kosten: im Freikontingent 0 $; nach einer Woche im Cost Explorer prüfen.
+
 ## Monitoring
 
 - Workflow-Fehler → Mail an `MAIL_TO_ALERTS` (Workflow „Comics 99 Fehler-Alarm“).

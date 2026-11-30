@@ -79,8 +79,12 @@ services:
     environment:
       TZ: Europe/Berlin
       N8N_INTERNAL_URL: http://n8n:5678
-      # price catalog in the sandbox Postgres (database katalog, loaded with scripts/katalog/laden.py)
-      KATALOG_DSN: "host=postgres port=5432 dbname=katalog user=n8n password=${POSTGRES_PASSWORD}"
+      # price catalog in Aurora DSQL (read only, same database as production, infra/aws-katalog): no secret here, the
+      # comic helper assumes the IAM role with the sandbox keys from comics.env and connects with a token
+      KATALOG_DSN: "host=2zuiuxgb2uajubgznrja5xbifq.dsql.eu-central-1.on.aws port=5432 dbname=postgres user=katalog_leser"
+      KATALOG_ROLE_ARN: "arn:aws:iam::389656351684:role/comics-katalog-leser"
+      # local fallback without AWS: host=postgres port=5432 dbname=katalog user=n8n password=${POSTGRES_PASSWORD}
+      # (and no KATALOG_ROLE_ARN), loaded with scripts/katalog/laden.py, see docs/SANDBOX-MAC.md
     ports:
       - "127.0.0.1:8080:8080"
     networks:

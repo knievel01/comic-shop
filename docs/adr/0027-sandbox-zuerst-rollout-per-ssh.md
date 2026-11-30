@@ -16,6 +16,8 @@ Der Comic-Rechner holt seinen Stand per `ansible-pull` aus `main` (ADR-0002); de
 - **Reihenfolge:** Jede Änderung an comic-helper, Workflows und `config/pricing.yaml` zuerst in der Sandbox prüfen, dann
   nach `main` mergen, dann auf dem Comic-Rechner ausrollen. Änderungen an `infra/k3s/` und `os/` lassen sich in der
   Sandbox nicht prüfen: mit `kubectl kustomize` rendern und beim ersten Rollout beobachten.
+- **Ausnahme Preiskatalog (30.11.2026):** Die Sandbox liest dieselbe Katalog-Datenbank in Aurora DSQL wie die Produktion,
+  nur lesend (Referenzdaten ohne Exemplardaten, ADR-0004). So testet sie genau den Weg, den der Laden nutzt.
 - **Keine gemeinsamen Daten:** Die Sandbox nutzt nie Produktivdaten (eigener Test-Bucket, Entwicklungsshop, eigene
   Schlüssel in `~/.config/comics/comics.env`). Produktion hat einen eigenen Bucket per Terraform (`infra/aws`,
   Bucket `comics-scans-roman-prod-0001`, IAM-User `comics-prod-*` über `name_prefix`); Terraform-State bleibt lokal,

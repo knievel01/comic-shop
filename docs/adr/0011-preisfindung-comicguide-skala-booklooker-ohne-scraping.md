@@ -20,10 +20,11 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   SR Verlag; Nutzung am 29.11.2026 geklärt), der als Referenzdaten in einer Datenbank liegt (ADR-0004). Ein Treffer
   füllt Z1 vor, Quelle `katalog`, Seitenangabe im Hinweis und in der Notiz (kein Beleg-Link); bis zu zwei weitere
   Treffer sind im Formular anklickbar. Der Abgleich läuft unscharf über den Titel, dann Nummer, Unterreihe, Jahrgang,
-  Verlag (`comic_helper/katalog.py`, Schwelle `katalog.mindest_aehnlichkeit`). Ohne `KATALOG_DSN` (derzeit in
-  Produktion) ist die Katalogsuche aus.
+  Verlag (`comic_helper/katalog.py`, Schwelle `katalog.mindest_aehnlichkeit`). Ohne `KATALOG_DSN` ist die Katalogsuche aus; in Produktion
+  und Sandbox zeigt sie seit dem 30.11.2026 auf Aurora DSQL (ADR-0004).
 - **Websuche nur ohne Katalogtreffer:** `marktpreis.automatisch` in `pricing.yaml`: `true` = automatisch, wenn der
-  Katalog nichts liefert; `false` = nur per Knopf „Preis automatisch neu suchen“ (erst mit Produktions-Katalog-DB).
+  Katalog nichts liefert; `false` = nur per Knopf „Preis automatisch neu suchen“. Seit dem 30.11.2026 `false`, weil der
+  Katalog in Produktion läuft.
 - **Automatischer Vorschlag:** Die Anthropic-Websuche (auf `booklooker.de` und `zvab.com` beschränkt) liefert
   Fundstellen; der Dienst bildet den **Median** (mind. 2 Angebote) und nimmt das mittlere Angebot als Beleg. Claude
   rechnet nichts und schätzt nichts. Schlägt die Suche fehl, bleibt die Erkennung gültig. Die Fachkraft bestätigt

@@ -40,10 +40,11 @@ die Trefferquote später auswerten lässt.
 > 1,0 (`aufschlag_je_quelle`), weil Angebote schon Endkundenpreise sind. Kein automatischer Abruf:
 > Booklooker sperrt Programme per `robots.txt`. Mit einer Comicguide-Lizenz wird per Folge-ADR auf `comicguide` umgestellt.
 >
-> **Preiskatalog (ADR-0011, ADR-0004):** Zuerst sucht der Dienst im gedruckten Comic-Preiskatalog 2027 (Datenbank
-> `katalog`, Laden mit `scripts/katalog/laden.py`). Ein Treffer füllt Z1 vor (Quelle `katalog`, Seite im Hinweis und in
+> **Preiskatalog (ADR-0011, ADR-0004):** Zuerst sucht der Dienst im gedruckten Comic-Preiskatalog 2027 (Aurora DSQL,
+> Laden mit `scripts/katalog/laden.py`, siehe `docs/BETRIEB.md`). Ein Treffer füllt Z1 vor (Quelle `katalog`, Seite im Hinweis und in
 > der Notiz); weitere Treffer lassen sich per Knopf übernehmen. Erst ohne Treffer läuft die Websuche, und auch nur bei
-> `marktpreis.automatisch: true`. Derzeit nur in der Sandbox; in Produktion fehlt `KATALOG_DSN` (AWS-Plan geparkt).
+> `marktpreis.automatisch: true`; seit dem 30.11.2026 steht er auf `false`: die Websuche läuft nur noch per Knopf.
+> Der Katalog läuft in Produktion und in der Sandbox.
 >
 > **Abgleich mit dem Katalog** (`comic_helper/katalog.py`):
 > - Der Serientitel wird unscharf verglichen, auch ohne Klammerzusatz („Batman“ findet „BATMAN (Panini)“).

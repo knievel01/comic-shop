@@ -23,9 +23,11 @@ bei Neustarts nicht verloren gehen.
 - Versioning an, alte Versionen nach 30 Tagen weg. Die n8n-Postgres-DB enthält keine Comic-Daten.
 - **Ausnahme Referenzdaten (Preiskatalog, ADR-0011):** Die Preise des gedruckten Comic-Preiskatalogs liegen in einer
   Postgres-kompatiblen Datenbank `katalog`, abgeleitet aus `katalog/<jahr>/eintraege.csv` und jederzeit neu ladbar
-  (`scripts/katalog/laden.py`). Sie enthält keine Exemplardaten. Derzeit nur in der Sandbox (DB `katalog` im
-  Sandbox-Postgres, ADR-0027); der Produktionsstandort ist offen, Aurora DSQL ist geprüft und geparkt
-  (`docs/plaene/2026-11-29-preiskatalog-lokal.md`). Das SQL bleibt DSQL-kompatibel (keine Erweiterungen, Blöcke zu 500 Zeilen).
+  (`scripts/katalog/laden.py`). Sie enthält keine Exemplardaten. Seit dem 30.11.2026 liegt sie in Aurora DSQL
+  (eu-central-1, `infra/aws-katalog`, Plan `docs/plaene/2026-11-30-katalog-dsql.md`) und wird von Produktion und Sandbox nur
+  gelesen: kein Passwort, der comic-helper übernimmt die IAM-Rolle `comics-katalog-leser` und meldet sich mit einem
+  Token als Datenbankrolle `katalog_leser` an. Der lokale Sandbox-Katalog bleibt als Rückfall. Das SQL bleibt
+  Postgres-kompatibel (keine Erweiterungen, Blöcke zu 500 Zeilen, Index per `CREATE INDEX ASYNC`).
   Tabelle `eintrag`: eine Zeile je Heft (`nr`, aus der gedruckten Nummer beim Laden zerlegt, z. B. „1, 5-7“ → 4 Zeilen,
   „1930: 14, 16“ → Jahrgang 1930), dazu `nr_text` wie gedruckt und `pruefung` (ok oder Gründe wie
   `preis_unbestaetigt`, `nummer_unlesbar`, `serie_geerbt`). Die CSV bleibt eine Zeile je gedruckter Katalogzeile.
