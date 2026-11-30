@@ -18,7 +18,7 @@ from comic_helper import pdf, report, storage
 from comic_helper.config import Settings, load_pricing
 from comic_helper.inhalt import InhaltErgebnis
 from comic_helper.recognition import Erkennung, Feld
-from comic_helper.shopify import Shopify
+from comic_helper.shopify import Shopify, ShopifyError
 
 from .conftest import BUCKET, upload_scan
 from .test_katalog import e, fake
@@ -94,23 +94,29 @@ class FakeShopifyAPI:
         self.lagerpositionen = {}   # variant id -> comic.lagerposition
         self.definitionen = []      # variant metafield definitions created
         self.calls = []
+        self.adjust_keys = set()    # idempotency keys of inventoryAdjustQuantities already applied
+
+    def node(self, var):
+        """A variant as the queries in shopify.py read it."""
+        lager = self.lagerpositionen.get(var["id"])
+        return dict(var, lagerposition={"value": lager} if lager else None)
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content)
         q, v = body["query"], body["variables"]
-        op = re.search(r"(metafieldDefinitionCreate|metafieldDefinitions|productVariantsBulkCreate|productVariants|productByIdentifier|productCreate|productUpdate|publishablePublish|metafieldsSet|products(?=\())", q).group(1)
+        op = re.search(r"(metafieldDefinitionCreate|metafieldDefinitions|productVariantsBulkCreate|inventoryAdjustQuantities|productVariants|productByIdentifier|productCreate|productUpdate|publishablePublish|metafieldsSet|products(?=\())", q).group(1)
         self.calls.append(op)
         if op == "metafieldsSet" and v["metafields"][0]["key"] == "lagerposition":
             self.calls[-1] = "lagerpositionSet"   # keeps the content-text assertions about metafieldsSet as they were
         if op == "productVariants":
             sku = v["q"].removeprefix("sku:")
-            nodes = [dict(var, product={"id": p["id"]}) for p in self.products.values() for var in p["variants"] if var["sku"] == sku]
+            nodes = [dict(self.node(var), product={"id": p["id"]}) for p in self.products.values() for var in p["variants"] if var["sku"] == sku]
             data = {"productVariants": {"nodes": nodes}}
         elif op == "productByIdentifier":
             p = self.products.get(v["handle"])
             data = {"productByIdentifier": p and {"id": p["id"], "descriptionHtml": p["input"]["descriptionHtml"],
                                                   "metafield": self.metafields.get(p["id"]),
-                                                  "variants": {"nodes": p["variants"]}}}
+                                                  "variants": {"nodes": [self.node(var) for var in p["variants"]]}}}
         elif op == "products":
             data = {"products": {"nodes": [
                 {"id": p["id"], "handle": h, "title": p["input"]["title"], "metafield": self.metafields.get(p["id"])}
@@ -134,6 +140,15 @@ class FakeShopifyAPI:
             else:
                 self.metafields[m["ownerId"]] = {"value": m["value"], "type": m["type"]}
                 data = {"metafieldsSet": {"metafields": [{"id": "gid://shopify/Metafield/1"}], "userErrors": []}}
+        elif op == "inventoryAdjustQuantities":
+            assert "@idempotent(key: $key)" in q                       # mandatory since API 2026-04
+            (change,) = v["input"]["changes"]
+            assert (v["input"]["name"], change["changeFromQuantity"]) == ("available", None)   # null = opt out of compare-and-swap
+            if v["key"] not in self.adjust_keys:
+                self.adjust_keys.add(v["key"])
+                var = next(x for p in self.products.values() for x in p["variants"] if x["inventoryItem"]["id"] == change["inventoryItemId"])
+                var["qty"] += change["delta"]
+            data = {"inventoryAdjustQuantities": {"userErrors": []}}
         elif op == "productCreate":
             pid = f"gid://shopify/Product/{len(self.products) + 1}"
             self.products[v["product"]["handle"]] = {"id": pid, "variants": [], "input": v["product"]}
@@ -148,6 +163,7 @@ class FakeShopifyAPI:
             for var in v["variants"]:
                 vid = f"gid://shopify/ProductVariant/{sum(len(x['variants']) for x in self.products.values()) + 100}"
                 rec = {"id": vid, "sku": var["inventoryItem"]["sku"], "price": var["price"],
+                       "inventoryItem": {"id": vid.replace("ProductVariant", "InventoryItem")},
                        "selectedOptions": [{"name": o["optionName"], "value": o["name"]} for o in var["optionValues"]],
                        "qty": var["inventoryQuantities"][0]["availableQuantity"]}
                 p["variants"].append(rec)
@@ -246,10 +262,11 @@ def test_full_lifecycle(env):
     # Shopify, idempotent
     r = c.post(f"/api/scans/{cid}/shopify", headers=H).json()
     sku = r["sku"]
-    assert sku == "cmx-11000" and r["exemplar"] == "a" and r["created"]       # the shop's running number, ADR-0012
+    assert sku == "cmx-11000" and r["created"] and not r["zusammengefuehrt"]   # the shop's running number, ADR-0012
     assert c.post(f"/api/scans/{cid}/shopify", headers=H).json()["created"] is False
     product = env.shop.products["asterix-12-ehapa"]
     assert [(v["sku"], v["price"], v["qty"]) for v in product["variants"]] == [(sku, "5.99", 1)]
+    assert [o["name"] for o in product["variants"][0]["selectedOptions"]] == ["Zustand"]      # no Exemplar option any more
     assert list(env.shop.lagerpositionen.values()) == ["Regal1/Fach2"] and env.shop.calls.count("lagerpositionSet") == 1
 
     # finalize: metadata + move to aktiv/
@@ -277,20 +294,100 @@ def test_shop_group_shows_only_last_copies(env):
     assert page.count('class="fall panel im-shop"') == app_module.SHOP_LIST_LIMIT == 30
 
 
-def test_second_copy_gets_next_exemplar_letter(env):
-    c = env.client
-    ids = [str(uuid.uuid4()) for _ in range(2)]
-    for cid in ids:
-        upload_scan(env.s3, cid)
+def _confirm_and_shop(env, **form):
+    c, cid = env.client, str(uuid.uuid4())
+    upload_scan(env.s3, cid)
     c.post("/api/scans/claim", headers=H)
-    skus = []
-    for cid in ids:
-        c.post(f"/api/scans/{cid}/recognize", headers=H)
-        c.post(f"/review/{cid}", data=review_form(), follow_redirects=False)
-        skus.append(c.post(f"/api/scans/{cid}/shopify", headers=H).json())
-    assert [s["exemplar"] for s in skus] == ["a", "b"]
-    assert skus[0]["product_id"] == skus[1]["product_id"]
-    assert env.shop.calls.count("productCreate") == 1
+    c.post(f"/api/scans/{cid}/recognize", headers=H)
+    c.post(f"/review/{cid}", data=review_form(**form), follow_redirects=False)
+    return cid, c.post(f"/api/scans/{cid}/shopify", headers=H).json()
+
+
+def test_same_condition_adds_to_the_quantity_of_one_variant(env):
+    """ADR-0012: not every copy is scanned; 3 + 2 identical copies are one variant with quantity 5."""
+    first_id, first = _confirm_and_shop(env, anzahl="3")
+    second_id, second = _confirm_and_shop(env, anzahl="2")
+    product = env.shop.products["asterix-12-ehapa"]
+    assert [(v["sku"], v["qty"]) for v in product["variants"]] == [(first["sku"], 5)]
+    assert (second["zusammengefuehrt"], second["created"], second["sku"]) == (True, False, first["sku"])
+    assert second["product_id"] == first["product_id"] and second["variant_id"] == first["variant_id"]
+    assert env.shop.calls.count("productCreate") == env.shop.calls.count("productVariantsBulkCreate") == 1
+    assert env.store.read_json(f"eingang/{second_id}.json")["shopify"]["zusammengefuehrt"] is True
+
+
+def test_merging_keeps_the_price_and_notes_a_different_one(env):
+    _confirm_and_shop(env)
+    cid, second = _confirm_and_shop(env, basis_z1="20,00")             # would be 11.99
+    assert env.shop.products["asterix-12-ehapa"]["variants"][0]["price"] == "5.99"
+    assert second["preis_abweichend"] == "5.99"
+    assert env.store.read_json(f"eingang/{cid}.json")["shopify"]["preis_abweichend"] == "5.99"
+
+
+def test_other_condition_is_another_variant_of_the_same_product(env):
+    _confirm_and_shop(env, zustand="2")
+    _, other = _confirm_and_shop(env, zustand="3")
+    assert other["created"] is True
+    assert [v["qty"] for v in env.shop.products["asterix-12-ehapa"]["variants"]] == [1, 1]
+
+
+def test_many_copies_in_one_condition_is_a_plain_variant_not_a_lot(env):
+    _confirm_and_shop(env, zustand="2", anzahl="200")
+    product = env.shop.products["asterix-12-ehapa"]
+    (variant,) = product["variants"]
+    assert variant["qty"] == 200 and {"name": "Zustand", "value": "2 – gut"} in variant["selectedOptions"]
+    assert "Sammelposten:</strong>" not in product["input"]["descriptionHtml"]
+
+
+def test_description_says_the_pictures_are_examples(env):
+    _confirm_and_shop(env)
+    desc = env.shop.products["asterix-12-ehapa"]["input"]["descriptionHtml"]
+    assert "Einzelne Exemplare haben wir selbst gescannt" not in desc
+    assert "Die Bilder zeigen ein Beispielexemplar" in desc
+
+
+def test_retry_of_a_merge_counts_once(env):
+    shop = app_module.app.dependency_overrides[app_module.get_shopify]()
+    args = dict(proposal={"titel": "Asterix", "ausgabe": "12", "verlag": "Ehapa"}, zustand=2, price=5.99,
+                image_urls=["https://x/1.jpg"], cfg=env.cfg)
+    shop.add_copy(copy_short_id="aaa", sku="11000", anzahl=3, lagerposition="Regal1/Fach2", **args)
+    for _ in range(2):                                                    # n8n retry after a crash before the sidecar write
+        shop.add_copy(copy_short_id="bbb", sku="11001", anzahl=2, lagerposition="Regal1/Fach2",
+                      idempotency_key="copy-b", **args)
+    assert env.shop.products["asterix-12-ehapa"]["variants"][0]["qty"] == 5
+
+
+def test_merging_appends_a_different_lagerposition_once(env):
+    shop = app_module.app.dependency_overrides[app_module.get_shopify]()
+    args = dict(proposal={"titel": "Asterix", "ausgabe": "12", "verlag": "Ehapa"}, zustand=2, price=5.99,
+                image_urls=["https://x/1.jpg"], cfg=env.cfg)
+    shop.add_copy(copy_short_id="aaa", sku="11000", lagerposition="Regal1/Fach2", **args)
+    shop.add_copy(copy_short_id="bbb", sku="11001", lagerposition="Regal3/Fach4", idempotency_key="b", **args)
+    shop.add_copy(copy_short_id="ccc", sku="11002", lagerposition="Regal3/Fach4", idempotency_key="c", **args)   # already in
+    assert list(env.shop.lagerpositionen.values()) == ["Regal1/Fach2; Regal3/Fach4"]
+    too_long = "Regal9/Fach9-" + "x" * 40
+    with pytest.raises(ShopifyError, match="60 Zeichen"):
+        shop.add_copy(copy_short_id="ddd", sku="11003", lagerposition=too_long, idempotency_key="d", **args)
+    assert env.shop.products["asterix-12-ehapa"]["variants"][0]["qty"] == 3   # refused before anything was counted
+
+
+def test_a_product_with_the_old_exemplar_option_is_refused(env):
+    shop = app_module.app.dependency_overrides[app_module.get_shopify]()
+    env.shop.products["asterix-12-ehapa"] = {"id": "gid://shopify/Product/9", "input": {"descriptionHtml": ""}, "variants": [
+        {"id": "gid://shopify/ProductVariant/1", "sku": "cmx-1", "price": "5.99", "qty": 1,
+         "inventoryItem": {"id": "gid://shopify/InventoryItem/1"},
+         "selectedOptions": [{"name": "Zustand", "value": "2 – gut"}, {"name": "Exemplar", "value": "a"}]}]}
+    with pytest.raises(ShopifyError, match="Exemplar"):
+        shop.add_copy(copy_short_id="aaa", sku="11000", proposal={"titel": "Asterix", "ausgabe": "12", "verlag": "Ehapa"},
+                      zustand=2, price=5.99, image_urls=["https://x/1.jpg"], cfg=env.cfg)
+
+
+def test_shopify_calls_run_one_at_a_time(env, monkeypatch):
+    """Two copies of a new title confirmed at the same moment must not both create the product (handle -1)."""
+    seen = []
+    original = Shopify.add_copy
+    monkeypatch.setattr(Shopify, "add_copy", lambda self, **kw: (seen.append(app_module._SHOP_LOCK.locked()), original(self, **kw))[1])
+    _confirm_and_shop(env)
+    assert seen == [True]
 
 
 def test_lagerposition_ist_pflicht_und_begrenzt(env):
@@ -324,7 +421,7 @@ def test_sku_nummern_laufen_hoch_und_bleiben_beim_erneuten_bestaetigen(env):
     d = env.store.read_json(f"eingang/{ids[0]}.json")["entscheidung"]
     assert (d["sku_nummer"], d["lagerposition"]) == (11000, "Regal2/Fach1")   # same number, new position
     assert not env.store.exists("skunummern/00011002")
-    assert [c.post(f"/api/scans/{i}/shopify", headers=H).json()["sku"] for i in ids] == ["cmx-11000", "cmx-11001"]
+    assert [c.post(f"/api/scans/{i}/shopify", headers=H).json()["sku"] for i in ids] == ["cmx-11000", "cmx-11000"]  # one variant
 
 
 def test_altfall_ohne_nummer_behaelt_die_lange_sku(env):
@@ -346,7 +443,7 @@ def test_lagerposition_wird_auch_bei_vorhandener_variante_geschrieben(env):
                 price=5.99, image_urls=["https://x/1.jpg"], cfg=env.cfg, sku="11000")
     assert shop.add_copy(lagerposition="Regal1/Fach2", **args).created is True
     assert shop.add_copy(lagerposition="Regal3/Fach4", **args).created is False   # retry after a failed sidecar write
-    assert list(env.shop.lagerpositionen.values()) == ["Regal3/Fach4"]
+    assert list(env.shop.lagerpositionen.values()) == ["Regal1/Fach2; Regal3/Fach4"]   # merged, never overwritten
 
 
 def test_lagerposition_definition_wird_nur_einmal_angelegt(env):

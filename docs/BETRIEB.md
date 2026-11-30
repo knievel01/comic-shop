@@ -120,7 +120,7 @@ verkaufte Exemplare, ADR-0025; in
 
 1. 50 echte Comics scannen und bestätigen (mindestens 1 mit Korrektur, 1 mit überschriebenem Preis).
 2. Zwischen Scan und Bestätigung `kubectl -n comics rollout restart deploy/n8n deploy/comic-helper`. Nichts geht verloren.
-3. Im Testshop: Variante mit SKU (laufende Nummer), Lagerposition (Metafeld), Preis, Bestand 1 und Bild prüfen.
+3. Im Testshop: Variante mit SKU (laufende Nummer), Lagerposition (Metafeld), Preis, Bestand (= Anzahl, ein zweites gleiches Heft zählt hoch) und Bild prüfen.
    Einmalig je Shop vorher: `python -m comic_helper.shopify_setup` im comic-helper-Container legt das Metafeld an.
 4. Testbestellung → in Shopify Bestand 0, Variante im Shop ausgeblendet. In S3 ändert sich nichts (ADR-0025).
 5. Tagesmail am nächsten Morgen mit S3-Stand vergleichen.

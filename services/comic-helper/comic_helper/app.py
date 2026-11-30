@@ -471,6 +471,9 @@ def retry(copy_id: str, store: Store = Depends(get_store)):
 
 
 # --- after confirmation: Shopify, then metadata --------------------------------
+# One Shopify call at a time: two copies of a new title confirmed together would both create the product (handle -1).
+# shortcut: one process (one replica, one worker), the lock does not span processes; revisit before scaling out.
+_SHOP_LOCK = threading.Lock()
 WEBHOOK_GRACE_S = 300  # the webhook run of workflow 02 takes seconds; the poll only picks up what it missed
 
 
@@ -513,15 +516,18 @@ def to_shopify(copy_id: str, store: Store = Depends(get_store), cfg: dict = Depe
     d = side["entscheidung"]
     urls = [store.presigned_url(store.image_key(copy_id, p), 6 * 3600) for p in (1, 2)]
     try:
-        res = shop.add_copy(copy_short_id=storage.short_id(copy_id), proposal=d, zustand=conditions_of(d),
-                            price=d["preis"]["final"], image_urls=urls, cfg=cfg, anzahl=d.get("anzahl", 1),
-                            inhalt=(d.get("inhalt") or {}).get("text"),
-                            sku=f'{cfg["sku"]["praefix"]}{d["sku_nummer"]}' if d.get("sku_nummer") else None,
-                            lagerposition=d.get("lagerposition", ""))
+        with _SHOP_LOCK:
+            res = shop.add_copy(copy_short_id=storage.short_id(copy_id), proposal=d, zustand=conditions_of(d),
+                                price=d["preis"]["final"], image_urls=urls, cfg=cfg, anzahl=d.get("anzahl", 1),
+                                inhalt=(d.get("inhalt") or {}).get("text"),
+                                sku=f'{cfg["sku"]["praefix"]}{d["sku_nummer"]}' if d.get("sku_nummer") else None,
+                                lagerposition=d.get("lagerposition", ""), idempotency_key=copy_id)
     except (ShopifyError, httpx2.HTTPError) as e:
         raise HTTPException(502, f"Shopify: {e}")
     side["shopify"] = {"product_id": res.product_id, "variant_id": res.variant_id, "sku": res.sku,
-                       "exemplar": res.exemplar, "inhalt": res.inhalt, "am": _utc()}
+                       "zusammengefuehrt": res.zusammengefuehrt, "inhalt": res.inhalt, "am": _utc()}
+    if res.preis_abweichend:  # the variant keeps the shop's price (ADR-0012)
+        side["shopify"]["preis_abweichend"] = res.preis_abweichend
     store.write_json(store.sidecar_key(EINGANG, copy_id), side)
     return {"id": copy_id, **side["shopify"], "created": res.created}
 

@@ -229,7 +229,7 @@
       <h2>Zustand</h2>
       <div class="anzahl"><label for="anzahl">Anzahl</label>
         <input type="number" name="anzahl" id="anzahl" min="1" max="{{ max_anzahl }}" value="{{ anzahl }}" inputmode="numeric">
-        <small>Mehr als 1: Sammelposten aus gleichen Heften, die Bilder zeigen ein Beispiel. Dann sind mehrere Zustände wählbar.</small></div>
+        <small>Gleiche Hefte im selben Zustand: Anzahl eintragen, die Bilder zeigen ein Beispiel. Gibt es das Heft in diesem Zustand im Shop schon, wird dessen Menge hochgezählt. Mehrere Zustände (Sammelposten) gehen nur bei mehr als 1.</small></div>
       <div class="stufen" role="group" aria-label="Zustand (Comicguide-Skala)">
         {% for z, d in cfg.zustaende|dictsort %}
         <label class="stufe"><input type="checkbox" name="zustand" value="{{ z }}" {% if z in zustaende %}checked{% endif %} data-hilfe="{{ d.hilfe }}">
@@ -343,7 +343,8 @@ function show() {
   document.getElementById("je-heft").hidden = n <= 1;
   const bereich = zs.length > 1 ? `${zs[0]}–${zs[zs.length - 1]}` : zs[0];
   document.getElementById("stufe-hilfe").textContent = !zs.length ? HILFE_LEER
-    : n > 1 ? `Sammelposten: ${n} Hefte in Zustand ${bereich}. Im Shop: „Sammelposten · Zustand ${bereich}“, ${n} Stück.`
+    : n > 1 && zs.length > 1 ? `Sammelposten: ${n} Hefte in Zustand ${bereich}. Im Shop: „Sammelposten · Zustand ${bereich}“, ${n} Stück.`
+    : n > 1 ? `${n} Hefte in Zustand ${bereich}: Im Shop gibt es eine Variante dafür, ihre Menge steigt um ${n}.`
     : document.querySelector("input[name=zustand]:checked").dataset.hilfe;
   if (ov) { out.textContent = eur(ov); calc.textContent = "manuell überschrieben"; return; }
   if (!zs.length || !basis) { out.textContent = "?"; calc.textContent = "Zustand und Preis Z1 eingeben"; return; }

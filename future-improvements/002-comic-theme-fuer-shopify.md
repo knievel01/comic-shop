@@ -18,7 +18,7 @@ Geschätzter Aufwand: **4–7 Arbeitstage**.
 ## Ziel
 
 - Ein Shop, der wie die Review-Oberfläche aussieht und auf dem Handy gut funktioniert.
-- Produktseiten, die Einzelexemplare mit ihren eigenen Scans zeigen und Sammelposten klar erklären.
+- Produktseiten mit Beispielbildern je Zustand, klarer Menge und erklärten Sammelposten.
 - Filter nach Verlag, Sprache, Format und Zustand.
 - Kein neuer Dienst, kein eigenes Hosting, keine Änderung an comic-helper oder Workflows.
 
@@ -52,10 +52,10 @@ Headless lohnt sich erst bei Funktionen, die ein Theme nicht kann (z. B. eigene 
 - Lesbarkeit prüfen: Kontrast der Fließtexte, Größen auf dem Handy, Fokus-Rahmen für Tastatur.
 
 ### 3. Produktseite (2–3 Tage, Hauptaufwand)
-- **Variantenauswahl:** Optionen „Zustand“ und „Exemplar“ verständlich darstellen. Ausverkaufte Varianten
-  ausblenden (Bestand 0, ADR-0012).
-- **Bilder je Variante:** Beim Wechsel des Exemplars die zugehörigen Scans (Cover und Rückseite) zeigen. Jede
-  Variante hat ihr eigenes Bild (`mediaSrc` beim Anlegen); die Galerie muss nach der gewählten Variante filtern.
+- **Variantenauswahl:** Option „Zustand“ verständlich darstellen, mit Menge („noch x Stück“). Ausverkaufte Varianten
+  ausblenden (Bestand 0, ADR-0012). Die Option „Exemplar“ gibt es seit 30.11.2026 nicht mehr.
+- **Bilder je Variante:** Beim Wechsel des Zustands die Beispielbilder (Cover und Rückseite) der Variante zeigen. Jede
+  Variante hat Bilder des ersten Scans (`mediaSrc` beim Anlegen); die Galerie muss nach der gewählten Variante filtern.
 - **Sammelposten (ADR-0012):** Varianten „Sammelposten · Zustand 1–3“ deutlich kennzeichnen (Stern
   „Sammelposten“), den Erklärtext aus der Beschreibung direkt an der Auswahl zeigen, Bilder als
   „Beispielexemplar“ beschriften, Stückzahl „noch x Stück“ anzeigen.

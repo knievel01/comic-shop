@@ -2,7 +2,7 @@
 
 Automatisierung für Sepps Comic-Shop: Ein A3-Scanner erzeugt pro Comic eine zweiseitige PDF,
 n8n und der `comic-helper` erkennen Titel/Ausgabe/Verlag mit Claude, eine Fachkraft bestätigt
-Zustand und Preis, das Exemplar landet als eigene Variante in Shopify. Verkauft wird nur über
+Zustand und Preis, das Heft landet als Variante in Shopify, gleiche Hefte zählen die Menge hoch. Verkauft wird nur über
 Shopify, ohne Rückmeldung an den Rechner. Jeden Morgen um 7 Uhr kommt eine Sammel-Mail.
 
 | Dokument | Inhalt |

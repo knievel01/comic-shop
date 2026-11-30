@@ -23,7 +23,7 @@
                          │     Inhaltstext ins Metafeld comic.inhalt (nur wenn leer, ADR-0012)
                          │  2. S3: Metadaten per CopyObject REPLACE, nach aktiv/
                          ▼
- S3  aktiv/<id>.pdf (alle Metadaten am Objekt)          Shopify: Variante, Menge 1
+ S3  aktiv/<id>.pdf (alle Metadaten am Objekt)          Shopify: Variante, Menge = Anzahl
                                                             │
                                      Verkauf, Storno, Retoure nur in Shopify,
                                      kein Rückkanal zum Rechner (ADR-0025)

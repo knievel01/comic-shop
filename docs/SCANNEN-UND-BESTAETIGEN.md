@@ -61,10 +61,12 @@ Pro Comic:
 
 1. **Titel, Ausgabe, Verlag** mit dem Bild vergleichen und bei Bedarf korrigieren.
    Auf ein Bild klicken = groß anzeigen.
-2. **Anzahl** prüfen. Bei mehreren gleichen Heften (Sammelposten) die Stückzahl eintragen,
-   falls sie beim Hochladen noch nicht angegeben wurde.
+2. **Anzahl** prüfen. Es muss nicht jedes Heft einzeln gescannt werden: Bei mehreren gleichen Heften im selben Zustand
+   wird eins gescannt und die Stückzahl eingetragen (falls sie beim Hochladen noch nicht angegeben wurde). Gibt es das Heft
+   in diesem Zustand im Shop schon, wird dessen Menge hochgezählt; Preis und Bilder der Variante bleiben, eine andere
+   Lagerposition wird angehängt.
    **Zustand** 0–4 wählen. Die Beschreibung steht unter jeder Stufe. Im Zweifel die schlechtere Stufe.
-   Beim Sammelposten den besten und den schlechtesten Zustand im Stapel anklicken, z. B. 1 und 3:
+   Nur wenn ein Stapel **mehrere Zustände** hat (Sammelposten), den besten und den schlechtesten anklicken, z. B. 1 und 3:
    Im Shop steht dann „Sammelposten · Zustand 1–3“. Kein Heft darf schlechter sein als die schlechteste Stufe.
 3. **Preis Zustand 1**:
    - Ist er schon ausgefüllt (Quelle „coverpreis“), nur prüfen.
@@ -78,7 +80,7 @@ Pro Comic:
    schreiben“** entsteht ein neuer Vorschlag (ersetzt den Text im Feld).
 6. **Lagerposition** eintragen (Pflicht), z. B. `Regal1/Fach2` oder `Postbox4711`. Der Browser merkt sich den Wert für alle
    weiteren Comics, bis du ihn änderst. Wer morgens anfängt, trägt ihn einmal ein.
-7. **Bestätigen und in den Shop.** Dabei bekommt das Heft seine SKU-Nummer (`cmx-11000`, `cmx-11001` …), sie steht danach im Kopf der Seite. Das nächste Exemplar öffnet sich automatisch.
+7. **Bestätigen und in den Shop.** Dabei bekommt das Heft seine SKU-Nummer (`cmx-11000`, `cmx-11001` …), sie steht danach im Kopf der Seite. Wird es in eine vorhandene Variante gezählt, gilt im Shop die SKU dieser Variante, die Nummer bleibt ungenutzt. Das nächste Exemplar öffnet sich automatisch.
 
 Der Comic kommt danach von selbst in den Shop. Nichts weiter tun.
 
