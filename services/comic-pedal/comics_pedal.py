@@ -8,7 +8,6 @@ name until comics-folder-rename knows the comic and renames it to the shop handl
 or gphoto2, and img2pdf. Runs as the scan user (systemd unit comics-pedal).
 
   comics_pedal.py                run the service
-  comics_pedal.py --einrichten   forget which switch is which, ask for both again
 """
 
 from __future__ import annotations
@@ -33,10 +32,11 @@ from pathlib import Path
 log = logging.getLogger("comics_pedal")
 
 SCAN_DIR = Path(os.environ.get("COMICS_SCAN_DIR", "/srv/scans"))
-STATE_FILE = Path(os.environ.get("COMICS_PEDAL_STATE", "/var/lib/comics-pedal/pedals.json"))
 IDLE_CLOSE_S = float(os.environ.get("COMICS_PEDAL_IDLE_CLOSE_S", "300"))
 DEBOUNCE_S = 0.25        # one press may arrive on the keyboard and the mouse node; a quick second tap still counts
 EV_KEY = 1               # evdev.ecodes.EV_KEY
+# The pedals are told apart by the key they send, not by USB port: left = 1, right = 2, main keyboard or keypad.
+KEY_ACTIONS = {2: "neu", 79: "neu", 3: "foto", 80: "foto"}   # KEY_1, KEY_KP1 / KEY_2, KEY_KP2
 STATUS_PORT = int(os.environ.get("COMICS_PEDAL_PORT", "8099"))
 CANON_FORMAT = "Medium Fine JPEG"   # 3088x2056, about the size the shop and the recognition need: no conversion
 CANON_ROTATE = os.environ.get("COMICS_CANON_ROTATE", "90")   # clockwise; the Canon lies landscape over the comic
@@ -46,7 +46,6 @@ VENDOR, PRODUCT = 0x3553, 0xB001          # PCsensor FootSwitch
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 SOUNDS = {  # freedesktop sound theme, installed with the desktop
     "neu": "message", "foto": "camera-shutter", "zu": "complete", "fehler": "dialog-warning",
-    "einrichtung": "bell",
 }
 
 
@@ -221,7 +220,7 @@ class Session:
         self.hint: str | None = None
         self.camera: str | None = None                          # camera of the last good photo
         self.busy = False                                       # a photo is being taken right now
-        self.switches = "fehlen"                                # fehlen | einrichtung | bereit (set by run())
+        self.switches = "fehlen"                                # fehlen | bereit (set by run())
         self.lock = threading.RLock()
 
     def _dir(self, name: str) -> Path:
@@ -387,33 +386,11 @@ class Debounce:
         return True
 
 
-def extract_presses(batch) -> list[tuple[str, float]]:
-    """[(group key, [events])] -> every key press (value 1, no release/auto-repeat) as (key, time), oldest first."""
-    presses = [(key, ev.timestamp()) for key, events in batch for ev in events if ev.type == EV_KEY and ev.value == 1]
+def extract_presses(events) -> list[tuple[str, float]]:
+    """Events -> every press (value 1, no release/auto-repeat) of key 1 or 2 as (action, time), oldest first."""
+    presses = [(KEY_ACTIONS[ev.code], ev.timestamp()) for ev in events
+               if ev.type == EV_KEY and ev.value == 1 and ev.code in KEY_ACTIONS]
     return sorted(presses, key=lambda p: p[1])
-
-
-def group_key(phys: str) -> str:
-    """Both switches have the same USB id, the USB port tells them apart: 'usb-0000:00:14.0-2/input0' -> port."""
-    return phys.split("/", 1)[0]
-
-
-class Calibrator:
-    """First press = switch 1, first press of a different pedal = switch 2."""
-
-    def __init__(self):
-        self.keys: list[str] = []
-
-    def next_prompt(self) -> str:
-        return "schalter1" if not self.keys else "schalter2"
-
-    def feed(self, key: str) -> bool:
-        if key not in self.keys:
-            self.keys.append(key)
-        return len(self.keys) == 2
-
-    def result(self) -> dict:
-        return {"schalter1": self.keys[0], "schalter2": self.keys[1]}
 
 
 def local_origin(origin: str | None) -> bool:
@@ -496,106 +473,72 @@ def play(event: str) -> None:
         pass
 
 
-def find_switches():
-    """{group_key: [InputDevice, ...]} for all PCsensor FootSwitch interfaces."""
+def find_switches() -> list:
+    """All PCsensor FootSwitch interfaces (one device with two pedals, or two devices with one pedal each)."""
     from evdev import InputDevice, list_devices
-    groups: dict[str, list] = {}
+    found = []
     for p in list_devices():
         try:
             d = InputDevice(p)
         except OSError:
             continue
         if (d.info.vendor, d.info.product) == (VENDOR, PRODUCT):
-            groups.setdefault(group_key(d.phys), []).append(d)
+            found.append(d)
         else:
             d.close()
-    return groups
+    return found
 
 
-def pressed(devs: dict, timeout: float = 1.0) -> list[tuple[str, float]]:
-    """Waits up to `timeout` for input, returns all key presses since the last call (see extract_presses)."""
-    fds = {d.fd: (k, d) for k, ds in devs.items() for d in ds}
-    ready, _, _ = select.select(list(fds), [], [], timeout)
-    batch = []
+def pressed(devs: list, timeout: float = 1.0) -> list[tuple[str, float]]:
+    """Waits up to `timeout` for input, returns all presses since the last call (see extract_presses)."""
+    by_fd = {d.fd: d for d in devs}
+    ready, _, _ = select.select(list(by_fd), [], [], timeout)
+    events = []
     for fd in ready:
-        key, dev = fds[fd]
         try:
-            batch.append((key, list(dev.read())))
+            events.extend(by_fd[fd].read())
         except BlockingIOError:
             pass
-    return extract_presses(batch)
+    return extract_presses(events)
 
 
 def run() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    if "--einrichten" in sys.argv:
-        STATE_FILE.unlink(missing_ok=True)
     session = Session(SCAN_DIR, notify=play, on_idle=CANON.tick)
     session.start_worker()
     start_status_server(session)
     debounce = Debounce()
     while True:
-        groups = find_switches()
-        if len(groups) < 2:
+        devs = find_switches()
+        if not devs:
             session.switches = "fehlen"
             session.tick()
-            log.info("waiting for two footswitches (found %d)", len(groups))
-            for ds in groups.values():
-                for d in ds:
-                    d.close()
+            log.info("waiting for the footswitch")
             time.sleep(5)
             continue
-        for ds in groups.values():
-            for d in ds:
-                try:
-                    d.grab()                                    # nothing may be typed into the desktop
-                except OSError as e:
-                    log.warning("grab failed: %s", e)
+        for d in devs:
+            try:
+                d.grab()                                        # nothing may be typed into the desktop
+            except OSError as e:
+                log.warning("grab failed: %s", e)
         try:
-            cfg = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else None
-            if cfg and not {cfg["schalter1"], cfg["schalter2"]} <= set(groups):
-                log.warning("saved switches not found at their USB ports, setting up again")
-                cfg = None
-            if cfg is None:
-                session.switches = "einrichtung"
-                cal = Calibrator()
-                log.info("Einrichtung: bitte Fußschalter 1 treten, dann Fußschalter 2")
-                play("einrichtung")
-                done = False
-                while not done:
-                    for k, _ in pressed(groups):
-                        before = len(cal.keys)
-                        done = cal.feed(k)
-                        if len(cal.keys) > before:
-                            play("neu")
-                        if done:
-                            break
-                cfg = cal.result()
-                STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-                STATE_FILE.write_text(json.dumps(cfg))
-                log.info("Einrichtung gespeichert: %s", cfg)
             session.switches = "bereit"
-            log.info("running: switch 1 = %s, switch 2 = %s", cfg["schalter1"], cfg["schalter2"])
+            log.info("running: key 1 = new comic, key 2 = photo (%d device(s))", len(devs))
             while True:
-                for k, t in pressed(groups):                    # every tap counts, also those queued during a photo
-                    if not debounce.ok(k, t):
-                        continue
-                    if k == cfg["schalter1"]:
-                        session.enqueue("neu")
-                    elif k == cfg["schalter2"]:
-                        session.enqueue("foto")
+                for action, t in pressed(devs):                 # every tap counts, also those queued during a photo
+                    if debounce.ok(action, t):
+                        session.enqueue(action)
                 session.tick()
         except OSError as e:                                    # unplugged: look again
             log.warning("switch lost: %s", e)
             session.switches = "fehlen"
             session.tick()
         finally:
-            for ds in groups.values():
-                for d in ds:
-                    try:
-                        d.close()
-                    except OSError:
-                        pass
+            for d in devs:
+                try:
+                    d.close()
+                except OSError:
+                    pass
             time.sleep(2)
 
 
