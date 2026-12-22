@@ -135,3 +135,27 @@ def test_unterlage_mit_lichtverlauf_wird_freigestellt():
     page.paste(comic(), (150, 140))
     out, verfahren = pdf.freistellen(page, rand=0.03)
     assert verfahren == "unterlage" and abs(out.width - (300 + 2 * 12)) <= 8
+
+
+def _pdf_of_photos(size, n=2):
+    import io
+
+    import img2pdf
+    buf = io.BytesIO()
+    Image.new("RGB", size, (60, 60, 60)).save(buf, "JPEG")
+    return img2pdf.convert([buf.getvalue()] * n)  # like the camera station: photos embedded as they are
+
+
+def test_kamera_pdf_wird_nicht_auf_200_dpi_aufgeblasen():
+    # photo-sized pages (2056 x 3088 pt) rendered at 200 dpi were 5711 x 8578 px and ran the helper out of memory
+    pages = pdf.render_pages(_pdf_of_photos((2056, 3088)))
+    assert len(pages) == 2
+    assert max(pages[0].size) <= pdf.MAX_RENDER_EDGE + 2 and max(pages[0].size) >= 3000  # about the photo's own pixels
+
+
+def test_a4_scan_bleibt_bei_200_dpi():
+    import io
+    buf = io.BytesIO()
+    Image.new("RGB", pdf.A4_PX, "white").save(buf, "JPEG", dpi=(200, 200))
+    pages = pdf.render_pages(__import__("img2pdf").convert([buf.getvalue()] * 2))
+    assert abs(pages[0].width - pdf.A4_PX[0]) <= 2 and abs(pages[0].height - pdf.A4_PX[1]) <= 2

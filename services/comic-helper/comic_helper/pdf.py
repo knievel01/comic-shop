@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -13,6 +14,7 @@ SHOP_MAX_EDGE = 2400     # stored in S3, used for Shopify media
 MODEL_MAX_EDGE = 1568    # recommended max long edge for Claude vision input
 SCAN_DPI = 200           # same resolution render_pages uses, so photos survive the round trip
 A4_PX = (1654, 2339)     # A4 at SCAN_DPI
+MAX_RENDER_EDGE = 3200   # px, long edge of a rendered page: above the 2400 px shop image, below what blows the RAM limit
 
 
 class PdfError(Exception):
@@ -32,12 +34,20 @@ def page_count(pdf: bytes) -> int:
     raise PdfError("page count not found")
 
 
+def _render_dpi(src: Path, dpi: float) -> float:
+    """Lower the dpi for oversized pages. The camera station embeds its photos as they are (img2pdf), so a page is
+    photo-sized (about 2056 x 3088 pt): at 200 dpi that is 49 MP per page and the helper runs out of memory."""
+    out = subprocess.run(["pdfinfo", "-f", "1", "-l", "2", str(src)], capture_output=True, text=True, timeout=60).stdout
+    longest = max((max(float(w), float(h)) for w, h in re.findall(r"size:\s*([\d.]+) x ([\d.]+) pts", out)), default=0)
+    return min(dpi, MAX_RENDER_EDGE * 72 / longest) if longest else dpi
+
+
 def render_pages(pdf: bytes, dpi: int = 200) -> list[Image.Image]:
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "in.pdf"
         src.write_bytes(pdf)
         out = subprocess.run(
-            ["pdftoppm", "-r", str(dpi), "-jpeg", "-jpegopt", "quality=90", str(src), str(Path(tmp) / "p")],
+            ["pdftoppm", "-r", f"{_render_dpi(src, dpi):.2f}", "-jpeg", "-jpegopt", "quality=90", str(src), str(Path(tmp) / "p")],
             capture_output=True, text=True, timeout=300,
         )
         if out.returncode != 0:
