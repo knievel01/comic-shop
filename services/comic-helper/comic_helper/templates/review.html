@@ -26,6 +26,9 @@
   .pics figcaption { position:absolute; top:0; left:0; z-index:1; background:var(--yellow); color:var(--schrift-hell); border:solid var(--ink); border-width:0 2px 2px 0;
                      padding:.15rem .6rem .05rem; font:1.15rem var(--display); letter-spacing:.05em; }
   .pics img { width:100%; display:block; cursor:zoom-in; }
+  .pics .dreh { position:absolute; right:.4rem; bottom:.4rem; z-index:2; display:flex; gap:.3rem; }
+  .pics .dreh button { min-width:2.4rem; min-height:2.4rem; padding:0 .5rem; font-size:1.3rem; line-height:1; }
+  .pics .dreh button:disabled { opacity:.5; }
   /* a sticky section is its own stacking context: lift the whole section while an image is enlarged */
   .grid > section:has(img.zoom) { z-index:20; }
   .pics img.zoom { position:fixed; inset:0; width:100vw; height:100vh; object-fit:contain; background:rgba(0,0,0,.92); z-index:9; cursor:zoom-out; }
@@ -160,8 +163,10 @@
 <div class="grid">
   <section>
     <div class="pics">
-      <figure><figcaption>Cover</figcaption><img src="/review/bild/{{ id }}/1" alt="Cover" onclick="this.classList.toggle('zoom')"></figure>
-      <figure><figcaption>Rückseite</figcaption><img src="/review/bild/{{ id }}/2" alt="Rückseite" onclick="this.classList.toggle('zoom')"></figure>
+      {% for seite, name in ((1, 'Cover'), (2, 'Rückseite')) %}
+      <figure><figcaption>{{ name }}</figcaption><img src="/review/bild/{{ id }}/{{ seite }}?v={{ bild_v[seite - 1] }}" alt="{{ name }}" onclick="this.classList.toggle('zoom')">
+        {% if not gesperrt %}<span class="dreh"><button type="button" data-seite="{{ seite }}" data-grad="270" title="{{ name }} gegen den Uhrzeigersinn drehen" aria-label="{{ name }} nach links drehen">↺</button><button type="button" data-seite="{{ seite }}" data-grad="90" title="{{ name }} im Uhrzeigersinn drehen" aria-label="{{ name }} nach rechts drehen">↻</button><button type="button" data-seite="{{ seite }}" data-grad="180" title="{{ name }} auf den Kopf stellen (180°)" aria-label="{{ name }} um 180 Grad drehen">⇅</button></span>{% endif %}</figure>
+      {% endfor %}
     </div>
     {% set status = tags.get('status', 'neu') %}
     <p class="kopf"><span class="badge status-{{ status }}">{{ labels.get(status, status) }}</span>
@@ -463,4 +468,19 @@ form.addEventListener("submit", e => {
 });
 update();
 </script>
+{% if not gesperrt %}<script>
+// turn a shop photo by hand: the server turns the stored image, the page only reloads that one image
+// (the form with unsaved input stays as it is)
+document.querySelectorAll(".pics .dreh button").forEach(b => b.addEventListener("click", async e => {
+  e.stopPropagation();
+  const knoepfe = b.parentElement.querySelectorAll("button"), bild = b.closest("figure").querySelector("img");
+  knoepfe.forEach(k => k.disabled = true);
+  try {
+    const r = await fetch("/review/{{ id }}/drehen", { method: "POST", body: new URLSearchParams({ seite: b.dataset.seite, grad: b.dataset.grad }) });
+    if (!r.ok) throw new Error(r.status);
+    bild.src = "/review/bild/{{ id }}/" + b.dataset.seite + "?v=" + (await r.json()).v + "-" + Date.now();
+  } catch (err) { alert("Drehen hat nicht geklappt (" + err.message + "). Bitte die Seite neu laden."); }
+  knoepfe.forEach(k => k.disabled = false);
+}));
+</script>{% endif %}
 {% endblock %}

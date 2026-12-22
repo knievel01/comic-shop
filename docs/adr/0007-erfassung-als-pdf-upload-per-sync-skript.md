@@ -30,7 +30,9 @@ Einzelne Exemplare sollen auch ohne Station erfassbar sein.
   `rueckseite_rahmen`, relativ 0..1, kein Zusatzaufruf). Rundum kommt ein weißer Rand von `bilder.rand_anteil`
   (3 %) der Kante. Bleibt im Rahmen noch Unterlage übrig, wird sie enger weggeschnitten. Im selben Aufruf nennt
   Claude die Drehung (`cover_drehung`, `rueckseite_drehung`: 0/90/180/270 im Uhrzeigersinn); falsch herum
-  gescannte Hefte werden nach dem Zuschnitt aufrecht gestellt (`bilder_drehung` im Sidecar). Das Verfahren steht im Sidecar (`bilder_verfahren`) und im Review. Die PDF bleibt
+  gescannte Hefte werden nach dem Zuschnitt aufrecht gestellt (`bilder_drehung` im Sidecar). Die Angabe ist Pflicht
+  (kein Leerwert, im Zweifel die wahrscheinlichste Drehung). Im Review dreht ein Knopf je Foto von Hand
+  (`POST /review/{id}/drehen`, nur solange das Heft offen ist; die Summe steht als `bilder_manuell` im Sidecar). Das Verfahren steht im Sidecar (`bilder_verfahren`) und im Review. Die PDF bleibt
   unverändert.
 - **Zweiter Eingang: Foto-Upload** im Review (`/review/hochladen`, z. B. Handyfotos). Der comic-helper baut dieselbe
   2-seitige PDF und legt sie wie der Sync-Weg in `eingang/` ab. Der comic-helper darf schon dorthin schreiben:

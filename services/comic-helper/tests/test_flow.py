@@ -41,7 +41,7 @@ class FakeClaude:
                                      quelle="rueckseite", sicherheit=0.9)
         self.inhalt_error = None
         self.inhalt_calls = []
-        self.drehung = (None, None)  # clockwise degrees the fake wants the images turned
+        self.drehung = (0, 0)  # clockwise degrees the fake wants the images turned
         self.rahmen = (None, None)  # frames of the comic on cover/back the fake "sees" (relative 0..1)
         self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self.parse))
         self.messages = SimpleNamespace(create=self.search)
@@ -1068,6 +1068,39 @@ def test_falsch_herum_gescannte_bilder_werden_gedreht(env):
     assert env.store.read_json(f"eingang/{cid}.json")["bilder_drehung"] == [90, 180]
     turned, upside = shop_image(env, cid, 1), shop_image(env, cid, 2)
     assert turned.size == (plain.height, plain.width) and upside.size == shop_image(env, recognize_pdf(env), 2).size
+
+
+def test_modell_muss_die_drehung_immer_angeben():
+    from comic_helper.recognition import Erkennung
+    schema = Erkennung.model_json_schema()
+    assert {"cover_drehung", "rueckseite_drehung"} <= set(schema["required"])
+
+
+def test_review_dreht_ein_foto_von_hand_und_zaehlt_mit(env):
+    cid = recognize_pdf(env)
+    c = env.client
+    before = shop_image(env, cid, 1)
+    page = c.get(f"/review/{cid}").text
+    assert f'/review/{cid}/drehen' in page and 'data-grad="270"' in page and "?v=" in page
+    r = c.post(f"/review/{cid}/drehen", data={"seite": 1, "grad": 90})
+    assert r.status_code == 200 and "v" in r.json()
+    turned = shop_image(env, cid, 1)
+    assert turned.size == (before.height, before.width)
+    assert shop_image(env, cid, 2).size == shop_image(env, recognize_pdf(env), 2).size   # the other photo is untouched
+    c.post(f"/review/{cid}/drehen", data={"seite": 1, "grad": 270})
+    assert shop_image(env, cid, 1).size == before.size
+    assert env.store.read_json(f"eingang/{cid}.json")["bilder_manuell"] == [0, 0]   # 90 + 270 = back to start
+
+
+def test_review_drehen_prueft_eingaben_und_status(env):
+    cid = recognize_pdf(env)
+    c = env.client
+    assert c.post(f"/review/{cid}/drehen", data={"seite": 3, "grad": 90}).status_code == 422
+    assert c.post(f"/review/{cid}/drehen", data={"seite": 1, "grad": 45}).status_code == 422
+    assert c.post(f"/review/{uuid.uuid4()}/drehen", data={"seite": 1, "grad": 90}).status_code == 404
+    env.store.update_tags(f"eingang/{cid}.pdf", status="bestaetigt")
+    assert c.post(f"/review/{cid}/drehen", data={"seite": 1, "grad": 90}).status_code == 409
+    assert "/drehen" not in c.get(f"/review/{cid}").text    # no buttons once it is confirmed
 
 
 def test_dunkle_unterlage_wird_ohne_ki_freigestellt(env):

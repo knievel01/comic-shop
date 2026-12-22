@@ -278,7 +278,7 @@ def recognize(copy_id: str, store: Store = Depends(get_store), s: Settings = Dep
         "preis_vorschlag": price_hint,
         "preis_suche": _utc() if price_usage.get("attempts") else None,  # only when the web search ran
         "bilder_verfahren": verfahren,
-        "bilder_drehung": [g if g in (90, 180, 270) else 0 for g in (result.cover_drehung, result.rueckseite_drehung)],
+        "bilder_drehung": [result.cover_drehung, result.rueckseite_drehung],
         "ki_roh": result.model_dump(),
         "ki_info": info,
         "laeufe": _prior_runs(store, side_key) + [{
@@ -796,6 +796,44 @@ def review_image(copy_id: str, page: int, store: Store = Depends(get_store)):
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
+@app.post("/review/{copy_id}/drehen", dependencies=[Depends(require_reviewer)])
+def review_turn_photo(copy_id: str, seite: int = Form(...), grad: int = Form(...), store: Store = Depends(get_store)):
+    """Turns a shop photo by hand when the model got it wrong (ADR-0007). grad is clockwise: 90, 180 or 270.
+    The turn is counted in the sidecar (bilder_manuell) to see how often the model's orientation needs a fix."""
+    _check_id(copy_id)
+    if seite not in (1, 2) or grad not in (90, 180, 270):
+        raise HTTPException(422, "seite 1 oder 2, grad 90, 180 oder 270")
+    key = store.pdf_key(EINGANG, copy_id)
+    if not store.exists(key):
+        raise HTTPException(404)
+    if store.get_tags(key).get("status") not in REVIEWABLE:
+        raise HTTPException(409, "Nur offene Exemplare können gedreht werden")
+    image_key = store.image_key(copy_id, seite)
+    try:
+        with Image.open(io.BytesIO(store.get_bytes(image_key))) as im:
+            turned = pdf.drehen(im.convert("RGB"), grad)
+    except storage.NotFound:
+        raise HTTPException(404, "Bild nicht gefunden")
+    store.put_bytes(image_key, pdf.to_jpeg(turned, pdf.SHOP_MAX_EDGE), "image/jpeg")
+    side_key = store.sidecar_key(EINGANG, copy_id)
+    if store.exists(side_key):
+        side = store.read_json(side_key)
+        manual = list(side.get("bilder_manuell") or [0, 0])
+        manual[seite - 1] = (manual[seite - 1] + grad) % 360
+        side["bilder_manuell"] = manual
+        store.write_json(side_key, side)
+    return {"v": _image_version(store, copy_id, seite)}
+
+
+def _image_version(store: Store, copy_id: str, page: int) -> int:
+    """Changes whenever the stored photo changes: the browser caches the image for an hour, so the page asks for it
+    with ?v=<this> and sees a turned photo at once."""
+    try:
+        return int(store.head(store.image_key(copy_id, page))["LastModified"].timestamp())
+    except (storage.NotFound, KeyError):
+        return 0
+
+
 def _review_neighbours(store: Store, copy_id: str) -> dict | None:
     """Previous/next comic to review, in the order of the list (open ones first, then failed; oldest first), so the
     reviewer can page through without going back to the list. None if this comic is not in that sequence."""
@@ -843,6 +881,7 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
         "js_cfg": json.dumps(js_cfg), "fehler": fehler, "preis_vorschlag": side.get("preis_vorschlag"),
         "inhalt_cfg": cfg.get("inhalt") or {},
         "bilder_text": ", ".join(dict.fromkeys(BILD_TEXT.get(b, b) for b in side.get("bilder_verfahren") or [])),
+        "bild_v": [_image_version(store, copy_id, page) for page in (1, 2)],
     })
 
 

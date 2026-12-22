@@ -51,11 +51,17 @@ Regeln:
   jeweils als Anteil von 0.0 bis 1.0 der Bildbreite bzw. -höhe (links oben = 0, 0). Nur das Heft selbst, ohne Hände,
   Unterlage oder Hintergrund. null, wenn das Heft nicht ganz zu sehen ist. Der Rahmen gilt für das Bild so, wie du es
   siehst (ungedreht) und sitzt eng an der Kante des Hefts, nicht an der Unterlage.
-- cover_drehung und rueckseite_drehung: Um wie viel Grad das Bild im Uhrzeigersinn gedreht werden muss, damit der
-  Heftschriftzug aufrecht steht: 0, 90, 180 oder 270. Liegt das Heft auf dem Kopf, ist es 180. Bei Unsicherheit 0.
+- cover_drehung und rueckseite_drehung: Um wie viel Grad das Bild im Uhrzeigersinn gedreht werden muss, damit das Heft
+  aufrecht steht (Titel und Text lesbar, Figuren auf den Füßen): 0, 90, 180 oder 270. Steht das Heft auf dem Kopf,
+  ist es 180; liegt es auf der linken Seite (Oberkante links), ist es 90; Oberkante rechts: 270. Beantworte das immer,
+  auch bei Unsicherheit mit der wahrscheinlichsten Drehung. Anhaltspunkte: Schriftzug und Fließtext, auf der
+  Rückseite Barcode und Preis.
 """
 
 CONDITION_SCALE_HEADER = "\nZustandsskala (Comicguide-Stufen):\n"
+
+
+Drehung = Literal[0, 90, 180, 270]
 
 
 class Feld(BaseModel):
@@ -84,9 +90,10 @@ class Erkennung(BaseModel):
     # where the comic is on each image, used to cut it out when no plain backdrop is visible (ADR-0007)
     cover_rahmen: list[float] | None = Field(default=None, description="[links, oben, rechts, unten] 0.0 bis 1.0")
     rueckseite_rahmen: list[float] | None = Field(default=None, description="[links, oben, rechts, unten] 0.0 bis 1.0")
-    # clockwise degrees (0/90/180/270) that make the comic upright; the shop image is turned after the cut
-    cover_drehung: int | None = Field(default=None, description="0, 90, 180 oder 270, im Uhrzeigersinn")
-    rueckseite_drehung: int | None = Field(default=None, description="0, 90, 180 oder 270, im Uhrzeigersinn")
+    # clockwise degrees that make the comic upright; always answered (no null), so the model has to look.
+    # The shop image is turned by that after the cut
+    cover_drehung: Drehung = Field(description="Grad im Uhrzeigersinn, damit das Heft aufrecht steht")
+    rueckseite_drehung: Drehung = Field(description="Grad im Uhrzeigersinn, damit das Heft aufrecht steht")
 
 
 class RecognitionError(Exception):
