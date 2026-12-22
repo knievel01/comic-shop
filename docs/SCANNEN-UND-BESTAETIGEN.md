@@ -63,7 +63,8 @@ Im Browser **http://comics-01/review/** öffnen. Die Liste zeigt alle offenen Co
 
 Pro Comic:
 
-1. **Titel, Ausgabe, Verlag** mit dem Bild vergleichen und bei Bedarf korrigieren.
+1. **Titel, Ausgabe, Verlag** mit dem Bild vergleichen und bei Bedarf korrigieren. **Format** ist eine Auswahl
+   (Hardcover oder Softcover, `formate` in `config/pricing.yaml`); die KI schlägt eines vor.
    Auf ein Bild klicken = groß anzeigen.
 2. **Anzahl** prüfen. Es muss nicht jedes Heft einzeln gescannt werden: Bei mehreren gleichen Heften im selben Zustand
    wird eins gescannt und die Stückzahl eingetragen (falls sie beim Hochladen noch nicht angegeben wurde). Gibt es das Heft

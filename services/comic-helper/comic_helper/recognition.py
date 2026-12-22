@@ -40,7 +40,7 @@ Regeln:
 - coverpreis: der aufgedruckte Preis als Dezimalzahl mit Punkt (z. B. "6.99").
   waehrung: ISO-Code (EUR, DEM, ATS, CHF, USD, ...). "DM" ist DEM, "öS" ist ATS.
   Gibt es mehrere Preise (z. B. D/A/CH), nimm den deutschen.
-- format: Heft, Album, Taschenbuch, Manga oder Sonstiges.
+- format: <<formate>> (Einband). Fester Einband ist Hardcover; Heft, Broschur, Taschenbuch und weicher Einband sind Softcover.
 - auffaelligkeiten: kurze sachliche Notiz zu sichtbaren Schäden, Stempeln, fehlenden Teilen
   oder Besonderheiten (Erstauflage, Beilage). Leer, wenn nichts auffällt.
 - zustand_empfehlung: Empfehlung für die Zustandsstufe nach der Skala unten (nur ganze Stufen),
@@ -118,7 +118,8 @@ diesen Band nutzen. Alle anderen Felder liest du weiterhin nur von den Scans ab;
 def system_prompt(zustaende: dict | None = None, cfg: dict | None = None) -> str:
     """Rules plus the condition scale from config/pricing.yaml (single source, ADR-0011), plus the content-text
     section when inhalt.aktiv (ADR-0010)."""
-    prompt = SYSTEM_PROMPT
+    formate = (cfg or {}).get("formate") or ["Hardcover", "Softcover"]
+    prompt = SYSTEM_PROMPT.replace("<<formate>>", " oder ".join(formate))
     if zustaende:
         prompt += CONDITION_SCALE_HEADER + "".join(
             f"- {z} {d['bezeichnung']}: {d['hilfe']}\n" for z, d in sorted(zustaende.items()))

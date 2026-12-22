@@ -73,7 +73,7 @@ class FakeClaude:
             titel=feld("Asterix", self.titel_sicherheit), untertitel=feld("Asterix bei den Olympischen Spielen"),
             ausgabe=feld("12"), verlag=feld("Ehapa"), jahr=feld(str(datetime.now().year)), sprache=feld("de"),
             ean_isbn=feld("978-3-7704-0012-3"), coverpreis=feld("6.99"), waehrung=feld("EUR"),
-            format=feld("Album"), auffaelligkeiten="leichter Knick oben rechts",
+            format=feld("Softcover"), auffaelligkeiten="leichter Knick oben rechts",
             zustand_empfehlung=1, zustand_begruendung="Kanten minimal bestoßen, sonst sauber.",
             inhalt_text=self.inhalt.text, inhalt_quelle=self.inhalt.quelle, inhalt_sicherheit=self.inhalt.sicherheit,
             cover_rahmen=self.rahmen[0], rueckseite_rahmen=self.rahmen[1],
@@ -200,10 +200,27 @@ H = {"X-Helper-Token": TOKEN}
 
 def review_form(**over):
     form = dict(titel="Asterix", untertitel="Asterix bei den Olympischen Spielen", ausgabe="12", verlag="Ehapa",
-                jahr="2025", sprache="de", ean_isbn="9783770400123", format="Album", zustand="2",
+                jahr="2025", sprache="de", ean_isbn="9783770400123", format="Softcover", zustand="2",
                 basis_z1="10,00", preisquelle="comicguide", preis_override="", notiz="", lagerposition="Regal1/Fach2")
     form.update(over)
     return form
+
+
+def test_format_ist_ein_dropdown_mit_hardcover_und_softcover(env):
+    cid = recognize_pdf(env)
+    page = env.client.get(f"/review/{cid}").text
+    assert '<select name="format">' in page
+    assert "<option selected>Softcover</option>" in page and "<option>Hardcover</option>" in page
+    assert env.claude.recognition_kwargs["system"].count("Hardcover oder Softcover") == 1
+
+
+def test_alter_formatwert_bleibt_im_dropdown_erhalten(env):
+    cid = recognize_pdf(env)
+    side = env.store.read_json(f"eingang/{cid}.json")
+    side["vorschlag"]["format"] = "Album"
+    env.store.write_json(f"eingang/{cid}.json", side)
+    page = env.client.get(f"/review/{cid}").text
+    assert "<option selected>Album</option>" in page and "<option>Hardcover</option>" in page
 
 
 def test_token_required(env):

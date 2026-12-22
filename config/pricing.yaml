@@ -89,6 +89,9 @@ marktpreis:
 katalog:
   mindest_aehnlichkeit: 0.8   # Titelähnlichkeit 0–1 (difflib), darunter kein Treffer
 
+# Auswahl im Review-Feld „Format“ (ADR-0010): die KI wählt daraus, und der Wert wandert unverändert in Shopify (Attribut und Tag).
+formate: [Hardcover, Softcover]
+
 # Shop-Bilder (ADR-0007): das Heft wird freigestellt und bekommt rundum einen gleich breiten weißen Rand,
 # als Anteil der langen Kante (0.04 sind bei einem Heft von 25 cm Höhe ca. 1 cm). Beste Ergebnisse auf einer
 # einfarbigen, dunklen Unterlage.
