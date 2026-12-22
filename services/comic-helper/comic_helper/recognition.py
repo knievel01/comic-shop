@@ -40,7 +40,8 @@ Regeln:
 - coverpreis: der aufgedruckte Preis als Dezimalzahl mit Punkt (z. B. "6.99").
   waehrung: ISO-Code (EUR, DEM, ATS, CHF, USD, ...). "DM" ist DEM, "öS" ist ATS.
   Gibt es mehrere Preise (z. B. D/A/CH), nimm den deutschen.
-- format: <<formate>> (Einband). Fester Einband ist Hardcover; Heft, Broschur, Taschenbuch und weicher Einband sind Softcover.
+- format: <<formate>> (Einband). Softcover ist der Normalfall (Heft, Broschur, Taschenbuch, weicher Einband). Nimm Hardcover
+  nur, wenn der feste Einband erkennbar ist (steifer Deckel mit überstehenden Kanten, Buchrücken mit Falz, Schutzumschlag).
 - auffaelligkeiten: kurze sachliche Notiz zu sichtbaren Schäden, Stempeln, fehlenden Teilen
   oder Besonderheiten (Erstauflage, Beilage). Leer, wenn nichts auffällt.
 - zustand_empfehlung: Empfehlung für die Zustandsstufe nach der Skala unten (nur ganze Stufen),

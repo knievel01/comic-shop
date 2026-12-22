@@ -42,6 +42,7 @@ class FakeClaude:
         self.inhalt_error = None
         self.inhalt_calls = []
         self.drehung = (0, 0)  # clockwise degrees the fake wants the images turned
+        self.format = "Softcover"
         self.rahmen = (None, None)  # frames of the comic on cover/back the fake "sees" (relative 0..1)
         self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self.parse))
         self.messages = SimpleNamespace(create=self.search)
@@ -73,7 +74,7 @@ class FakeClaude:
             titel=feld("Asterix", self.titel_sicherheit), untertitel=feld("Asterix bei den Olympischen Spielen"),
             ausgabe=feld("12"), verlag=feld("Ehapa"), jahr=feld(str(datetime.now().year)), sprache=feld("de"),
             ean_isbn=feld("978-3-7704-0012-3"), coverpreis=feld("6.99"), waehrung=feld("EUR"),
-            format=feld("Softcover"), auffaelligkeiten="leichter Knick oben rechts",
+            format=feld(self.format), auffaelligkeiten="leichter Knick oben rechts",
             zustand_empfehlung=1, zustand_begruendung="Kanten minimal bestoßen, sonst sauber.",
             inhalt_text=self.inhalt.text, inhalt_quelle=self.inhalt.quelle, inhalt_sicherheit=self.inhalt.sicherheit,
             cover_rahmen=self.rahmen[0], rueckseite_rahmen=self.rahmen[1],
@@ -212,6 +213,22 @@ def test_format_ist_ein_dropdown_mit_hardcover_und_softcover(env):
     assert '<select name="format">' in page
     assert "<option selected>Softcover</option>" in page and "<option>Hardcover</option>" in page
     assert env.claude.recognition_kwargs["system"].count("Hardcover oder Softcover") == 1
+
+
+def test_ohne_formatwert_ist_softcover_vorausgewaehlt(env):
+    cid = recognize_pdf(env)
+    side = env.store.read_json(f"eingang/{cid}.json")
+    side["vorschlag"]["format"] = ""
+    env.store.write_json(f"eingang/{cid}.json", side)
+    page = env.client.get(f"/review/{cid}").text
+    assert "<option selected>Softcover</option>" in page and "<option>Hardcover</option>" in page
+    assert "<option value=\"\"" not in page.split('<select name="format">')[1].split("</select>")[0]
+
+
+def test_hardcover_der_ki_wird_vorausgewaehlt(env):
+    env.claude.format = "Hardcover"
+    cid = recognize_pdf(env)
+    assert "<option selected>Hardcover</option>" in env.client.get(f"/review/{cid}").text
 
 
 def test_alter_formatwert_bleibt_im_dropdown_erhalten(env):

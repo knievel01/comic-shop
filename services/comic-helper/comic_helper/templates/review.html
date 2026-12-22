@@ -223,9 +223,9 @@
         <div><label>Verlag</label><input name="verlag" value="{{ v.verlag }}"></div>
         <div><label>Sprache</label><input name="sprache" value="{{ v.sprache }}"></div>
         <div><label>Format</label><select name="format">
-          {% set formate = cfg.get('formate') or [] %}{% set aktuell = (v.format or '')|lower %}
-          <option value=""{{ ' selected' if not aktuell }}>–</option>
-          {% for f in formate + ([v.format] if v.format and aktuell not in formate|map('lower')|list else []) %}<option{{ ' selected' if f|lower == aktuell }}>{{ f }}</option>{% endfor %}
+          {% set formate = cfg.get('formate') or [] %}
+          {% set aktuell = ((v.format or cfg.get('format_standard') or '')|lower) %}
+          {% for f in formate + ([v.format] if v.format and v.format|lower not in formate|map('lower')|list else []) %}<option{{ ' selected' if f|lower == aktuell }}>{{ f }}</option>{% endfor %}
         </select></div>
       </div>
       <div class="row">

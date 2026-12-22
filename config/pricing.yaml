@@ -91,6 +91,7 @@ katalog:
 
 # Auswahl im Review-Feld „Format“ (ADR-0010): die KI wählt daraus, und der Wert wandert unverändert in Shopify (Attribut und Tag).
 formate: [Hardcover, Softcover]
+format_standard: Softcover   # vorausgewählt, wenn die KI nichts oder nichts Passendes liefert
 
 # Shop-Bilder (ADR-0007): das Heft wird freigestellt und bekommt rundum einen gleich breiten weißen Rand,
 # als Anteil der langen Kante (0.04 sind bei einem Heft von 25 cm Höhe ca. 1 cm). Beste Ergebnisse auf einer
