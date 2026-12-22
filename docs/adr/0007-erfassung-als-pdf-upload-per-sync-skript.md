@@ -41,8 +41,9 @@ Einzelne Exemplare sollen auch ohne Station erfassbar sein.
 - Die Kamera muss von libgphoto2 mit Fernauslösung unterstützt werden (vorher `comics-capture --probe`).
 - Fotos sind schlechter als Scans (Perspektive, Licht); die Prüfung im Review fängt Fehler ab. HEIC wird nicht gelesen.
 - Zwei Auslösungen je Comic; Zeit je Comic ist zu messen.
-- Die Schalter haben dieselbe USB-ID. Der Dienst ordnet sie beim ersten Start über den USB-Port zu
-  (`/var/lib/comics-pedal/pedals.json`, löschen = neu zuordnen). Der Ordnername entsteht aus dem KI-Vorschlag; eine
+- Die Schalter haben dieselbe USB-ID und werden an der gesendeten Taste unterschieden: `1` (Zahlenreihe oder Keypad) =
+  Schalter 1, `2` = Schalter 2. Ein Gerät mit zwei Pedalen genügt (ein defekter USB-Port zwingt nicht zu zwei Geräten);
+  die Pedale sind dafür am Gerät zu programmieren. Der Ordnername entsteht aus dem KI-Vorschlag; eine
   spätere Korrektur im Review ändert ihn nicht. Ausbau: `future-improvements/001`.
 
 ## Verworfene Alternativen

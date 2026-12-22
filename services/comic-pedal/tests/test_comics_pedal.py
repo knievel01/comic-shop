@@ -133,21 +133,6 @@ def test_entprellen_ignoriert_zweiten_druck_innerhalb_der_sperrzeit():
     assert d.ok("b")                                             # every switch has its own timer
 
 
-def test_einrichtung_ordnet_schalter_nach_usb_port_zu():
-    c = cp.Calibrator()
-    assert c.next_prompt() == "schalter1"
-    assert c.feed("usb-0000:00:14.0-2") is False
-    assert c.next_prompt() == "schalter2"
-    assert c.feed("usb-0000:00:14.0-2") is False                 # same pedal again does not count
-    assert c.feed("usb-0000:00:14.0-3") is True
-    assert c.result() == {"schalter1": "usb-0000:00:14.0-2", "schalter2": "usb-0000:00:14.0-3"}
-
-
-def test_geraetegruppe_aus_phys_ohne_interface():
-    assert cp.group_key("usb-0000:00:14.0-2/input0") == "usb-0000:00:14.0-2"
-    assert cp.group_key("usb-0000:00:14.0-2.4/input2") == "usb-0000:00:14.0-2.4"
-
-
 def test_aufnahme_nimmt_canon_wenn_erkannt_sonst_webcam(tmp_path):
     calls = []
 
@@ -266,18 +251,24 @@ def test_status_server_antwortet_mit_json_und_cors(tmp_path):
         server.shutdown()
 
 
-def ev(t, value=1, type_=1):
-    return SimpleNamespace(type=type_, value=value, timestamp=lambda: t)
+def ev(t, value=1, type_=1, code=2):
+    return SimpleNamespace(type=type_, value=value, code=code, timestamp=lambda: t)
+
+
+def test_taste_1_ist_neues_heft_taste_2_foto_auf_tastatur_und_keypad():
+    events = [ev(1.0, code=2), ev(2.0, code=3), ev(3.0, code=79), ev(4.0, code=80)]       # KEY_1, KEY_2, KEY_KP1, KEY_KP2
+    assert cp.extract_presses(events) == [("neu", 1.0), ("foto", 2.0), ("neu", 3.0), ("foto", 4.0)]
 
 
 def test_jeder_tritt_zaehlt_auch_mehrere_in_einem_lesedurchgang():
-    batch = [("s2", [ev(10.0), ev(10.1, value=0), ev(10.5), ev(10.6, value=0)])]
-    assert cp.extract_presses(batch) == [("s2", 10.0), ("s2", 10.5)]
+    events = [ev(10.0, code=3), ev(10.1, value=0, code=3), ev(10.5, code=3), ev(10.6, value=0, code=3)]
+    assert cp.extract_presses(events) == [("foto", 10.0), ("foto", 10.5)]
 
 
-def test_presses_werden_zeitlich_sortiert_und_nur_tastendruecke_zaehlen():
-    batch = [("s2", [ev(11.0), ev(11.0, type_=2)]), ("s1", [ev(10.0), ev(10.0, value=2)])]
-    assert cp.extract_presses(batch) == [("s1", 10.0), ("s2", 11.0)]
+def test_presses_werden_zeitlich_sortiert_und_nur_tastendruecke_von_1_und_2_zaehlen():
+    events = [ev(11.0, code=3), ev(11.0, type_=2, code=3), ev(10.0, code=2), ev(10.0, value=2, code=2),
+              ev(12.0, code=30)]                                                          # auto-repeat, mouse, KEY_A
+    assert cp.extract_presses(events) == [("neu", 10.0), ("foto", 11.0)]
 
 
 def test_entprellen_nach_ereigniszeit_doppelte_meldung_derselben_betaetigung_faellt_weg():

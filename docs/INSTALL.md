@@ -127,13 +127,11 @@ Owner-Konto anlegen, Workflows importieren (`docs/BETRIEB.md` → „Workflows e
 
 ## Fußschalter einrichten (ADR-0007)
 
-Zwei USB-Fußschalter (PCsensor, `3553:b001`) einstecken, `sudo comics-update --tags camera,sync`. Beim ersten Start des
-Dienstes `comics-pedal` (`journalctl -u comics-pedal -f`) kommt ein Ton: erst Fußschalter 1 treten, dann Fußschalter 2.
-Die Zuordnung steht in `/var/lib/comics-pedal/pedals.json`. Neu zuordnen (z. B. andere USB-Buchse):
-
-```bash
-sudo rm /var/lib/comics-pedal/pedals.json && sudo systemctl restart comics-pedal
-```
+USB-Fußschalter (PCsensor, `3553:b001`) einstecken, `sudo comics-update --tags camera,sync`. Ein Gerät mit zwei Pedalen
+genügt, es dürfen auch zwei Geräte mit je einem Pedal sein. Der Dienst `comics-pedal` (`journalctl -u comics-pedal -f`)
+erkennt die Pedale an der Taste, die sie senden: links = `1` (neues Heft), rechts = `2` (Foto), jeweils Zahlenreihe oder
+Keypad. Dafür müssen die Pedale einmalig mit dem PCsensor-Tool (z. B. `footswitch`) auf diese Tasten programmiert sein;
+der USB-Port spielt keine Rolle mehr, eine Einrichtung per Tritt gibt es nicht.
 
 ## Abnahme (Phase 2)
 
