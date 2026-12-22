@@ -129,7 +129,7 @@ startet innerhalb von 2 Minuten.</p>
   const PEDAL = "http://127.0.0.1:8099";
   const $ = id => document.getElementById(id);
   const box = $("fussschalter"), tasten = [$("taste-neu"), $("taste-foto")];
-  const SCHALTER = { fehlen: "nicht angeschlossen – Kacheln anklicken", einrichtung: "Einrichtung: erst Schalter 1, dann Schalter 2 treten", bereit: "bereit" };
+  const SCHALTER = { fehlen: "nicht angeschlossen – Taste 1 / 2 oder Kacheln anklicken", einrichtung: "Einrichtung: erst Schalter 1, dann Schalter 2 treten", bereit: "bereit" };
   const foto = (name, n) => `${PEDAL}/heft/${name}/foto/${n}.jpg`;
   let fotosVorher = null;
 
@@ -175,7 +175,8 @@ startet innerhalb von 2 Minuten.</p>
     $("fuss-kamera").textContent = s.kamera || "noch kein Foto";
     $("fuss-schalter").textContent = SCHALTER[s.schalter] || s.schalter;
     const ohne = s.schalter !== "bereit";
-    $("wie-neu").textContent = $("wie-foto").textContent = ohne ? "hier klicken" : "Fußschalter";
+    $("wie-neu").textContent = ohne ? "Taste 1 oder klicken" : "Fußschalter oder Taste 1";
+    $("wie-foto").textContent = ohne ? "Taste 2 oder klicken" : "Fußschalter oder Taste 2";
     tasten.forEach(t => t.disabled = false);                 // never blocked: presses queue up behind the camera
     $("taste-neu").classList.toggle("dran", !s.heft);
     $("taste-foto").classList.toggle("dran", !!s.heft);
@@ -304,6 +305,13 @@ startet innerhalb von 2 Minuten.</p>
     fetch(`${PEDAL}/${t.dataset.aktion}`, { method: "POST", headers: { "X-Comics-Pedal": "1" } })
       .then(r => r.ok ? r.json() : null).then(s => s && zeigen(s)).catch(() => {});
   }));
+  // keys 1 and 2 (number row or keypad, by position so NumLock does not matter) press the tiles; no footswitch needed
+  const TASTEN = { Digit1: "taste-neu", Numpad1: "taste-neu", Digit2: "taste-foto", Numpad2: "taste-foto" };
+  document.addEventListener("keydown", e => {
+    if (!TASTEN[e.code] || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest("input, textarea, select")) return;
+    e.preventDefault();
+    $(TASTEN[e.code]).click();                                // does nothing while the tile is disabled
+  });
 
   holen();
   setInterval(() => { if (!document.hidden) holen(); }, 1000);
