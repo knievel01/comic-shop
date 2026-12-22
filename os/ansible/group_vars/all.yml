@@ -22,6 +22,8 @@ comics_camera_jpeg_quality: 88
 # USB footswitches (PCsensor 3553:b001), one device with two pedals or two devices: key 1 = new comic (folder), key 2 = photo (ADR-0007).
 comics_pedal_enabled: true
 comics_pedal_idle_close_s: 300
+# Both pedals send the same factory key (B): told apart by hub port, "<port>=<action>" (left = new comic, right = photo)
+comics_pedal_port_actions: "1.4=neu,1.2=foto"
 comics_camera_rotate: 90      # degrees clockwise: the Canon shoots landscape, comics are portrait
 
 # Scan station

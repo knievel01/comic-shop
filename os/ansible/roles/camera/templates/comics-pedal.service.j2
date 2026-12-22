@@ -8,6 +8,7 @@ SupplementaryGroups=scanner plugdev video
 Environment=COMICS_SCAN_DIR={{ comics_scan_dir }}
 Environment=COMICS_PEDAL_IDLE_CLOSE_S={{ comics_pedal_idle_close_s }}
 Environment=COMICS_CANON_ROTATE={{ comics_camera_rotate }}
+Environment=COMICS_PEDAL_PORT_ACTIONS={{ comics_pedal_port_actions }}
 ExecStart=/usr/bin/python3 {{ comics_repo_dir }}/services/comic-pedal/comics_pedal.py
 Restart=always
 RestartSec=5

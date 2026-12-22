@@ -35,8 +35,13 @@ SCAN_DIR = Path(os.environ.get("COMICS_SCAN_DIR", "/srv/scans"))
 IDLE_CLOSE_S = float(os.environ.get("COMICS_PEDAL_IDLE_CLOSE_S", "300"))
 DEBOUNCE_S = 0.25        # one press may arrive on the keyboard and the mouse node; a quick second tap still counts
 EV_KEY = 1               # evdev.ecodes.EV_KEY
-# The pedals are told apart by the key they send, not by USB port: left = 1, right = 2, main keyboard or keypad.
+# The pedals are told apart by the key they send: left = 1, right = 2, main keyboard or keypad.
 KEY_ACTIONS = {2: "neu", 79: "neu", 3: "foto", 80: "foto"}   # KEY_1, KEY_KP1 / KEY_2, KEY_KP2
+# Pedals that send the same factory key (both "B") are told apart by their USB port instead, "1.4=neu,1.2=foto":
+# the port path after the bus, as in /sys ("1.4" = root port 1, hub port 4). A key from KEY_ACTIONS still wins.
+PORT_ACTIONS = dict(item.split("=", 1) for item in os.environ.get("COMICS_PEDAL_PORT_ACTIONS", "").split(",")
+                    if "=" in item)
+KEYBOARD_KEYS = 256      # evdev codes below this are keyboard keys; mouse buttons start at 272
 STATUS_PORT = int(os.environ.get("COMICS_PEDAL_PORT", "8099"))
 CANON_FORMAT = "Medium Fine JPEG"   # 3088x2056, about the size the shop and the recognition need: no conversion
 CANON_ROTATE = os.environ.get("COMICS_CANON_ROTATE", "90")   # clockwise; the Canon lies landscape over the comic
@@ -386,10 +391,22 @@ class Debounce:
         return True
 
 
-def extract_presses(events) -> list[tuple[str, float]]:
-    """Events -> every press (value 1, no release/auto-repeat) of key 1 or 2 as (action, time), oldest first."""
-    presses = [(KEY_ACTIONS[ev.code], ev.timestamp()) for ev in events
-               if ev.type == EV_KEY and ev.value == 1 and ev.code in KEY_ACTIONS]
+def hub_port(phys: str) -> str | None:
+    """'usb-0000:00:14.0-1.4/input0' -> '1.4'."""
+    m = re.search(r"-(\d+(?:\.\d+)*)/input", phys or "")
+    return m.group(1) if m else None
+
+
+def extract_presses(events, port_action: str | None = None) -> list[tuple[str, float]]:
+    """Events -> every press (value 1, no release/auto-repeat) as (action, time), oldest first. Key 1 or 2 give their
+    action; any other keyboard key counts as `port_action` when the device sits on a port that is mapped."""
+    presses = []
+    for ev in events:
+        if ev.type != EV_KEY or ev.value != 1:
+            continue
+        action = KEY_ACTIONS.get(ev.code) or (port_action if port_action and ev.code < KEYBOARD_KEYS else None)
+        if action:
+            presses.append((action, ev.timestamp()))
     return sorted(presses, key=lambda p: p[1])
 
 
@@ -493,13 +510,14 @@ def pressed(devs: list, timeout: float = 1.0) -> list[tuple[str, float]]:
     """Waits up to `timeout` for input, returns all presses since the last call (see extract_presses)."""
     by_fd = {d.fd: d for d in devs}
     ready, _, _ = select.select(list(by_fd), [], [], timeout)
-    events = []
+    presses = []
     for fd in ready:
         try:
-            events.extend(by_fd[fd].read())
+            events = list(by_fd[fd].read())
         except BlockingIOError:
-            pass
-    return extract_presses(events)
+            continue
+        presses.extend(extract_presses(events, PORT_ACTIONS.get(hub_port(by_fd[fd].phys))))
+    return sorted(presses, key=lambda p: p[1])
 
 
 def run() -> None:
@@ -523,7 +541,8 @@ def run() -> None:
                 log.warning("grab failed: %s", e)
         try:
             session.switches = "bereit"
-            log.info("running: key 1 = new comic, key 2 = photo (%d device(s))", len(devs))
+            log.info("running: key 1 = new comic, key 2 = photo, ports %s (%d device(s), at %s)", PORT_ACTIONS or "-",
+                     len(devs), sorted({hub_port(d.phys) or "?" for d in devs}))
             while True:
                 for action, t in pressed(devs):                 # every tap counts, also those queued during a photo
                     if debounce.ok(action, t):

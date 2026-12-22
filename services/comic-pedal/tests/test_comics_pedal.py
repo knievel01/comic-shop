@@ -566,3 +566,17 @@ def test_scheitert_der_kamera_speicher_nimmt_die_sitzung_die_sd_karte_bis_zur_fr
     clock.t += 121
     c.tick()                                                     # released: the next comic tries the RAM target again
     assert not c.use_card
+
+
+def test_pedale_mit_gleicher_taste_werden_am_usb_port_unterschieden():
+    events = [ev(1.0, code=48), ev(2.0, code=48, value=0), ev(3.0, code=272), ev(4.0, code=48)]   # KEY_B, release, BTN_LEFT, KEY_B
+    assert cp.extract_presses(events, port_action="neu") == [("neu", 1.0), ("neu", 4.0)]
+    assert cp.extract_presses(events) == []                                   # unmapped port: B does nothing
+    assert cp.extract_presses([ev(5.0, code=3)], port_action="neu") == [("foto", 5.0)]   # key 2 still wins
+
+
+def test_hub_port_aus_phys():
+    assert cp.hub_port("usb-0000:00:14.0-1.4/input0") == "1.4"
+    assert cp.hub_port("usb-0000:00:14.0-1.2/input1") == "1.2"
+    assert cp.hub_port("usb-0000:00:14.0-2/input0") == "2"
+    assert cp.hub_port("") is None and cp.hub_port(None) is None

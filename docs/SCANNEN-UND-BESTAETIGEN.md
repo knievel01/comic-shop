@@ -17,6 +17,9 @@
 Die Canon wird vor jedem Foto auf „Medium Fine JPEG“ gestellt (3088×2056) und auf die SD-Karte; das Foto wird nicht
 mehr umgerechnet, nur verlustfrei um 90° nach rechts gedreht (hochkant; `comics_camera_rotate`). Vertauschte Schalter: Das linke Pedal muss die Taste `1` senden (neues Heft), das rechte die Taste `2` (Foto);
 bei vertauschter Zuordnung die Pedale neu programmieren (`docs/INSTALL.md`, „Fußschalter einrichten“).
+Senden beide Pedale dieselbe Taste (ab Werk `B`), unterscheidet der Dienst sie am USB-Port: `comics_pedal_port_actions`
+(Standard `1.4=neu,1.2=foto`, links am Hub-Port 4 = neues Heft, rechts am Hub-Port 2 = Foto). Die Zuordnung gilt nur für
+Geräte, die weder `1` noch `2` senden, und gilt nur, solange die Pedale an diesen Ports stecken.
 
 Das Heft liegt flach auf der **dunklen, einfarbigen Unterlage** und ist ganz im Bild, nicht in der Hand. Dann wird es
 für den Shop sauber freigestellt (gleich breiter weißer Rand). Sonst schneidet die KI nach Augenmaß; im Review steht
