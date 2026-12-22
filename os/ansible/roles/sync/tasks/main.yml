@@ -5,6 +5,12 @@
     dest: /usr/local/bin/comics-scan-sync
     mode: "0755"
 
+- name: Notify script (starts workflow 01 after an upload)
+  ansible.builtin.template:
+    src: comics-scan-notify.sh.j2
+    dest: /usr/local/bin/comics-scan-notify
+    mode: "0755"
+
 - name: Folder rename script (capture folders -> shop handle)
   ansible.builtin.template:
     src: comics-folder-rename.sh.j2

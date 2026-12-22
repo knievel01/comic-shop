@@ -1,4 +1,5 @@
-from PIL import Image, ImageDraw
+import io
+from PIL import Image, ImageChops, ImageDraw
 
 from comic_helper import pdf
 
@@ -159,3 +160,57 @@ def test_a4_scan_bleibt_bei_200_dpi():
     Image.new("RGB", pdf.A4_PX, "white").save(buf, "JPEG", dpi=(200, 200))
     pages = pdf.render_pages(__import__("img2pdf").convert([buf.getvalue()] * 2))
     assert abs(pages[0].width - pdf.A4_PX[0]) <= 2 and abs(pages[0].height - pdf.A4_PX[1]) <= 2
+
+
+def _tilted_photo(tilt: float):
+    """Black backdrop with a 600x800 comic lying `tilt` degrees clockwise (what the model reports as -tilt)."""
+    from PIL import Image
+    comic = Image.new("RGB", (600, 800), (200, 60, 60))
+    comic.paste((250, 220, 40), (40, 40, 560, 200))
+    photo = Image.new("RGB", (1100, 1300), (10, 10, 10))
+    big = comic.rotate(-tilt, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=(10, 10, 10))
+    photo.paste(big, ((1100 - big.width) // 2, (1300 - big.height) // 2))
+    return photo
+
+
+def test_schiefes_heft_wird_aus_den_kanten_gerade_und_ohne_dunkle_ecken_geschnitten():
+    for tilt in (4, -3.5, 7):
+        out, how = pdf.aufrichten(_tilted_photo(tilt), 0, rand=0)
+        assert how == "unterlage"
+        assert abs(out.width - 600) <= 24 and abs(out.height - 800) <= 24, tilt
+        for x, y in ((6, 6), (out.width - 7, 6), (6, out.height - 7), (out.width - 7, out.height - 7)):
+            assert max(out.getpixel((x, y))) > 100, tilt     # comic colour, not the dark backdrop
+
+
+def test_viertelschritt_und_schraglage_zusammen():
+    out, _ = pdf.aufrichten(_tilted_photo(-3), 90, rand=0)    # lying on its side and 3 degrees off
+    assert abs(out.width - 800) <= 24 and abs(out.height - 600) <= 24
+
+
+def test_gerades_heft_wird_nicht_angefasst():
+    assert pdf._tilt(_tilted_photo(0)) == 0.0
+    out, _ = pdf.aufrichten(_tilted_photo(0), 0, rand=0)
+    assert abs(out.width - 600) <= 8 and abs(out.height - 800) <= 8
+
+
+def test_ohne_ruhige_unterlage_keine_schraglage():
+    from PIL import Image, ImageDraw
+    noisy = Image.effect_noise((400, 400), 80).convert("RGB")
+    ImageDraw.Draw(noisy).rectangle((100, 100, 300, 300), fill=(200, 60, 60))
+    assert pdf.aufrichten(noisy, 0, rand=0) is None
+
+
+def test_drehblatt_zeigt_das_foto_in_vier_drehungen_mit_gradzahl():
+    from PIL import Image
+    page = Image.new("RGB", (300, 400), (255, 255, 255))
+    page.paste((200, 0, 0), (0, 0, 300, 100))           # red band at the top
+    sheet = Image.open(io.BytesIO(pdf.drehblatt(page, edge=800))).convert("RGB")
+    assert sheet.size == (800, 800)
+    def red_side(x0, y0):                                # on which side of its tile the red band sits
+        tile = sheet.crop((x0, y0, x0 + 400, y0 + 400))
+        red = tile.point(lambda v: 255 if v > 150 else 0).split()[0]
+        notred = tile.point(lambda v: 255 if v < 80 else 0).split()[1]
+        box = ImageChops.multiply(red, notred).getbbox()
+        cx, cy = (box[0] + box[2]) / 2 - 200, (box[1] + box[3]) / 2 - 200
+        return ("rechts" if cx > 0 else "links") if abs(cx) > abs(cy) else ("unten" if cy > 0 else "oben")
+    assert [red_side(0, 0), red_side(400, 0), red_side(0, 400), red_side(400, 400)] == ["oben", "rechts", "unten", "links"]

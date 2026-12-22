@@ -231,12 +231,14 @@ def recognize(copy_id: str, store: Store = Depends(get_store), s: Settings = Dep
             pages = pdf.page_count(data)
             if pages != 2:
                 raise pdf.PdfError(f"{pages} Seiten statt 2")
-            cut = [pdf.freistellen(im, rand=rand) for im in pdf.render_pages(data)[:2]]
+            renders = pdf.render_pages(data)[:2]   # kept uncut: a tilted comic is straightened from these
+            cut = [pdf.freistellen(im, rand=rand) for im in renders]
         except pdf.PdfError as e:
             raise HTTPException(422, f"PDF: {e}")
         for page, (im, _) in enumerate(cut, 1):
             store.put_bytes(store.image_key(copy_id, page), pdf.to_jpeg(im, pdf.SHOP_MAX_EDGE), "image/jpeg")
         model_images = [pdf.to_jpeg(im, pdf.MODEL_MAX_EDGE) for im, _ in cut]
+        sheets = tuple(pdf.drehblatt(im) for im, _ in cut)
         verfahren = [how for _, how in cut]
         del cut
 
@@ -245,14 +247,16 @@ def recognize(copy_id: str, store: Store = Depends(get_store), s: Settings = Dep
     try:
         result, info = recognition.recognize(
             claude, *model_images, model=s.anthropic_model, effort=s.anthropic_effort, zustaende=cfg["zustaende"],
-            cfg=cfg)
+            cfg=cfg, sheets=sheets)
     except recognition.RecognitionError as e:
         raise HTTPException(503 if e.retryable else 502, f"Erkennung: {e}")
     recognition_s = round(time.monotonic() - t_claude, 1)
 
     proposal = recognition.to_proposal(result)
+    drehungen = [result.cover_drehung, result.rueckseite_drehung]
     verfahren = _cut_by_frames(store, copy_id, verfahren, (result.cover_rahmen, result.rueckseite_rahmen),
-                                (result.cover_drehung, result.rueckseite_drehung), rand)
+                                drehungen, rand, renders)
+    del renders
     confidence = recognition.overall_confidence(result)
     ki_status = recognition.classify(confidence, float(cfg["konfidenz_schwelle"]))
     _step(store, key, "preissuche")
@@ -278,7 +282,7 @@ def recognize(copy_id: str, store: Store = Depends(get_store), s: Settings = Dep
         "preis_vorschlag": price_hint,
         "preis_suche": _utc() if price_usage.get("attempts") else None,  # only when the web search ran
         "bilder_verfahren": verfahren,
-        "bilder_drehung": [result.cover_drehung, result.rueckseite_drehung],
+        "bilder_drehung": drehungen,
         "ki_roh": result.model_dump(),
         "ki_info": info,
         "laeufe": _prior_runs(store, side_key) + [{
@@ -348,19 +352,27 @@ def _expire(store: Store, cfg: dict) -> list[str]:
 
 
 def _margin_share(cfg: dict) -> float:
-    return float((cfg.get("bilder") or {}).get("rand_anteil", 0.03))
+    return float((cfg.get("bilder") or {}).get("rand_anteil", 0.04))
 
 
-def _cut_by_frames(store: Store, copy_id: str, verfahren: list[str], frames, drehungen, rand: float) -> list[str]:
+def _cut_by_frames(store: Store, copy_id: str, verfahren: list[str], frames, drehungen, rand: float,
+                   renders=()) -> list[str]:
     """Rework the stored shop image after recognition (ADR-0007): cut by the model's frame when no plain backdrop was
     found, then turn it upright. The frame is relative to the image the model saw, which is the same image as the
     stored one, only smaller, so it is cut first and turned afterwards."""
     out = list(verfahren)
     for i, (how, frame, grad) in enumerate(zip(verfahren, frames, drehungen)):
+        key = store.image_key(copy_id, i + 1)
+        if how == "unterlage" and i < len(renders):
+            # plain backdrop: turn the uncut photo upright, measure how crooked the comic lies and cut again, so
+            # the tilt leaves no dark corners
+            straight = pdf.aufrichten(renders[i], grad, rand)
+            if straight:
+                store.put_bytes(key, pdf.to_jpeg(straight[0], pdf.SHOP_MAX_EDGE), "image/jpeg")
+                continue
         cut_it = how == "keins" and frame
         if not cut_it and grad not in (90, 180, 270):
             continue
-        key = store.image_key(copy_id, i + 1)
         try:
             with Image.open(io.BytesIO(store.get_bytes(key))) as im:
                 im = im.convert("RGB")

@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageStat, UnidentifiedImageError
 
 SHOP_MAX_EDGE = 2400     # stored in S3, used for Shopify media
 MODEL_MAX_EDGE = 1568    # recommended max long edge for Claude vision input
@@ -208,6 +208,66 @@ def drehen(image: Image.Image, grad) -> Image.Image:
         return image
     return image.transpose({90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180,
                             270: Image.Transpose.ROTATE_90}[grad])
+
+
+TILT_MAX = 10.0          # degrees: a comic lying more crookedly than this is not straightened (caller falls back)
+TILT_MIN_GAIN = 0.01     # the straightened box must be at least this much smaller, else the tilt is noise
+
+
+def _tilt(image: Image.Image) -> float | None:
+    """Clockwise degrees that make the comic's edges run straight, measured on its outline against the plain
+    backdrop: the angle at which the outline's bounding box is smallest. None without a plain backdrop."""
+    found = _backdrop(image)
+    if not found:
+        return None
+    colour, spread = found
+    small = image.copy()
+    small.thumbnail((400, 400))
+    diff = _max_channel(ImageChops.difference(small, Image.new("RGB", small.size, colour)))
+    mask = diff.point(lambda v: 255 if v > max(30, 4 * spread) else 0).filter(ImageFilter.MinFilter(5))
+
+    def area(angle: float) -> int:
+        box = mask.rotate(-angle, expand=True, resample=Image.Resampling.NEAREST).getbbox()
+        return (box[2] - box[0]) * (box[3] - box[1]) if box else 0
+
+    base = area(0)
+    if not base:
+        return None
+    coarse = min((a / 2 for a in range(-int(TILT_MAX * 2), int(TILT_MAX * 2) + 1)), key=lambda a: (area(a), abs(a)))
+    best = min((coarse + d / 10 for d in range(-5, 6)), key=lambda a: (area(a), abs(a)))
+    return best if area(best) < (1 - TILT_MIN_GAIN) * base else 0.0
+
+
+def aufrichten(image: Image.Image, grad: int, rand: float) -> tuple[Image.Image, str] | None:
+    """Uncut photo turned upright by `grad` (the model's quarter turn) plus the measured tilt of the comic, then cut
+    out on the plain backdrop, so a crooked comic ends up straight without dark corners. None when there is no
+    plain backdrop to measure, fill and cut on (the caller then falls back to the quarter turn alone)."""
+    im = drehen(image, grad)
+    tilt = _tilt(im)
+    if tilt is None:
+        return None
+    if abs(tilt) >= 0.3:
+        im = im.rotate(-tilt, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=_backdrop(im)[0])
+    out, how = freistellen(im, rand=rand)
+    return (out, how) if how == "unterlage" else None
+
+
+def drehblatt(image: Image.Image, edge: int = MODEL_MAX_EDGE) -> bytes:
+    """Contact sheet for the model: the page turned 0, 90, 180 and 270 degrees clockwise, each tile labelled. Picking
+    the upright tile is far more reliable for the model than working out the turn and its direction."""
+    half = edge // 2
+    base = image.copy()
+    base.thumbnail((half - 8, half - 8))
+    sheet = Image.new("RGB", (edge, edge), (128, 128, 128))
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=max(24, edge // 24))
+    for n, grad in enumerate((0, 90, 180, 270)):
+        tile = drehen(base, grad)
+        x0, y0 = (n % 2) * half, (n // 2) * half
+        sheet.paste(tile, (x0 + (half - tile.width) // 2, y0 + (half - tile.height) // 2))
+        draw.rectangle((x0 + 4, y0 + 4, x0 + 4 + edge // 6, y0 + 4 + edge // 22), fill=(255, 255, 255))
+        draw.text((x0 + 10, y0 + 4), f"{grad}°", fill=(0, 0, 0), font=font)
+    return to_jpeg(sheet, edge)
 
 
 def to_jpeg(image: Image.Image, max_edge: int, quality: int = 85) -> bytes:

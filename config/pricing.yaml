@@ -90,9 +90,10 @@ katalog:
   mindest_aehnlichkeit: 0.8   # Titelähnlichkeit 0–1 (difflib), darunter kein Treffer
 
 # Shop-Bilder (ADR-0007): das Heft wird freigestellt und bekommt rundum einen gleich breiten weißen Rand,
-# als Anteil der langen Kante. Beste Ergebnisse auf einer einfarbigen, dunklen Unterlage.
+# als Anteil der langen Kante (0.04 sind bei einem Heft von 25 cm Höhe ca. 1 cm). Beste Ergebnisse auf einer
+# einfarbigen, dunklen Unterlage.
 bilder:
-  rand_anteil: 0.03
+  rand_anteil: 0.04
 
 # Laufende SKU-Nummer je bestätigtem Heft (ADR-0012): die erste vergebene Nummer, danach jeweils die nächste freie.
 sku:

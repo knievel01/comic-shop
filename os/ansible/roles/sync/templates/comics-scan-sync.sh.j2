@@ -35,6 +35,7 @@ for f in "$BASE"/neu/*.pdf; do
       --if-none-match '*' >/dev/null; then
     mv -- "$f" "$BASE/hochgeladen/$id.pdf"
     echo "uploaded $(basename "$f") -> eingang/$id.pdf"
+    touch /tmp/comics-scan-uploaded   # comics-scan-notify starts workflow 01 for it
   else
     echo "ERROR: upload of $(basename "$f") failed, retry next run" >&2
   fi

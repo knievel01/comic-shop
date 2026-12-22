@@ -68,7 +68,7 @@ class FakeClaude:
         assert kwargs["model"] == "claude-opus-5-5"
         assert kwargs["fallbacks"] == "default"
         images = [b for b in kwargs["messages"][0]["content"] if b["type"] == "image"]
-        assert len(images) == 2
+        assert len(images) == 4   # cover, its 4-tile turn sheet, back, its sheet
         out = Erkennung(
             titel=feld("Asterix", self.titel_sicherheit), untertitel=feld("Asterix bei den Olympischen Spielen"),
             ausgabe=feld("12"), verlag=feld("Ehapa"), jahr=feld(str(datetime.now().year)), sprache=feld("de"),
@@ -1115,8 +1115,8 @@ def test_dunkle_unterlage_wird_ohne_ki_freigestellt(env):
     env.claude.rahmen = ([0, 0, 1, 1], [0, 0, 1, 1])   # would be wrong; must not be used
     cid = recognize_pdf(env, buf.getvalue())
     assert env.store.read_json(f"eingang/{cid}.json")["bilder_verfahren"] == ["unterlage", "unterlage"]
-    img = shop_image(env, cid, 1)                      # 360x550 px at 100 dpi -> 720x1100 at 200 dpi, +3 % margin
-    r = round(0.03 * 1100)
+    img = shop_image(env, cid, 1)                      # 360x550 px at 100 dpi -> 720x1100 at 200 dpi, +4 % margin
+    r = round(0.04 * 1100)
     assert abs(img.width - (720 + 2 * r)) <= 8 and abs(img.height - (1100 + 2 * r)) <= 8
     assert "freigestellt" in env.client.get(f"/review/{cid}").text
 

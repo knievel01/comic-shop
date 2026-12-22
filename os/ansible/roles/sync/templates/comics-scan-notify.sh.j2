@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Runs as root right after comics-scan-sync (ExecStartPost=+). When that run uploaded a comic, start workflow 01
+# at once through its webhook instead of waiting for the 2-minute poll (ADR-0018). Best effort: the poll still
+# picks everything up, so a failure here loses nothing.
+set -uo pipefail
+
+marker=/tmp/comics-scan-uploaded
+[[ -e "$marker" ]] || exit 0
+rm -f "$marker"
+token="$(grep -E '^HELPER_TOKEN=' "{{ comics_env_file }}" | head -1 | cut -d= -f2-)"
+[[ -n "$token" ]] || { echo "WARN: HELPER_TOKEN missing in {{ comics_env_file }}"; exit 0; }
+ip="$(k3s kubectl -n comics get svc n8n -o jsonpath='{.spec.clusterIP}' 2>/dev/null || true)"
+[[ -n "$ip" ]] || { echo "WARN: service n8n not found"; exit 0; }
+curl -fsS -m 10 -X POST -H "X-Helper-Token: $token" -H 'Content-Type: application/json' -d '{}' \
+  "http://$ip:5678/webhook/scan-neu" >/dev/null && echo "workflow 01 started" || echo "WARN: webhook scan-neu failed"

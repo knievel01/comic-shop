@@ -51,11 +51,10 @@ Regeln:
   jeweils als Anteil von 0.0 bis 1.0 der Bildbreite bzw. -höhe (links oben = 0, 0). Nur das Heft selbst, ohne Hände,
   Unterlage oder Hintergrund. null, wenn das Heft nicht ganz zu sehen ist. Der Rahmen gilt für das Bild so, wie du es
   siehst (ungedreht) und sitzt eng an der Kante des Hefts, nicht an der Unterlage.
-- cover_drehung und rueckseite_drehung: Um wie viel Grad das Bild im Uhrzeigersinn gedreht werden muss, damit das Heft
-  aufrecht steht (Titel und Text lesbar, Figuren auf den Füßen): 0, 90, 180 oder 270. Steht das Heft auf dem Kopf,
-  ist es 180; liegt es auf der linken Seite (Oberkante links), ist es 90; Oberkante rechts: 270. Beantworte das immer,
-  auch bei Unsicherheit mit der wahrscheinlichsten Drehung. Anhaltspunkte: Schriftzug und Fließtext, auf der
-  Rückseite Barcode und Preis.
+- cover_drehung und rueckseite_drehung: Zu jeder Seite gibt es eine Drehübersicht mit vier Kacheln: dasselbe Foto um
+  0°, 90°, 180° und 270° im Uhrzeigersinn gedreht, jede Kachel mit ihrer Gradzahl beschriftet. Nenne die Gradzahl der
+  Kachel, in der das Heft aufrecht steht: Schriftzug und Fließtext lesbar und oben, Figuren auf den Füßen. Es ist genau
+  eine Kachel, prüfe alle vier. Beantworte das immer, auch bei Unsicherheit mit der wahrscheinlichsten Kachel.
 """
 
 CONDITION_SCALE_HEADER = "\nZustandsskala (Comicguide-Stufen):\n"
@@ -129,8 +128,15 @@ def system_prompt(zustaende: dict | None = None, cfg: dict | None = None) -> str
     return prompt
 
 
+def _sheet_blocks(sheets, page: int) -> list[dict]:
+    if not sheets:
+        return []
+    return [{"type": "text", "text": f"Drehübersicht zu Seite {page + 1}:"}, _image_block(sheets[page])]
+
+
 def recognize(client: anthropic.Anthropic, cover_jpeg: bytes, back_jpeg: bytes, model: str, effort: str = "low",
-              zustaende: dict | None = None, cfg: dict | None = None) -> tuple[Erkennung, dict]:
+              zustaende: dict | None = None, cfg: dict | None = None,
+              sheets: tuple[bytes, bytes] | None = None) -> tuple[Erkennung, dict]:
     """Returns (parsed result, usage/model info). Raises RecognitionError."""
     extra = {}
     if model in FALLBACK_MODELS:
@@ -147,8 +153,10 @@ def recognize(client: anthropic.Anthropic, cover_jpeg: bytes, back_jpeg: bytes, 
                 "content": [
                     {"type": "text", "text": "Seite 1 – Cover:"},
                     _image_block(cover_jpeg),
+                    *_sheet_blocks(sheets, 0),
                     {"type": "text", "text": "Seite 2 – Rückseite:"},
                     _image_block(back_jpeg),
+                    *_sheet_blocks(sheets, 1),
                     {"type": "text", "text": "Erfasse die Angaben zu diesem Comic."},
                 ],
             }],
