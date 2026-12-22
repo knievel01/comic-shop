@@ -1116,8 +1116,9 @@ def test_dunkle_unterlage_wird_ohne_ki_freigestellt(env):
     cid = recognize_pdf(env, buf.getvalue())
     assert env.store.read_json(f"eingang/{cid}.json")["bilder_verfahren"] == ["unterlage", "unterlage"]
     img = shop_image(env, cid, 1)                      # 360x550 px at 100 dpi -> 720x1100 at 200 dpi, +4 % margin
-    r = round(0.04 * 1100)
-    assert abs(img.width - (720 + 2 * r)) <= 8 and abs(img.height - (1100 + 2 * r)) <= 8
+    pad = pdf.BACKDROP_PAD                              # backdrop kept around the comic, then the white margin
+    r = round(0.04 * (1100 + 2 * pad))
+    assert abs(img.width - (720 + 2 * pad + 2 * r)) <= 8 and abs(img.height - (1100 + 2 * pad + 2 * r)) <= 8
     assert "freigestellt" in env.client.get(f"/review/{cid}").text
 
 

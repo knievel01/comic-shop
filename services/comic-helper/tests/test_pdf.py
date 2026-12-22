@@ -1,7 +1,15 @@
 import io
 from PIL import Image, ImageChops, ImageDraw
 
+import pytest
+
 from comic_helper import pdf
+
+
+@pytest.fixture(autouse=True)
+def _ohne_unterlage(monkeypatch):
+    """The size checks below measure the cut itself; the backdrop kept around it has its own test."""
+    monkeypatch.setattr(pdf, "BACKDROP_PAD", 0)
 
 
 def test_reines_weiss_um_das_heft_wird_entfernt_staub_stoert_nicht():
@@ -214,3 +222,12 @@ def test_drehblatt_zeigt_das_foto_in_vier_drehungen_mit_gradzahl():
         cx, cy = (box[0] + box[2]) / 2 - 200, (box[1] + box[3]) / 2 - 200
         return ("rechts" if cx > 0 else "links") if abs(cx) > abs(cy) else ("unten" if cy > 0 else "oben")
     assert [red_side(0, 0), red_side(400, 0), red_side(0, 400), red_side(400, 400)] == ["oben", "rechts", "unten", "links"]
+
+
+def test_unterlage_bleibt_rund_ums_heft_stehen(monkeypatch):
+    monkeypatch.setattr(pdf, "BACKDROP_PAD", 20)
+    page = Image.new("RGB", (600, 850), (25, 25, 25))
+    ImageDraw.Draw(page).rectangle((120, 150, 479, 699), fill=(200, 40, 40))     # comic 360x550
+    out, how = pdf.freistellen(page, rand=0)
+    assert how == "unterlage" and abs(out.width - 400) <= 4 and abs(out.height - 590) <= 4
+    assert out.getpixel((10, 10)) == (25, 25, 25) and out.getpixel((out.width // 2, out.height // 2)) == (200, 40, 40)

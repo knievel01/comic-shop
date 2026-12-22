@@ -67,6 +67,7 @@ BAND_SHARE = 0.02        # border strip that shows the backdrop
 CALM_STDDEV = 18         # a plain backdrop has little variation in that strip
 SAME_COLOUR = 25         # calm strips must agree on one colour
 MIN_SHARE, MAX_SHARE = 0.15, 0.98
+BACKDROP_PAD = 20        # px of backdrop left around the comic, so its edge is never cut into
 BOX_MARGIN = 0.03        # added on each side of the model's frame (share of width/height)
 
 
@@ -151,8 +152,9 @@ def _cut_on_backdrop(image: Image.Image) -> tuple[int, int, int, int] | None:
         return None
     sx, sy = image.width / small.width, image.height / small.height
     grow = 1                                              # MinFilter(3) shrank the box by 1 px on each side
-    return (max(0, round((box[0] - grow) * sx)), max(0, round((box[1] - grow) * sy)),
-            min(image.width, round((box[2] + grow) * sx)), min(image.height, round((box[3] + grow) * sy)))
+    return (max(0, round((box[0] - grow) * sx) - BACKDROP_PAD), max(0, round((box[1] - grow) * sy) - BACKDROP_PAD),
+            min(image.width, round((box[2] + grow) * sx) + BACKDROP_PAD),
+            min(image.height, round((box[3] + grow) * sy) + BACKDROP_PAD))
 
 
 def _cut_by_box(image: Image.Image, box) -> tuple[int, int, int, int] | None:
