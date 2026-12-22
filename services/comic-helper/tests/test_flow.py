@@ -1016,6 +1016,7 @@ def test_hochladen_seite_zeigt_das_fussschalter_panel_nur_dort(env):
     assert 'id="taste-neu"' in page and 'id="taste-foto"' in page and 'id="streifen"' in page   # switches + all photos
     assert 'id="lupe"' in page and 'id="raster"' in page                                   # detail view + grid
     assert "Fußschalter" in page and "von Hand" in page and 'name="rueckseite"' in page   # manual upload stays
+    assert all(k in page for k in ("Digit1", "Numpad1", "Digit2", "Numpad2"))   # keys 1/2 work without footswitches
     assert 'id="fussschalter"' not in env.client.get("/review/").text                     # not in the list dialog
 
 

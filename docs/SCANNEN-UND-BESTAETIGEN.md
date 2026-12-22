@@ -7,7 +7,8 @@
    gilt als Rückseite.
 3. Nächstes Heft: wieder **Schalter 1**. Das letzte Heft des Tages schließt sich nach 5 Minuten Ruhe von selbst.
 4. Die Seite „Hochladen“ zeigt am Scan-Rechner groß, welcher Schalter dran ist, dazu Cover und Rückseite des Hefts und
-   welche Kamera ausgelöst hat. Sind keine Fußschalter angeschlossen, sind die beiden Kacheln links und rechts die Schalter.
+   welche Kamera ausgelöst hat. Ohne Fußschalter geht es genauso: Taste **1** = neues Heft, Taste **2** = Foto
+   (Zahlenreihe oder Ziffernblock), oder die beiden Kacheln anklicken. Die Seite muss dafür im Vordergrund sein.
 5. Darunter steht „Erfasst seit Start“: jedes Heft seit dem Start des Fußschalter-Dienstes als Kachel mit Cover und
    Stand (Lädt hoch, Erkennung läuft, Prüfen, Fehler, Bestätigt). Ein Klick öffnet die Prüfseite.
 6. Klick auf ein Foto öffnet es groß; ein Klick ins Bild zeigt es in 100 % (Schärfe prüfen), Pfeiltasten blättern,
