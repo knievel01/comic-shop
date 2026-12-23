@@ -290,14 +290,17 @@ Figuren, Zeichner und Genres trage ich anhand der Bilder ein. Roman gibt die Dat
 | cmx-11007 | Travis 8 | 1 → 2750 | frankobelgisch | 121889 |
 | cmx-11008 | Marsupilami | 1 → 2750 | frankobelgisch | 121889 |
 
-- [ ] **1.** Vorher: Sicherung aller 10 Artikel, dazu Zeitpunkt der letzten Bestellungen mit `sourceName: ebay` notieren.
-- [ ] **2.** Vorschau für alle 10 zeigen.
-- [ ] **3.** Asterix 25 als Probe (schon Entwurf, für niemanden sichtbar): OK, schreiben, zurücklesen, im Admin ansehen.
-- [ ] **4.** Lucky Luke 45: OK, schreiben, zurücklesen.
-- [ ] **5.** Die übrigen 8 einzeln, jeweils mit OK. Sammelfreigabe nur, wenn Roman sie ausdrücklich gibt.
-- [ ] **6.** Nachher: eBay-Bestellungen kommen weiter an, der Lucky-Luke-Auswahlartikel ist unverändert.
+- [x] **1.** Vorher: Sicherung aller 10 Artikel, dazu Zeitpunkt der letzten Bestellungen mit `sourceName: ebay` notieren.
+- [x] **2.** Vorschau für alle 10 zeigen.
+- [x] **3.** Asterix 25 als Probe (schon Entwurf, für niemanden sichtbar): OK, schreiben, zurücklesen, im Admin ansehen.
+- [x] **4.** Lucky Luke 45: OK, schreiben, zurücklesen.
+- [x] **5.** Die übrigen 8 einzeln, jeweils mit OK. Sammelfreigabe nur, wenn Roman sie ausdrücklich gibt.
+- [x] **6.** Nachher: eBay-Bestellungen kommen weiter an, der Lucky-Luke-Auswahlartikel ist unverändert.
 
 - [ ] **7.** Erst danach den Headless-Shop mit den neuen Zustandsnamen ausrollen (Branch `ebay-zustandsnamen` in
   comic-shop-headless), sonst heißt dieselbe Stufe dort im Artikel anders als in der Skala.
+
+Am 23.12.2026 umgestellt, auf Romans Wunsch vor dem Rollout und vom Mac aus, weil der Comic-Rechner aus war (einmalige
+Ausnahme von ADR-0027).
 
 **Rückgängig machen:** Status, Tags, Titel, Handle, Zustandsname, Beschreibung und Metafelder kommen aus der Sicherung zurück.
