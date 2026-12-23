@@ -242,7 +242,11 @@ def test_multiplikator_wirkt_nur_auf_den_katalog(cfg):
 - [ ] **2. OK von Roman einholen:** Das Bestätigen legt einen Entwurf mit `cmx-sbx-` im echten Shop an.
 - [ ] **3.** Artikel zurücklesen (Sandbox-Artikel ohne Tag `ebay-pending`, damit kein Testartikel bei eBay landet): Option „Zustand“ mit einem Wert, genau eine Variante; Preis, Bestand, Bilder und alle
   sechs Metafelder stimmen.
-- [ ] **4.** Mit Romans OK pushen und ausrollen:
+  Danach den Testartikel mit Romans OK löschen: Dasselbe Heft aus der Produktion würde sonst in ihn hineingezählt und
+  bekäme weder `cmx-`-SKU noch `ebay-pending`.
+- [ ] **4.** Vor dem Ausrollen in `eingang/` nachsehen (nur lesen): Liegt dort eines der 10 vorhandenen Hefte als `offen` oder
+  `bestaetigt`, erst nach Aufgabe 7 bestätigen, sonst entsteht ein zweiter Artikel neben dem vorhandenen.
+- [ ] **5.** Mit Romans OK pushen und ausrollen:
   `ssh -i ~/.ssh/id_ed25519_comics comicadmin@192.168.40.120 'sudo comics-update --tags apps'`.
   Status in `docs/PLAN.md` nachziehen.
 - Bis Aufgabe 7 fertig ist, keines der 10 vorhandenen Hefte erneut scannen: Der alte Handle hat keinen Zusatz `-z…`,

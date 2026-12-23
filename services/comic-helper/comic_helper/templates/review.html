@@ -433,7 +433,9 @@ document.getElementById("anzahl").addEventListener("input", () => { zustandOrdne
 
 // Draft in browser storage, per copy: survives reloads and leaving the page without confirming.
 // Only a convenience on this device; the server stores nothing until "Bestätigen".
-const GLOBAL = ["lagerposition", "preis_multiplikator"];
+// not part of the draft. A multiplier sent by the server belongs to this comic (taken back), so its edits are
+const multi = document.getElementById("multiplikator");
+const GLOBAL = multi.value ? ["lagerposition"] : ["lagerposition", "preis_multiplikator"];
 const SCHLUESSEL = "comics-entwurf:{{ id }}", MAX_ALTER_MS = 14 * 24 * 3600 * 1000;
 const speicher = (() => { try { const t = "__t"; localStorage.setItem(t, t); localStorage.removeItem(t); return localStorage; } catch { return null; } })();
 function speichern(gesendet = false) {
@@ -489,7 +491,7 @@ if (!lager.value && !gesperrt) { try { lager.value = speicher?.getItem(LAGER) ??
 lager.addEventListener("input", () => { try { speicher?.setItem(LAGER, lager.value.trim()); } catch {} });
 
 // Price multiplier: also per browser. An unusable stored value falls back to the default.
-const MULTI = "comics-preis-multiplikator", multi = document.getElementById("multiplikator");
+const MULTI = "comics-preis-multiplikator";
 if (!multi.value) {
   if (!gesperrt) { try { multi.value = speicher?.getItem(MULTI) ?? ""; } catch {} }
   if (!multi.value || multiplikator() === null) multi.value = CFG.multiplikator.standard.toLocaleString("de-DE", { minimumFractionDigits: 1 });

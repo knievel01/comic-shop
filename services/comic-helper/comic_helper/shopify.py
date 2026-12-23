@@ -345,14 +345,19 @@ class Shopify:
         else:
             product_id = product["id"]
             has_inhalt = bool(((product.get("metafield") or {}).get("value") or "").strip())
-            variants = [v for v in product["variants"]["nodes"] if v["sku"]]
+            # the placeholder variant of an unfinished product has neither SKU nor price
+            variants = [v for v in product["variants"]["nodes"] if v["sku"] or float(v["price"])]
             same = next((v for v in variants if {"name": "Zustand", "value": zustand_label} in v["selectedOptions"]), None)
+            if same and same["sku"] == sku:  # a repeat like above, but the SKU search did not know the new variant yet
+                if lagerposition:
+                    self._add_lagerposition(same, lagerposition)
+                return VariantResult(product_id, same["id"], sku, created=False)
             if same:
                 return self._count_into(product_id, same, anzahl=anzahl, price=price, lagerposition=lagerposition,
                                         key=idempotency_key or copy_short_id, inhalt=inhalt, has_inhalt=has_inhalt)
             if variants:
                 raise ShopifyError(f"Der Artikel {handle} hat keine Variante „{zustand_label}“ mehr. Bitte in Shopify prüfen.")
-            # no variant with a SKU: an earlier attempt stopped after productCreate, finish it below
+            # only the placeholder: an earlier attempt stopped after productCreate, finish it below
         if self.publication_ids:
             self._check(self.gql(PUBLISH, {"id": product_id, "input": [
                 {"publicationId": p} for p in self.publication_ids]})["publishablePublish"], "publish")

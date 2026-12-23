@@ -415,6 +415,27 @@ def test_product_left_unfinished_by_a_crash_is_completed(env):
     assert env.shop.calls.count("productCreate") == 1
 
 
+def test_retry_counts_nothing_when_the_sku_search_lags(env, monkeypatch):
+    """The variant was created, then the call failed; Shopify's search does not know the new SKU yet."""
+    env.shop.fail_once = "metafieldsSet"   # writing the Lagerposition, after the variant exists
+    cid, r = _confirm_and_shop(env, anzahl="3")
+    assert "Shopify" in r["detail"]
+    monkeypatch.setattr(Shopify, "find_variant_by_sku", lambda self, sku: None)
+    r = env.client.post(f"/api/scans/{cid}/shopify", headers=H).json()
+    (variant,) = env.shop.products["asterix-12-ehapa-z2"]["variants"]
+    assert (variant["qty"], variant["sku"]) == (3, r["sku"]) and not r["zusammengefuehrt"]
+    assert list(env.shop.lagerpositionen.values()) == ["Regal1/Fach2"]
+
+
+def test_variant_whose_sku_was_emptied_in_shopify_is_kept(env):
+    _confirm_and_shop(env, anzahl="7")
+    env.shop.products["asterix-12-ehapa-z2"]["variants"][0].update(sku="", price="25.00")
+    cid, r = _confirm_and_shop(env)
+    (variant,) = env.shop.products["asterix-12-ehapa-z2"]["variants"]
+    assert (variant["qty"], variant["price"]) == (8, "25.00") and r["zusammengefuehrt"]
+    assert env.client.post(f"/api/scans/{cid}/finalize", headers=H).status_code == 200
+
+
 def test_product_without_a_matching_variant_is_refused(env):
     _confirm_and_shop(env)
     env.shop.products["asterix-12-ehapa-z2"]["variants"][0]["selectedOptions"] = [{"name": "Zustand", "value": "geändert"}]
