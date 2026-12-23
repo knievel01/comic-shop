@@ -5,25 +5,31 @@
 # Comicguide-Zustandsskala 0–4. Faktor bezogen auf den Preis für Zustand 1.
 # Beschreibungen in eigenen Worten (nicht von Comicguide übernommen), werden im Review-Formular
 # und im Shop angezeigt.
+# ebay: Condition-ID und Name bei eBay (Sebastian, 23.12.2026); bei einem Bereich gilt die schlechteste Stufe.
 zustaende:
   0:
     bezeichnung: perfekt
+    ebay: {id: 1000, name: Neu}
     faktor: 1.5
     hilfe: Wie neu, ungelesen wirkend. Keine Knicke, keine Stoßstellen, Farben voll.
   1:
     bezeichnung: sehr gut
+    ebay: {id: 2750, name: Neuwertig}
     faktor: 1.0
     hilfe: Gelesen, aber sehr gepflegt. Höchstens winzige Gebrauchsspuren an Kanten oder Rücken.
   2:
     bezeichnung: gut
+    ebay: {id: 4000, name: Sehr gut}
     faktor: 0.4
     hilfe: Deutliche Lesespuren, leichte Knicke oder Rückenbruch, kleine Flecken. Vollständig.
   3:
     bezeichnung: noch sammelwürdig
+    ebay: {id: 5000, name: Gut}
     faktor: 0.2
     hilfe: Stärkere Mängel wie Risse, Stempel, Verfärbung, lose Klammern. Vollständig.
   4:
     bezeichnung: zum Wegwerfen zu schade
+    ebay: {id: 6000, name: Akzeptabel}
     faktor: 0.1
     hilfe: Starke Schäden, aber noch lesbar und vollständig. Unvollständige Hefte nicht über den Shop.
 
@@ -125,6 +131,39 @@ shopify:
   produkt_status: ACTIVE
   produkt_typ: Comic
   hersteller_aus_verlag: true
+
+# eBay-Felder am Artikel (ADR-0012), geschrieben als Metafelder ebay.*. Vorgaben von Sebastian, 23.12.2026.
+ebay:
+  max_zeichen: {titel: 80, sku: 50, merkmal: 65, zustandstext: 1000, beschreibung: 500000}
+  kategorien:
+    "259104": "Sammeln & Seltenes:Comics & Comic-Fanartikel:Amerikanische Comics:Comics & Graphic Novels"
+    "121889": "Sammeln & Seltenes:Comics & Comic-Fanartikel:Europäische & Frankobelgische Comics:Comics & Graphic Novels"
+  # Herkunft -> Kategorie und feste Merkmale. Disney (auch LTB) und Manga ohne Comic-Tradition: nicht eindeutig.
+  herkunft_standard: deutsch   # wenn die Erkennung sich nicht sicher ist (Roman, 23.12.2026)
+  herkunft:
+    amerikanisch: {kategorie: "259104", merkmale: {Comic-Tradition: Amerikanisch}}
+    britisch: {kategorie: "259104", merkmale: {Comic-Tradition: Britisch}}
+    disney: {kategorie: "259104", merkmale: {Universum: Disney}}
+    manga: {kategorie: "259104", merkmale: {}}
+    frankobelgisch: {kategorie: "121889", merkmale: {Comic-Tradition: Frankobelgisch}}
+    deutsch: {kategorie: "121889", merkmale: {Comic-Tradition: Deutsch}}
+    italienisch: {kategorie: "121889", merkmale: {Comic-Tradition: Italienisch}}
+    niederlaendisch: {kategorie: "121889", merkmale: {Comic-Tradition: Niederländisch}}
+    spanisch: {kategorie: "121889", merkmale: {Comic-Tradition: Spanisch}}
+  # Shop-Format (klein geschrieben) -> eBay-Merkmal „Format“; Album, Heft, Taschenbuch, Manga: ältere Erfassungen
+  formate: {softcover: Softcover, hardcover: Gebundene Ausgabe, album: Softcover, heft: Heftbindung, taschenbuch: Taschenbuch, manga: Taschenbuch}
+  sprachen: {de: Deutsch, en: Englisch, fr: Französisch, it: Italienisch, es: Spanisch, nl: Niederländisch, ja: Japanisch}
+  # Merkmal „Epoche“, gibt es nur in 259104: die erste Zeile mit Erscheinungsjahr <= bis
+  epochen:
+    - {bis: 1937, name: Platinum Age (1897-1937)}
+    - {bis: 1955, name: Golden Age (1938-55)}
+    - {bis: 1969, name: Silver Age (1956-69)}
+    - {bis: 1983, name: Bronze Age (1970-83)}
+    - {bis: 1991, name: Copper Age (1984-1991)}
+    - {bis: 9999, name: Modern Age (Ab 1992)}
+  # Auswahl für die Erkennung (Schreibweise wie bei eBay)
+  genres: [Abenteuer, Action, Cartoon, Fantasy, Historisch & Mythologisch, Horror & Sci-Fi, Humor/Satire, Krieg,
+           Krimis & Thriller, Luftfahrt, Lustiges Tier, Mystery, Romanze, Science-Fiction, Spionage, Superhelden, Western]
 
 # Statistik-Seiten /review/statistik: Kosten der KI-Aufrufe und eingesparte Zeit.
 statistik:
