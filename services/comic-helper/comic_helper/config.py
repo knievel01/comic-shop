@@ -81,13 +81,15 @@ def settings() -> Settings:
 
 def _environment_overrides(cfg: dict) -> None:
     """Only the sandbox sets these (compose.yaml): it writes into the same Shopify shop as production, so its SKUs
-    need their own prefix and its products must stay drafts. Everything else is a business value of pricing.yaml."""
+    need their own prefix, its products must stay drafts and must not get the tag for eBay. Everything else is a business value of pricing.yaml."""
     if prefix := os.environ.get("SKU_PRAEFIX"):
         cfg["sku"]["praefix"] = prefix
     if status := os.environ.get("SHOPIFY_PRODUKT_STATUS"):
         if status not in ("ACTIVE", "DRAFT", "ARCHIVED"):
             raise ValueError(f"SHOPIFY_PRODUKT_STATUS must be ACTIVE, DRAFT or ARCHIVED, got {status!r}")
         cfg.setdefault("shopify", {})["produkt_status"] = status
+    if (tag := os.environ.get("EBAY_TAG_NEU")) is not None:
+        cfg["ebay"]["tag_neu"] = tag
 
 
 def load_pricing(path: Path | None = None) -> dict:

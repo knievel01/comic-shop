@@ -15,7 +15,7 @@ Hardware/Konten · ⬜ offen (Entscheidung oder Handarbeit nötig)
 | 6 Erkennung/Preis | 🟡 | `recognition.py`, `pricing.py`, `config/pricing.yaml`, `scripts/vergleichstest.py` | ⬜ Vergleichstest mit 50 Comics, Modellwahl, Schwelle; ⬜ Datenlizenz Star Media, Anfrage AbeBooks |
 | 6a Preiskatalog | 🟡 | `scripts/katalog/`, `comic_helper/katalog.py`, Sandbox-DB `katalog` (ADR-0004, ADR-0011) | Pilot 9 Seiten ok (0,08 $/Seite); ⬜ Volllauf S. 86–768 (≈55 $, Romans OK), ⬜ Trefferquote gegen `aktiv/`, ⬜ Aufschlag für Quelle `katalog` (Sepp), ✅ Produktions-DB in Aurora DSQL (`docs/plaene/2026-11-30-katalog-dsql.md`), ⬜ Rollout im Laden |
 | 7 Review | ✅ | `comic-helper` `/review/` | Status als S3-Tag, überlebt Neustarts (ADR-0006); Live-Fortschritt von Workflow 01 auf der Kachel (ADR-0004); Statistik Kosten/Einsparung (ADR-0006) |
-| 9 Shopify | 🟡 | `shopify.py`, Workflow 02 | gegen Fake-API getestet; App im Dev Dashboard (ADR-0012, docs/SHOPIFY-EINRICHTUNG.md), im PoC-Shop als Entwurf getestet: Comic bestätigt, Produkt angelegt, Workflow 02 (aktiv) verschiebt nach `aktiv/`; ⬜ Kanal veröffentlichen, ⬜ Entscheidung Produktoption vs. Produkt je Zustand |
+| 9 Shopify | 🟡 | `shopify.py`, Workflow 02 | gegen Fake-API getestet; App im Dev Dashboard (ADR-0012, docs/SHOPIFY-EINRICHTUNG.md), im PoC-Shop als Entwurf getestet: Comic bestätigt, Produkt angelegt, Workflow 02 (aktiv) verschiebt nach `aktiv/`; ⬜ Kanal veröffentlichen, ✅ ein Produkt je Zustand (23.12.2026) |
 | 8 Metadaten | ✅ | `finalize`, `storage.py` | – |
 | 10 Verkauf | – | entfällt | Verkäufe nur in Shopify, kein Rückkanal, kein Workflow 03 (ADR-0025) |
 | 11 Tagesmail | ✅ | `report.py`, Workflow 04 | SMTP-Credential anlegen |
@@ -30,7 +30,10 @@ Sandbox-Umzug (13.11.2026): Der PoC auf pro-mini ist abgebaut, die Sandbox läuf
 `docs/SANDBOX-MAC.md`). `infra/k3s-poc/`, `scripts/poc-host-k3s.sh` und `docs/POC.md` sind aus dem Repo entfernt.
 Inhaltstext je Heft (14.11.2026, seit 16.11. im Erkennungsaufruf ohne Zusatzkosten): Prüfung im Review, Metafeld
 `comic.inhalt` (ADR-0010, ADR-0012); eingeschaltet seit 15.11.2026.
-Sammelposten (05.11.2026): mehrere gleiche Hefte als eine Variante mit Zustandsbereich (ADR-0012).
+Sammelposten (05.11.2026): mehrere gleiche Hefte als ein Artikel mit Zustandsbereich (ADR-0012).
+eBay-Felder und Entwürfe (23.12.2026): Code fertig (Artikel je Zustand, `ebay.*`-Metafelder, Tag `ebay-pending`,
+Preis-Multiplikator; ADR-0010, 0011, 0012); ⬜ Sandbox-Test, ⬜ Rollout, ⬜ vorhandene Comics angleichen
+(`docs/plaene/2026-12-23-ebay-felder-und-entwuerfe.md`).
 
 Go-Live (05.11.2026): PoC abgenommen, Rollout auf den Comic-Rechner in der Woche ab 09.11.2026,
 Entscheidungen, Aufgaben und Zeitplan in `docs/GO-LIVE.md`.

@@ -90,7 +90,7 @@ ein. Aufgabe 3 ändert das ADR im selben Commit.
 `d` ist die `entscheidung` aus dem Sidecar, neu mit
 `d["ebay"] = {herkunft, charaktere[], zeichner_autor[], genres[], superheldenteams[], ursprungsland}`.
 
-- [ ] **1. Konfiguration ergänzen.** Je Stufe unter `zustaende` ein Feld `ebay: {id, name}` nach der Tabelle oben. Dazu:
+- [x] **1. Konfiguration ergänzen.** Je Stufe unter `zustaende` ein Feld `ebay: {id, name}` nach der Tabelle oben. Dazu:
 
 ```yaml
 ebay:
@@ -123,7 +123,7 @@ ebay:
            Krimis & Thriller, Luftfahrt, Lustiges Tier, Mystery, Romanze, Science-Fiction, Spionage, Superhelden, Western]
 ```
 
-- [ ] **2. Tests schreiben, rot laufen lassen.** Grundlage `LL45`: Lucky Luke 45, „Der Daily Star“,
+- [x] **2. Tests schreiben, rot laufen lassen.** Grundlage `LL45`: Lucky Luke 45, „Der Daily Star“,
   Delta Verlag / Ehapa, `de`, Album, `jahr` leer, `herkunft="frankobelgisch"`, Zeichner Morris/Fauche/Léturgie,
   `charaktere=["Lucky Luke"]`, `genres=["Western"]`, `ursprungsland="Deutschland"`.
 
@@ -147,8 +147,8 @@ def test_merkmale_wie_vorlage(cfg):
   `Albumtitel`, und Jahr 1985 ergibt `Epoche == ["Copper Age (1984-1991)"]`; in 121889 gibt es weder Epoche noch
   Superheldenteam. Leere Angaben und unbekannte Formate erzeugen kein Merkmal. `Auflagennummer` kommt nie vor. Ein Wert mit
   70 Zeichen wird auf ≤ 65 gekürzt. `kuerzen("aaa bbb ccc", 8) == "aaa bbb"`. Fehlende Herkunft löst `ValueError` aus.
-- [ ] **3. Umsetzen**, `python -m pytest -q tests/test_ebay.py` ist grün.
-- [ ] **4. Commit:** `eBay-Metafelder aus den Review-Angaben (gemäß ADR-0011, ADR-0012)`
+- [x] **3. Umsetzen**, `python -m pytest -q tests/test_ebay.py` ist grün.
+- [x] **4. Commit:** `eBay-Metafelder aus den Review-Angaben (gemäß ADR-0011, ADR-0012)`
 
 ### Aufgabe 2: Erkennung und Review
 
@@ -157,19 +157,19 @@ def test_merkmale_wie_vorlage(cfg):
 
 **Liefert:** `vorschlag["ebay"]` und `entscheidung["ebay"]` in der Form aus Aufgabe 1.
 
-- [ ] **1. Tests, rot:** `to_proposal(e, cfg)` (neu mit `cfg`, Aufrufer anpassen) übernimmt nur Genres aus
+- [x] **1. Tests, rot:** `to_proposal(e, cfg)` (neu mit `cfg`, Aufrufer anpassen) übernimmt nur Genres aus
   `cfg["ebay"]["genres"]` und macht aus der Herkunft „unklar“ den Wert `herkunft_standard` (`deutsch`) mit
   `herkunft_unsicher: true`. Eine sicher erkannte Herkunft bleibt, wie sie ist. Das Formular ist vorbefüllt und zeigt bei
   `herkunft_unsicher` den Hinweis „Nicht sicher erkannt, Vorgabe Deutsch“. Ein alter Vorschlag ohne `ebay` öffnet sich
   mit „Deutsch“ und demselben Hinweis. Absenden ohne Herkunft speichert `deutsch`, ein unbekannter Wert wird abgelehnt.
   `"Morris, Fauche , "` wird zu `["Morris", "Fauche"]`.
-- [ ] **2. `Erkennung` erweitern:** `herkunft` (`Literal` mit den neun Schlüsseln und `"unklar"`), `charaktere`,
+- [x] **2. `Erkennung` erweitern:** `herkunft` (`Literal` mit den neun Schlüsseln und `"unklar"`), `charaktere`,
   `zeichner_autor`, `genres`, `superheldenteams` (je `list[str]`, Vorgabe leer). Prompt: Für diese Felder ist sicheres
   Wissen über genau diesen Band erlaubt wie beim Inhaltstext, im Zweifel leer bzw. Herkunft `unklar`. Disney und LTB sind
   immer `disney`, Manga immer `manga`. Eine deutsche Ausgabe allein macht die Herkunft nicht „deutsch“. Höchstens 3 Figuren und 2 Genres aus der Liste. Kein zusätzlicher KI-Aufruf.
-- [ ] **3. Review-Abschnitt „eBay“:** Auswahl Herkunft (immer vorbelegt, mit Anzeige der Kategorie), dazu Textfelder für Figuren,
+- [x] **3. Review-Abschnitt „eBay“:** Auswahl Herkunft (immer vorbelegt, mit Anzeige der Kategorie), dazu Textfelder für Figuren,
   Zeichner/Autor, Genre, Superheldenteam (mit Komma getrennt) und Ursprungsland (bei Sprache `de` mit „Deutschland“ vorbelegt).
-- [ ] **4.** Doku und ADR-0010 (Wissensausnahme gilt auch für die eBay-Felder) anpassen. Alle Tests grün, Commit.
+- [x] **4.** Doku und ADR-0010 (Wissensausnahme gilt auch für die eBay-Felder) anpassen. Alle Tests grün, Commit.
 
 ### Aufgabe 3: Preis-Multiplikator im Review
 
@@ -184,8 +184,8 @@ Rechnung bei Quelle `katalog`: Katalogpreis des Zustands × Aufschlag × Multipl
 anderen Quellen wirkt er nicht und wird als 1,0 gespeichert. „Endpreis überschreiben“ gilt immer unverändert. Artikel, die
 schon im Shop sind, ändern ihren Preis nicht.
 
-- [ ] **1. Konfiguration:** unter `katalog:` neu `multiplikator: {standard: 1.0, min: 0.1, max: 10}`.
-- [ ] **2. Tests, rot** (`KAT = {1: 18, 2: 6, 3: 3}`, Zustand 2):
+- [x] **1. Konfiguration:** unter `katalog:` neu `multiplikator: {standard: 1.0, min: 0.1, max: 10}`.
+- [x] **2. Tests, rot** (`KAT = {1: 18, 2: 6, 3: 3}`, Zustand 2):
 
 ```python
 @pytest.mark.parametrize("quelle,m,final", [("katalog", 1.0, 5.99), ("katalog", 1.5, 8.99), ("katalog", 2.0, 11.99)])
@@ -200,14 +200,14 @@ def test_multiplikator_wirkt_nur_auf_den_katalog(cfg):
 
   Dazu im Ablauf: Formular ohne Feld oder mit leerem Feld rechnet mit 1,0; „1,5“ und „1.5“ sind gleich; „abc“, 0 und 11
   ergeben eine Fehlermeldung; der überschriebene Endpreis bleibt; das Metadatum steht nach `finalize` in S3.
-- [ ] **3. Review:** Feld „Preis-Multiplikator“ im Abschnitt Preis mit dem Hinweis „nur Katalogpreise, bleibt in diesem
+- [x] **3. Review:** Feld „Preis-Multiplikator“ im Abschnitt Preis mit dem Hinweis „nur Katalogpreise, bleibt in diesem
   Browser gespeichert“. Speichern wie bei der Lagerposition: `localStorage`-Schlüssel `comics-preis-multiplikator`, gilt
   für alle Hefte dieses Browsers, nicht Teil des Entwurfs je Heft. Ist nichts oder kein gültiger Wert gespeichert, gilt
   1,0. Ein bestätigtes oder zurückgeholtes Heft zeigt den Wert, mit dem es berechnet wurde. Die Vorschau rechnet live mit
   und nennt den Faktor in der Rechenzeile, z. B. `… × 1,5 Multiplikator = 9,00 € → gerundet`.
-- [ ] **4.** Im Browser (Sandbox) prüfen: Wert setzen, nächstes Heft öffnen, neu laden. Der Wert bleibt, und Vorschau und
+- [x] **4.** Im Browser (Sandbox) prüfen: Wert setzen, nächstes Heft öffnen, neu laden. Der Wert bleibt, und Vorschau und
   gespeicherter Preis sind gleich.
-- [ ] **5.** ADR-0011 und Doku anpassen, Tests grün, Commit: `Review: Multiplikator für Katalogpreise (gemäß ADR-0011)`
+- [x] **5.** ADR-0011 und Doku anpassen, Tests grün, Commit: `Review: Multiplikator für Katalogpreise (gemäß ADR-0011)`
 
 ### Aufgabe 4: Anlage in Shopify
 
@@ -217,7 +217,7 @@ def test_multiplikator_wirkt_nur_auf_den_katalog(cfg):
 **Nutzt:** `ebay.metafelder`, `ebay.kuerzen`. **Liefert:** `artikel_handle(d, zustaende) -> str` und
 `artikel_felder(d, zustaende, cfg) -> dict` mit `title` und `metafields` (auch für Aufgabe 6).
 
-- [ ] **1. Tests, rot:**
+- [x] **1. Tests, rot:**
   - Neuer Artikel: Handle `asterix-12-ehapa-z2`, Status `DRAFT`, Tag `ebay-pending`, Option „Zustand“ mit
     dem einen Wert „2 – gut“, eine Variante, `condition_id` 4000 steckt in `productCreate.metafields`, kein Metafeld `ebay.specifics` an der Variante.
   - Gleiches Heft, gleicher Zustand: Menge steigt; Status, Tags und Metafelder bleiben unverändert.
@@ -228,19 +228,19 @@ def test_multiplikator_wirkt_nur_auf_den_katalog(cfg):
   - Beschreibung über 500.000 Zeichen oder SKU über 50 löst `ShopifyError` aus. `make_sku` (Altfälle) bleibt mit
     langem Titel ≤ 50, dafür Titelanteil 16 statt 30 Zeichen.
   - `load_pricing()["shopify"]["produkt_status"] == "DRAFT"` (bisher `ACTIVE`).
-- [ ] **2. Umsetzen.** `product_handle` bleibt ohne Zustand, weil die Ordnerumbenennung (`scan_handle`) ihn nutzt.
+- [x] **2. Umsetzen.** `product_handle` bleibt ohne Zustand, weil die Ordnerumbenennung (`scan_handle`) ihn nutzt.
   `comic-key:` behält ihn ebenfalls und verbindet so dasselbe Heft in mehreren Zuständen. Option, Variantenanlage und
   Beschreibung bleiben wie bisher.
   Die Prüfung auf die alte Option „Exemplar“ und ihr Test entfallen, da neue Handles solche Produkte nicht mehr treffen.
-- [ ] **3. ADR-0012** auf das neue Modell ändern: Produkt je Zustand, Option mit einem Wert, Entwurf und `ebay-pending`,
+- [x] **3. ADR-0012** auf das neue Modell ändern: Produkt je Zustand, Option mit einem Wert, Entwurf und `ebay-pending`,
   eBay-Metafelder. Das alte Modell kommt zu den verworfenen Alternativen. E4 in `GO-LIVE.md` schließen.
-- [ ] **4.** Alle Tests grün, Commit: `Shopify: ein Artikel je Zustand, Entwurf mit ebay-pending (gemäß ADR-0012)`
+- [x] **4.** Alle Tests grün, Commit: `Shopify: ein Artikel je Zustand, Entwurf mit ebay-pending (gemäß ADR-0012)`
 
 ### Aufgabe 5: Sandbox, dann Comic-Rechner
 
 - [ ] **1.** Sandbox neu starten (`scripts/sandbox-orbstack.sh up`) und ein Testheft bis zum Review bringen.
 - [ ] **2. OK von Roman einholen:** Das Bestätigen legt einen Entwurf mit `cmx-sbx-` im echten Shop an.
-- [ ] **3.** Artikel zurücklesen: Option „Zustand“ mit einem Wert, genau eine Variante; Preis, Bestand, Bilder und alle
+- [ ] **3.** Artikel zurücklesen (Sandbox-Artikel ohne Tag `ebay-pending`, damit kein Testartikel bei eBay landet): Option „Zustand“ mit einem Wert, genau eine Variante; Preis, Bestand, Bilder und alle
   sechs Metafelder stimmen.
 - [ ] **4.** Mit Romans OK pushen und ausrollen:
   `ssh -i ~/.ssh/id_ed25519_comics comicadmin@192.168.40.120 'sudo comics-update --tags apps'`.

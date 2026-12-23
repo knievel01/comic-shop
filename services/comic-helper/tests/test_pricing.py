@@ -130,11 +130,14 @@ def test_production_config_searches_the_web_only_on_request(cfg):
 
 def test_sandbox_can_override_sku_prefix_and_product_status(monkeypatch):
     """The sandbox shares the shop with production: its SKUs get their own prefix, its products stay drafts."""
-    assert load_pricing()["sku"]["praefix"] == "cmx-" and load_pricing()["shopify"]["produkt_status"] == "ACTIVE"
+    assert load_pricing()["sku"]["praefix"] == "cmx-" and load_pricing()["shopify"]["produkt_status"] == "DRAFT"
+    assert load_pricing()["ebay"]["tag_neu"] == "ebay-pending"
     monkeypatch.setenv("SKU_PRAEFIX", "cmx-sbx-")
-    monkeypatch.setenv("SHOPIFY_PRODUKT_STATUS", "DRAFT")
+    monkeypatch.setenv("SHOPIFY_PRODUKT_STATUS", "ARCHIVED")
+    monkeypatch.setenv("EBAY_TAG_NEU", "")   # its test articles must not be picked up for eBay
     cfg = load_pricing()
-    assert cfg["sku"]["praefix"] == "cmx-sbx-" and cfg["shopify"]["produkt_status"] == "DRAFT"
+    assert cfg["sku"]["praefix"] == "cmx-sbx-" and cfg["shopify"]["produkt_status"] == "ARCHIVED"
+    assert cfg["ebay"]["tag_neu"] == ""
 
 
 def test_product_status_override_rejects_typos(monkeypatch):

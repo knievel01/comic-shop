@@ -19,11 +19,11 @@
                          │  Titel/Zustand/Z1-Preis/Inhaltstext bestätigen, Endpreis live
                          ▼
  Tag status=bestaetigt ──Webhook──> n8n 02 (+ 15-min-Nachzügler)
-                         │  1. Shopify: Produkt/Variante anlegen (idempotent per SKU),
+                         │  1. Shopify: Artikel je Zustand als Entwurf anlegen (idempotent),
                          │     Inhaltstext ins Metafeld comic.inhalt (nur wenn leer, ADR-0012)
                          │  2. S3: Metadaten per CopyObject REPLACE, nach aktiv/
                          ▼
- S3  aktiv/<id>.pdf (alle Metadaten am Objekt)          Shopify: Variante, Menge = Anzahl
+ S3  aktiv/<id>.pdf (alle Metadaten am Objekt)          Shopify: Artikel je Zustand, Menge = Anzahl
                                                             │
                                      Verkauf, Storno, Retoure nur in Shopify,
                                      kein Rückkanal zum Rechner (ADR-0025)

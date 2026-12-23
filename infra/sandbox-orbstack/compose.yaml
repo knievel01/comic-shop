@@ -82,6 +82,7 @@ services:
       # the sandbox may write into the production shop: own SKU prefix, products only as drafts (config.py)
       SKU_PRAEFIX: "cmx-sbx-"
       SHOPIFY_PRODUKT_STATUS: DRAFT
+      EBAY_TAG_NEU: ""   # test articles must not be picked up for eBay
       # price catalog in Aurora DSQL (read only, same database as production, infra/aws-katalog): no secret here, the
       # comic helper assumes the IAM role with the sandbox keys from comics.env and connects with a token
       KATALOG_DSN: "host=2zuiuxgb2uajubgznrja5xbifq.dsql.eu-central-1.on.aws port=5432 dbname=postgres user=katalog_leser"

@@ -1,11 +1,13 @@
-"""Shopify Admin GraphQL: one product per title/issue/publisher, one variant per condition, quantity = copies.
+"""Shopify Admin GraphQL: one product per title/issue/publisher and condition, quantity = copies (ADR-0012).
 
-Option "Zustand" only (e.g. "2 – gut"). Not every copy is scanned (ADR-0012): the scan of one sample, with its
-count (Anzahl), is one variant with that quantity. Another scan of the same title, issue and condition counts the
-quantity up (inventoryAdjustQuantities, idempotent per copy) and keeps the variant's price, pictures and SKU. The
-SKU is the running number of the first scan. Sales are handled in Shopify only (ADR-0025).
+The condition is part of the handle (asterix-12-ehapa-z2), because the eBay condition is a product field. Each
+product has the option "Zustand" with exactly one value and one variant. New products are drafts with the tag
+ebay-pending and the ebay.* metafields (ebay.py).
 
-A condition range ("Sammelposten · Zustand 1–3") is its own variant; the product description then explains it.
+Not every copy is scanned: the scan of one sample, with its count (Anzahl), makes the product with that quantity.
+Another scan of the same comic in the same condition counts the quantity up (inventoryAdjustQuantities, idempotent
+per copy) and changes nothing else. The SKU is the running number of the first scan. Sales are handled in Shopify
+only (ADR-0025). A condition range ("Sammelposten · Zustand 1–3") is its own product; its description explains it.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from dataclasses import dataclass
 
 import httpx2
 
-from . import pricing
+from . import ebay, pricing
 
 log = logging.getLogger("comic_helper.shopify")
 
@@ -61,10 +63,29 @@ def product_title(titel: str, ausgabe: str, untertitel: str, verlag: str) -> str
     return t
 
 
+def artikel_handle(d: dict, zustaende: Sequence[int]) -> str:
+    """Handle of the product for this comic in this condition; it is what finds the product again."""
+    base = product_handle(d["titel"], d.get("ausgabe", ""), d.get("verlag", ""))
+    return f"{base}-z{pricing.condition_key(zustaende)}"
+
+
+def artikel_felder(d: dict, zustaende: Sequence[int], cfg: dict) -> dict:
+    """Title (within eBay's limit: the publisher goes first) and ebay.* metafields of a product."""
+    limit = cfg["ebay"]["max_zeichen"]["titel"]
+    parts = (d["titel"], d.get("ausgabe", ""), d.get("untertitel", ""))
+    title = product_title(*parts, d.get("verlag", ""))
+    if len(title) > limit:
+        title = ebay.kuerzen(product_title(*parts, ""), limit)
+    try:
+        return {"title": title, "metafields": ebay.metafelder(d, zustaende, cfg)}
+    except ValueError as e:
+        raise ShopifyError(f"{e}. Bitte das Heft mit „Zurückholen“ öffnen, die eBay-Angaben prüfen und neu bestätigen.")
+
+
 def make_sku(titel: str, ausgabe: str, zustand: int | str, short: str) -> str:
-    """zustand: 2 or '1-3' for a lot (pricing.condition_key)."""
+    """zustand: 2 or '1-3' for a lot (pricing.condition_key). At most 50 characters, eBay's limit."""
     issue = slugify(ausgabe, 15) if ausgabe and ausgabe != "-" else "x"
-    return f"{slugify(titel, 30) or 'comic'}-{issue}-z{zustand}-{short}"
+    return f"{slugify(titel, 16) or 'comic'}-{issue}-z{zustand}-{short}"
 
 
 LAGERPOSITION_MAX = 60  # characters, also checked in the review form
@@ -102,14 +123,11 @@ def description_html(proposal: dict, cfg: dict) -> str:
     )
 
 
-LOT_MARKER = "Sammelposten:</strong>"
-
-
 def lot_paragraph(zustaende: Sequence[int], cfg: dict) -> str:
     """Explains lots in the product description (ADR-0012), with this lot as example."""
     label = html.escape(pricing.lot_label(zustaende))
     return (
-        f"<p><strong>{LOT_MARKER} Von diesem Heft haben wir mehrere Exemplare. "
+        "<p><strong>Sammelposten:</strong> Von diesem Heft haben wir mehrere Exemplare. "
         f"Bei der Variante „{label}“ erhalten Sie eines davon in "
         f"{html.escape(pricing.lot_range_words(zustaende, cfg))}, nie schlechter. "
         "Die Bilder dieser Variante zeigen ein Beispielexemplar; Ihr Heft kann davon leicht abweichen.</p>"
@@ -138,7 +156,6 @@ PRODUCT_BY_HANDLE = """
 query($handle: String!) {
   productByIdentifier(identifier: {handle: $handle}) {
     id
-    descriptionHtml
     metafield(namespace: "comic", key: "inhalt") { value }
     variants(first: 250) { nodes { id sku price inventoryItem { id }
       lagerposition: metafield(namespace: "comic", key: "lagerposition") { value }
@@ -167,14 +184,6 @@ INVENTORY_ADD = """
 mutation($input: InventoryAdjustQuantitiesInput!, $key: String!) {
   inventoryAdjustQuantities(input: $input) @idempotent(key: $key) {
     userErrors { field message code }
-  }
-}"""
-
-PRODUCT_UPDATE = """
-mutation($product: ProductUpdateInput!) {
-  productUpdate(product: $product) {
-    product { id }
-    userErrors { field message }
   }
 }"""
 
@@ -290,8 +299,8 @@ class Shopify:
     def add_copy(self, *, copy_short_id: str, proposal: dict, zustand: int | Sequence[int], price: float,
                  image_urls: list[str], cfg: dict, anzahl: int = 1, inhalt: str | None = None,
                  sku: str | None = None, lagerposition: str = "", idempotency_key: str | None = None) -> VariantResult:
-        """Puts a confirmed scan into the shop: its own variant, or counted into the variant of the same product and
-        condition (ADR-0012). Safe to repeat: a variant with this copy's SKU is returned as it is, and a count is
+        """Puts a confirmed scan into the shop: as a new draft product, or counted into the product of the same comic
+        and condition (ADR-0012). Safe to repeat: a variant with this copy's SKU is returned as it is, and a count is
         sent with `idempotency_key` (default: the short id), which Shopify applies only once.
         sku is the shop's running number; without it (copies confirmed before the numbers) the long form with the
         copy's short id is used.
@@ -310,52 +319,49 @@ class Shopify:
                 self._add_lagerposition(existing, lagerposition)
             return VariantResult(existing["product"]["id"], existing["id"], sku, created=False)
 
-        handle = product_handle(titel, ausgabe, verlag)
+        handle, limits = artikel_handle(proposal, zustaende), cfg["ebay"]["max_zeichen"]
         product = self.gql(PRODUCT_BY_HANDLE, {"handle": handle})["productByIdentifier"]
-        strategy = "DEFAULT"
         has_inhalt = False
         if product is None:
             shop_cfg = cfg.get("shopify", {})
-            tags = ["comic", f"comic-key:{handle}"]
-            tags += [t for t in (verlag, proposal.get("sprache"), proposal.get("format")) if t]
+            tags = ["comic", f"comic-key:{product_handle(titel, ausgabe, verlag)}", cfg["ebay"]["tag_neu"]]
+            tags += [verlag, proposal.get("sprache"), proposal.get("format")]
+            description = description_html(proposal, cfg) + (lot_paragraph(zustaende, cfg) if lot else "")
+            if len(description) > limits["beschreibung"]:
+                raise ShopifyError(f"Beschreibung ist länger als {limits['beschreibung']} Zeichen")
+            if len(sku) > limits["sku"]:
+                raise ShopifyError(f"SKU {sku} ist länger als {limits['sku']} Zeichen")
             created = self._check(self.gql(PRODUCT_CREATE, {"product": {
-                "title": product_title(titel, ausgabe, proposal.get("untertitel", ""), verlag),
+                **artikel_felder(proposal, zustaende, cfg),
                 "handle": handle,
-                "descriptionHtml": description_html(proposal, cfg) + (lot_paragraph(zustaende, cfg) if lot else ""),
+                "descriptionHtml": description,
                 "vendor": verlag if shop_cfg.get("hersteller_aus_verlag", True) else None,
                 "productType": shop_cfg.get("produkt_typ", "Comic"),
-                "status": shop_cfg.get("produkt_status", "ACTIVE"),
-                "tags": tags,
+                "status": shop_cfg.get("produkt_status", "DRAFT"),
+                "tags": [t for t in tags if t],
                 "productOptions": [{"name": "Zustand", "values": [{"name": zustand_label}]}],
             }})["productCreate"], "productCreate")
             product_id = created["product"]["id"]
-            # productCreate adds a placeholder variant with these option values; replace it
-            strategy = "REMOVE_STANDALONE_VARIANT"
-            if self.publication_ids:
-                self._check(self.gql(PUBLISH, {"id": product_id, "input": [
-                    {"publicationId": p} for p in self.publication_ids]})["publishablePublish"], "publish")
         else:
             product_id = product["id"]
-            variants = product["variants"]["nodes"]
-            if any(o["name"] == "Exemplar" for v in variants for o in v["selectedOptions"]):
-                raise ShopifyError(f"Das Produkt {handle} hat noch die alte Option „Exemplar“ (ADR-0012): "
-                                   "bitte in Shopify löschen, dann neu anlegen")
             has_inhalt = bool(((product.get("metafield") or {}).get("value") or "").strip())
+            variants = [v for v in product["variants"]["nodes"] if v["sku"]]
             same = next((v for v in variants if {"name": "Zustand", "value": zustand_label} in v["selectedOptions"]), None)
             if same:
                 return self._count_into(product_id, same, anzahl=anzahl, price=price, lagerposition=lagerposition,
                                         key=idempotency_key or copy_short_id, inhalt=inhalt, has_inhalt=has_inhalt)
-            desc = product.get("descriptionHtml") or ""
-            if lot and LOT_MARKER not in desc:  # first lot of this title: explain lots, keep manual edits
-                self._check(self.gql(PRODUCT_UPDATE, {"product": {
-                    "id": product_id, "descriptionHtml": desc + lot_paragraph(zustaende, cfg)}})["productUpdate"],
-                    "productUpdate")
+            if variants:
+                raise ShopifyError(f"Der Artikel {handle} hat keine Variante „{zustand_label}“ mehr. Bitte in Shopify prüfen.")
+            # no variant with a SKU: an earlier attempt stopped after productCreate, finish it below
+        if self.publication_ids:
+            self._check(self.gql(PUBLISH, {"id": product_id, "input": [
+                {"publicationId": p} for p in self.publication_ids]})["publishablePublish"], "publish")
 
         alt = f"{titel} {ausgabe} – Beispielexemplar, {zustand_label}"
         media = [{"originalSource": u, "mediaContentType": "IMAGE", "alt": alt} for u in image_urls]
         result = self._check(self.gql(VARIANTS_CREATE, {
             "productId": product_id,
-            "strategy": strategy,
+            "strategy": "REMOVE_STANDALONE_VARIANT",  # replaces the placeholder variant of productCreate
             "media": media,
             "variants": [{
                 "optionValues": [{"optionName": "Zustand", "name": zustand_label}],

@@ -11,7 +11,7 @@
 3. Publication-ID des Online Stores (GraphQL `publications { nodes { id name } }`) → `SHOPIFY_PUBLICATION_IDS`.
 4. Keine Webhooks einrichten: Verkäufe werden nur in Shopify geführt (ADR-0025).
 5. Theme: ausverkaufte Varianten ausblenden.
-6. Zuerst mit einem **Entwicklungs-/Testshop** und `produkt_status: DRAFT` in `config/pricing.yaml` beginnen (im Zielbetrieb seit 12.11.2026 `ACTIVE`).
+6. Zuerst mit einem **Entwicklungs-/Testshop** und `produkt_status: DRAFT` in `config/pricing.yaml` beginnen (im Zielbetrieb 12.11. bis 23.12.2026 `ACTIVE`, seitdem Entwürfe mit Tag `ebay-pending`, ADR-0012).
 
 ### 2. n8n
 
@@ -120,7 +120,7 @@ verkaufte Exemplare, ADR-0025; in
 
 1. 50 echte Comics scannen und bestätigen (mindestens 1 mit Korrektur, 1 mit überschriebenem Preis).
 2. Zwischen Scan und Bestätigung `kubectl -n comics rollout restart deploy/n8n deploy/comic-helper`. Nichts geht verloren.
-3. Im Testshop: Variante mit SKU (laufende Nummer), Lagerposition (Metafeld), Preis, Bestand (= Anzahl, ein zweites gleiches Heft zählt hoch) und Bild prüfen.
+3. Im Testshop: Artikel als Entwurf mit Tag `ebay-pending`, `ebay.*`-Metafeldern und genau einer Variante mit SKU (laufende Nummer), Lagerposition (Metafeld), Preis, Bestand (= Anzahl, ein zweites gleiches Heft zählt hoch) und Bild prüfen.
    Einmalig je Shop vorher: `python -m comic_helper.shopify_setup` im comic-helper-Container legt das Metafeld an.
 4. Testbestellung → in Shopify Bestand 0, Variante im Shop ausgeblendet. In S3 ändert sich nichts (ADR-0025).
 5. Tagesmail am nächsten Morgen mit S3-Stand vergleichen.

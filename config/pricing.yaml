@@ -128,15 +128,15 @@ inhalt:
   pruefpflicht: [wissen]   # Quellen, bei denen die Fachkraft "Text geprüft" ankreuzen muss (rueckseite | wissen)
 
 shopify:
-  # ACTIVE = sofort sichtbar (sofern Vertriebskanal veröffentlicht), DRAFT = erst prüfen.
-  # Go-Live: erst DRAFT, ab 12.11.2026 auf Wunsch des Betreibers ACTIVE (ADR-0011). Änderung zuerst in der Sandbox (ADR-0027).
-  # Sichtbar im Online-Shop nur mit SHOPIFY_PUBLICATION_IDS in comics.env (sonst aktiv, aber ohne Vertriebskanal).
-  produkt_status: ACTIVE
+  # Neue Artikel sind Entwürfe mit dem Tag ebay.tag_neu (Roman, 23.12.2026), freigegeben wird in Shopify (ADR-0012).
+  # ACTIVE wäre sofort sichtbar, sofern SHOPIFY_PUBLICATION_IDS in comics.env gesetzt ist.
+  produkt_status: DRAFT
   produkt_typ: Comic
   hersteller_aus_verlag: true
 
 # eBay-Felder am Artikel (ADR-0012), geschrieben als Metafelder ebay.*. Vorgaben von Sebastian, 23.12.2026.
 ebay:
+  tag_neu: ebay-pending   # Tag neuer Artikel; die Sandbox setzt keinen (EBAY_TAG_NEU in compose.yaml)
   max_zeichen: {titel: 80, sku: 50, merkmal: 65, zustandstext: 1000, beschreibung: 500000}
   kategorien:
     "259104": "Sammeln & Seltenes:Comics & Comic-Fanartikel:Amerikanische Comics:Comics & Graphic Novels"

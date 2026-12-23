@@ -73,7 +73,7 @@ Pro Comic:
    Heldenteam schlägt die KI vor (mehrere mit Komma trennen); was unklar ist, bleibt leer.
 2. **Anzahl** prüfen. Es muss nicht jedes Heft einzeln gescannt werden: Bei mehreren gleichen Heften im selben Zustand
    wird eins gescannt und die Stückzahl eingetragen (falls sie beim Hochladen noch nicht angegeben wurde). Gibt es das Heft
-   in diesem Zustand im Shop schon, wird dessen Menge hochgezählt; Preis und Bilder der Variante bleiben, eine andere
+   in diesem Zustand im Shop schon, wird dessen Menge hochgezählt; Preis und Bilder des Artikels bleiben, eine andere
    Lagerposition wird angehängt.
    **Zustand** 0–4 wählen. Die Beschreibung steht unter jeder Stufe. Im Zweifel die schlechtere Stufe.
    Nur wenn ein Stapel **mehrere Zustände** hat (Sammelposten), den besten und den schlechtesten anklicken, z. B. 1 und 3:
@@ -92,9 +92,10 @@ Pro Comic:
    schreiben“** entsteht ein neuer Vorschlag (ersetzt den Text im Feld).
 6. **Lagerposition** eintragen (Pflicht), z. B. `Regal1/Fach2` oder `Postbox4711`. Der Browser merkt sich den Wert für alle
    weiteren Comics, bis du ihn änderst. Wer morgens anfängt, trägt ihn einmal ein.
-7. **Bestätigen und in den Shop.** Dabei bekommt das Heft seine SKU-Nummer (`cmx-11000`, `cmx-11001` …), sie steht danach im Kopf der Seite. Wird es in eine vorhandene Variante gezählt, gilt im Shop die SKU dieser Variante, die Nummer bleibt ungenutzt. Das nächste Exemplar öffnet sich automatisch.
+7. **Bestätigen und in den Shop.** Dabei bekommt das Heft seine SKU-Nummer (`cmx-11000`, `cmx-11001` …), sie steht danach im Kopf der Seite. Wird es zu einem vorhandenen Artikel gezählt, gilt im Shop dessen SKU, die Nummer bleibt ungenutzt. Das nächste Exemplar öffnet sich automatisch.
 
-Der Comic kommt danach von selbst in den Shop. Nichts weiter tun.
+Der Comic kommt danach von selbst in den Shop, als Entwurf mit dem Tag `ebay-pending`. Er ist für Kunden erst sichtbar,
+wenn er in Shopify freigegeben ist.
 
 Auf der Prüfseite blättern die Pfeile links und rechts am Bildschirmrand (oder Alt + Pfeiltaste) durch die Comics, die
 noch zu prüfen sind (offene zuerst, dann fehlerhafte, jeweils der älteste zuerst), ohne zurück zur Liste zu müssen.

@@ -30,7 +30,7 @@ Die Review-Oberfläche unterscheidet sich danach nur im Zugang:
 
 Entschieden am 05.11.: kein Rückkanal von Shopify, kein Cloudflare-Tunnel (ADR-0025).
 Entschieden am 05.11. (ADR-0011): **E2** Booklooker mit Beleg und Websuche-Vorschlag, **E3** Opus bleibt,
-**E4** echter Shop, erste Woche `DRAFT`. **E5** neuer Bucket per Terraform. Offen: **E1** Rechner, **E6** Deploy-Key.
+**E4** echter Shop, erste Woche `DRAFT`; seit 23.12.2026 ein Produkt je Zustand und neue Artikel immer `DRAFT` (ADR-0012). **E5** neuer Bucket per Terraform. Offen: **E1** Rechner, **E6** Deploy-Key.
 
 | Nr. | Frage | Empfehlung |
 | --- | --- | --- |

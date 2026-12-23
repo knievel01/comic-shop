@@ -38,6 +38,7 @@ Der Comic-Rechner holt seinen Stand per `ansible-pull` aus `main` (ADR-0002); de
 - Shopify-App und Anthropic-Konto sind für Sandbox und Produktion noch gemeinsam; sind beide Systeme aktiv, schreiben
   beide Entwürfe in denselben Shop. Ein eigener Dev-Shop für die Sandbox steht aus. Bis dahin trennt die Sandbox sich über `SKU_PRAEFIX=cmx-sbx-` und
   `SHOPIFY_PRODUKT_STATUS=DRAFT` (compose.yaml, Beschluss Roman 30.11.2026): keine gleichen SKUs, keine sichtbaren Produkte.
+  `EBAY_TAG_NEU` ist dort leer, damit kein Testartikel über den Tag `ebay-pending` bei eBay landet.
 
 ## Verworfene Alternativen
 - PoC nach dem Go-Live abbauen (kein Testort außer dem Laden); zweiter Namespace auf dem Comic-Rechner (teilt Risiko).

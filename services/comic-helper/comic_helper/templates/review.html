@@ -380,7 +380,7 @@ function show() {
   const bereich = zs.length > 1 ? `${zs[0]}–${zs[zs.length - 1]}` : zs[0];
   document.getElementById("stufe-hilfe").textContent = !zs.length ? HILFE_LEER
     : n > 1 && zs.length > 1 ? `Sammelposten: ${n} Hefte in Zustand ${bereich}. Im Shop: „Sammelposten · Zustand ${bereich}“, ${n} Stück.`
-    : n > 1 ? `${n} Hefte in Zustand ${bereich}: Im Shop gibt es eine Variante dafür, ihre Menge steigt um ${n}.`
+    : n > 1 ? `${n} Hefte in Zustand ${bereich}: Im Shop gibt es einen Artikel dafür, seine Menge steigt um ${n}.`
     : document.querySelector("input[name=zustand]:checked").dataset.hilfe;
   if (ov) { out.textContent = eur(ov); calc.textContent = "manuell überschrieben"; return; }
   if (!zs.length || !basis) { out.textContent = "?"; calc.textContent = "Zustand und Preis Z1 eingeben"; return; }
