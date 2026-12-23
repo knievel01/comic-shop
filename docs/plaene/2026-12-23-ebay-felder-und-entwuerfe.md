@@ -238,9 +238,9 @@ def test_multiplikator_wirkt_nur_auf_den_katalog(cfg):
 
 ### Aufgabe 5: Sandbox, dann Comic-Rechner
 
-- [ ] **1.** Sandbox neu starten (`scripts/sandbox-orbstack.sh up`) und ein Testheft bis zum Review bringen.
-- [ ] **2. OK von Roman einholen:** Das Bestätigen legt einen Entwurf mit `cmx-sbx-` im echten Shop an.
-- [ ] **3.** Artikel zurücklesen (Sandbox-Artikel ohne Tag `ebay-pending`, damit kein Testartikel bei eBay landet): Option „Zustand“ mit einem Wert, genau eine Variante; Preis, Bestand, Bilder und alle
+- [x] **1.** Sandbox neu starten (`scripts/sandbox-orbstack.sh up`) und ein Testheft bis zum Review bringen.
+- [x] **2. OK von Roman einholen:** Das Bestätigen legt einen Entwurf mit `cmx-sbx-` im echten Shop an.
+- [x] **3.** Artikel zurücklesen (Sandbox-Artikel ohne Tag `ebay-pending`, damit kein Testartikel bei eBay landet): Option „Zustand“ mit einem Wert, genau eine Variante; Preis, Bestand, Bilder und alle
   sechs Metafelder stimmen.
   Danach den Testartikel mit Romans OK löschen: Dasselbe Heft aus der Produktion würde sonst in ihn hineingezählt und
   bekäme weder `cmx-`-SKU noch `ebay-pending`.

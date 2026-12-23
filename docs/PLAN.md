@@ -32,7 +32,7 @@ Inhaltstext je Heft (14.11.2026, seit 16.11. im Erkennungsaufruf ohne Zusatzkost
 `comic.inhalt` (ADR-0010, ADR-0012); eingeschaltet seit 15.11.2026.
 Sammelposten (05.11.2026): mehrere gleiche Hefte als ein Artikel mit Zustandsbereich (ADR-0012).
 eBay-Felder und Entwürfe (23.12.2026): Code fertig (Artikel je Zustand, `ebay.*`-Metafelder, Tag `ebay-pending`,
-Preis-Multiplikator; ADR-0010, 0011, 0012); ⬜ Sandbox-Test, ⬜ Rollout, ⬜ vorhandene Comics angleichen
+Preis-Multiplikator; ADR-0010, 0011, 0012); ✅ Sandbox-Test (Donald Duck 121 als Entwurf), ⬜ Rollout, ⬜ vorhandene Comics angleichen
 (`docs/plaene/2026-12-23-ebay-felder-und-entwuerfe.md`).
 
 Go-Live (05.11.2026): PoC abgenommen, Rollout auf den Comic-Rechner in der Woche ab 09.11.2026,
