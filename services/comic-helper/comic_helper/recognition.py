@@ -13,6 +13,8 @@ from typing import Literal
 import anthropic
 from pydantic import BaseModel, Field
 
+from . import ebay
+
 # Models that accept server-side refusal fallbacks (fallbacks="default")
 FALLBACK_MODELS = {"claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"}
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -62,6 +64,9 @@ CONDITION_SCALE_HEADER = "\nZustandsskala (Comicguide-Stufen):\n"
 
 
 Drehung = Literal[0, 90, 180, 270]
+# the keys of ebay.herkunft in config/pricing.yaml (a test keeps both in step) plus "unklar"
+Herkunft = Literal["amerikanisch", "britisch", "disney", "manga", "frankobelgisch", "deutsch", "italienisch",
+                   "niederlaendisch", "spanisch", "unklar"]
 
 
 class Feld(BaseModel):
@@ -94,6 +99,12 @@ class Erkennung(BaseModel):
     # The shop image is turned by that after the cut
     cover_drehung: Drehung = Field(description="Grad im Uhrzeigersinn, damit das Heft aufrecht steht")
     rueckseite_drehung: Drehung = Field(description="Grad im Uhrzeigersinn, damit das Heft aufrecht steht")
+    # details for the eBay item specifics (ADR-0010); always answered, "unklar" or an empty list when not sure
+    herkunft: Herkunft = Field(description="Comic-Tradition, im Zweifel unklar")
+    charaktere: list[str] = Field(description="höchstens 3 Hauptfiguren, im Zweifel leer")
+    zeichner_autor: list[str] = Field(description="Zeichner und Autoren dieses Bandes, im Zweifel leer")
+    genres: list[str] = Field(description="höchstens 2 aus der Liste, im Zweifel leer")
+    superheldenteams: list[str] = Field(description="z. B. X-Men, sonst leer")
 
 
 class RecognitionError(Exception):
@@ -116,6 +127,20 @@ diesen Band nutzen. Alle anderen Felder liest du weiterhin nur von den Scans ab;
 """
 
 
+EBAY_REGELN = """
+Angaben für eBay (Felder herkunft, charaktere, zeichner_autor, genres, superheldenteams):
+Auch für diese Felder darfst du sicheres Wissen über genau diesen Band nutzen. Bist du nicht sicher, lass sie leer.
+- herkunft: aus welcher Comic-Tradition die Serie ursprünglich stammt, nicht in welchem Land diese Ausgabe erschien.
+  Eine deutsche Ausgabe allein macht die Herkunft nicht "deutsch" (Asterix ist frankobelgisch, Batman amerikanisch).
+  Disney-Comics (auch LTB, Lustiges Taschenbuch, Micky Maus) sind immer "disney", Manga immer "manga".
+  Im Zweifel "unklar".
+- charaktere: höchstens 3 Hauptfiguren, Namen wie in der deutschen Ausgabe.
+- zeichner_autor: Zeichner und Autoren dieses Bandes, je Person ein Eintrag.
+- genres: höchstens 2, nur aus dieser Liste und genau so geschrieben: <<genres>>.
+- superheldenteams: Name des Teams, wenn das Heft von einem handelt (z. B. X-Men), sonst leer.
+"""
+
+
 def system_prompt(zustaende: dict | None = None, cfg: dict | None = None) -> str:
     """Rules plus the condition scale from config/pricing.yaml (single source, ADR-0011), plus the content-text
     section when inhalt.aktiv (ADR-0010)."""
@@ -127,6 +152,8 @@ def system_prompt(zustaende: dict | None = None, cfg: dict | None = None) -> str
     if cfg and (cfg.get("inhalt") or {}).get("aktiv"):
         from . import inhalt  # local import: inhalt imports from this module
         prompt += INHALT_HEADER + inhalt.regeln(cfg, "inhalt_text", "inhalt_quelle", "inhalt_sicherheit")
+    if cfg and cfg.get("ebay"):
+        prompt += EBAY_REGELN.replace("<<genres>>", ", ".join(cfg["ebay"]["genres"]))
     return prompt
 
 
@@ -225,7 +252,7 @@ def normalize_issue(value: str) -> str:
     return str(_roman_to_int(token))
 
 
-def to_proposal(e: Erkennung) -> dict:
+def to_proposal(e: Erkennung, cfg: dict) -> dict:
     """Flat dict for the review form."""
     def v(f: Feld) -> str:
         return (f.wert or "").strip()
@@ -252,4 +279,5 @@ def to_proposal(e: Erkennung) -> dict:
         "auffaelligkeiten": (e.auffaelligkeiten or "").strip(),
         "zustand_ki": e.zustand_empfehlung if e.zustand_empfehlung in (0, 1, 2, 3, 4) else None,
         "zustand_ki_begruendung": (e.zustand_begruendung or "").strip() if e.zustand_empfehlung in (0, 1, 2, 3, 4) else "",
+        "ebay": ebay.vorschlag(e.model_dump(), v(e.sprache).lower(), cfg),
     }

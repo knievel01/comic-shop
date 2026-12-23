@@ -50,6 +50,7 @@
   .abschnitt > h2 { position:absolute; top:-1rem; left:.9rem; margin:0; padding:.2rem .7rem .05rem; font-size:1.45rem;
                     background:var(--reiter); color:var(--reiter-text, var(--paper)); border:var(--strich); }
   .angaben { --reiter:var(--blue); --akzent:rgba(29,79,216,.45); }
+  .ebay    { --reiter:var(--ink); --akzent:var(--akzent-raster); }
   .zustand { --reiter:var(--yellow); --reiter-text:var(--ink); --akzent:var(--akzent-raster); }
   .preis   { --reiter:var(--red); --akzent:rgba(230,36,41,.45); }
   .lager   { --reiter:var(--ok); --akzent:rgba(18,130,59,.45); }
@@ -232,6 +233,27 @@
         <div><label>EAN / ISBN</label><input name="ean_isbn" value="{{ v.ean_isbn }}" inputmode="numeric" autocomplete="off"></div>
         <div><label>Notiz <small>(intern)</small></label><textarea name="notiz" rows="3">{% if v.notiz is defined %}{{ v.notiz }}{% elif preis_vorschlag and preis_vorschlag.notiz %}{{ preis_vorschlag.notiz }}{% endif %}</textarea></div>
       </div>
+    </section>
+
+    <section{{ sperre }} class="abschnitt raster ebay">
+      <h2>eBay</h2>
+      <div class="row">
+        <div><label for="herkunft">Herkunft <small>(bestimmt die Kategorie)</small></label>
+          <select name="herkunft" id="herkunft">
+            {% for h, d in cfg.ebay.herkunft.items() %}<option value="{{ h }}"{{ ' selected' if h == v.ebay.herkunft }}>{{ d.merkmale.values()|first or h|capitalize }} – {{ cfg.ebay.kategorien[d.kategorie].split(':')[2] }}</option>{% endfor %}
+          </select></div>
+        <div><label for="ursprungsland">Ursprungsland</label><input name="ursprungsland" id="ursprungsland" value="{{ v.ebay.ursprungsland }}" maxlength="65"></div>
+      </div>
+      {% if v.ebay.herkunft_unsicher %}<p class="hint">Nicht sicher erkannt, Vorgabe Deutsch. Bitte prüfen.</p>{% endif %}
+      <div class="row">
+        <div><label for="charaktere">Figuren</label><input name="charaktere" id="charaktere" value="{{ v.ebay.charaktere|join(', ') }}"></div>
+        <div><label for="zeichner_autor">Zeichner/Autor</label><input name="zeichner_autor" id="zeichner_autor" value="{{ v.ebay.zeichner_autor|join(', ') }}"></div>
+      </div>
+      <div class="row">
+        <div><label for="genres">Genre</label><input name="genres" id="genres" value="{{ v.ebay.genres|join(', ') }}"></div>
+        <div><label for="superheldenteams">Superheldenteam</label><input name="superheldenteams" id="superheldenteams" value="{{ v.ebay.superheldenteams|join(', ') }}"></div>
+      </div>
+      <p class="calc">Mehrere Einträge mit Komma trennen. Unklares leer lassen.</p>
     </section>
 
     <section{{ sperre }} class="abschnitt raster zustand">

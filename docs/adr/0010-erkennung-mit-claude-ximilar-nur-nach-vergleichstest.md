@@ -27,6 +27,10 @@ US-Comics und Manga ab und liefert Preise nicht vom deutschen Markt.
   Heft erzählt, 2 bis 4 Sätze, spoilerfrei, keine Aussagen zu Preis, Zustand oder Sammlerwert. Bei `quelle =
   wissen` muss die Fachkraft „Text geprüft“ ankreuzen. Keine Websuche und kein Abruf von Verlags- oder
   Katalogtexten. Schalter `inhalt.aktiv`.
+- **Angaben für eBay:** Herkunft (Comic-Tradition), Figuren, Zeichner/Autor, Genre und Superheldenteam entstehen im selben
+  Aufruf. Sie stehen selten auf dem Heft, deshalb gilt die Wissensausnahme auch für diese Felder: nur sicheres Wissen
+  über genau diesen Band, sonst leer. Genres nur aus `ebay.genres`. Ist die Herkunft unklar, gilt `ebay.herkunft_standard`
+  (Deutsch), und das Review weist darauf hin. Die Fachkraft bestätigt alle Angaben.
 - Kein automatischer Abgleich gegen Comic-Datenbanken ohne geprüfte, erlaubte Schnittstelle (ADR-0011).
 
 ## Konsequenzen

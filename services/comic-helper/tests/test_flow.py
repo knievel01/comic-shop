@@ -43,6 +43,9 @@ class FakeClaude:
         self.inhalt_calls = []
         self.drehung = (0, 0)  # clockwise degrees the fake wants the images turned
         self.format = "Softcover"
+        self.ebay = {"herkunft": "frankobelgisch", "charaktere": ["Asterix", "Obelix"],
+                     "zeichner_autor": ["Albert Uderzo", "René Goscinny"], "genres": ["Humor/Satire", "Römer"],
+                     "superheldenteams": []}
         self.rahmen = (None, None)  # frames of the comic on cover/back the fake "sees" (relative 0..1)
         self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self.parse))
         self.messages = SimpleNamespace(create=self.search)
@@ -78,7 +81,7 @@ class FakeClaude:
             zustand_empfehlung=1, zustand_begruendung="Kanten minimal bestoßen, sonst sauber.",
             inhalt_text=self.inhalt.text, inhalt_quelle=self.inhalt.quelle, inhalt_sicherheit=self.inhalt.sicherheit,
             cover_rahmen=self.rahmen[0], rueckseite_rahmen=self.rahmen[1],
-            cover_drehung=self.drehung[0], rueckseite_drehung=self.drehung[1],
+            cover_drehung=self.drehung[0], rueckseite_drehung=self.drehung[1], **self.ebay,
         )
         self.recognition_kwargs = kwargs
         return SimpleNamespace(stop_reason=self.stop_reason, parsed_output=out, model=kwargs["model"],
@@ -1274,3 +1277,76 @@ def test_a_hand_changed_z1_drops_the_catalog_condition_prices(env):
     env.client.post(f"/review/{cid}", data=form)
     price = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
     assert price["final"] == 7.99 and "katalog" not in price  # 20 x 0.4 x 1.0 = 8.00
+
+
+# --- eBay details in recognition and review (ADR-0010, ADR-0012) ---------------------------------
+def erkannt(env):
+    cid = str(uuid.uuid4())
+    upload_scan(env.s3, cid)
+    env.client.post("/api/scans/claim", headers=H)
+    assert env.client.post(f"/api/scans/{cid}/recognize", headers=H).status_code == 200
+    return cid
+
+
+def side_of(env, cid):
+    return env.store.read_json(f"eingang/{cid}.json")
+
+
+UNSICHER = "Nicht sicher erkannt, Vorgabe Deutsch"
+
+
+def test_ebay_angaben_kommen_in_den_vorschlag_und_ins_formular(env):
+    cid = erkannt(env)
+    assert side_of(env, cid)["vorschlag"]["ebay"] == {
+        "herkunft": "frankobelgisch", "herkunft_unsicher": False, "charaktere": ["Asterix", "Obelix"],
+        "zeichner_autor": ["Albert Uderzo", "René Goscinny"], "genres": ["Humor/Satire"],   # "Römer" is no eBay genre
+        "superheldenteams": [], "ursprungsland": "Deutschland"}
+    page = env.client.get(f"/review/{cid}").text
+    assert '<option value="frankobelgisch" selected>' in page and UNSICHER not in page
+    assert 'value="Albert Uderzo, René Goscinny"' in page and 'value="Deutschland"' in page
+
+
+def test_unsichere_herkunft_wird_deutsch_mit_hinweis(env):
+    env.claude.ebay["herkunft"] = "unklar"
+    cid = erkannt(env)
+    e = side_of(env, cid)["vorschlag"]["ebay"]
+    assert (e["herkunft"], e["herkunft_unsicher"]) == ("deutsch", True)
+    page = env.client.get(f"/review/{cid}").text
+    assert '<option value="deutsch" selected>' in page and UNSICHER in page
+
+
+def test_alter_vorschlag_ohne_ebay_oeffnet_mit_vorgabe(env):
+    cid = erkannt(env)
+    side = side_of(env, cid)
+    del side["vorschlag"]["ebay"]
+    env.store.write_json(f"eingang/{cid}.json", side)
+    page = env.client.get(f"/review/{cid}").text
+    assert '<option value="deutsch" selected>' in page and UNSICHER in page and 'value="Deutschland"' in page
+
+
+def test_review_speichert_ebay_angaben(env):
+    cid = erkannt(env)
+    r = env.client.post(f"/review/{cid}", follow_redirects=False, data=review_form(
+        herkunft="disney", charaktere="Donald Duck", zeichner_autor="Carl Barks, Don Rosa , ", genres="",
+        superheldenteams="", ursprungsland=" Italien "))
+    assert r.headers["location"] == "/review/?fertig=1"
+    assert side_of(env, cid)["entscheidung"]["ebay"] == {
+        "herkunft": "disney", "charaktere": ["Donald Duck"], "zeichner_autor": ["Carl Barks", "Don Rosa"], "genres": [],
+        "superheldenteams": [], "ursprungsland": "Italien"}
+
+
+def test_review_ohne_herkunft_ist_deutsch_und_unbekannte_wird_abgelehnt(env):
+    cid = erkannt(env)
+    r = env.client.post(f"/review/{cid}", data=review_form(herkunft="marsianisch"), follow_redirects=False)
+    assert "Herkunft" in unquote_plus(r.headers["location"]) and "entscheidung" not in side_of(env, cid)
+    env.client.post(f"/review/{cid}", data=review_form(herkunft=""), follow_redirects=False)
+    assert side_of(env, cid)["entscheidung"]["ebay"]["herkunft"] == "deutsch"
+
+
+def test_fremdsprachiges_heft_bekommt_kein_ursprungsland(env):
+    cid = erkannt(env)
+    side = side_of(env, cid)
+    side["vorschlag"]["sprache"] = "en"
+    del side["vorschlag"]["ebay"]
+    env.store.write_json(f"eingang/{cid}.json", side)
+    assert 'value="Deutschland"' not in env.client.get(f"/review/{cid}").text

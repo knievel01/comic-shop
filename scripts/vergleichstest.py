@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services" / "comic
 import anthropic  # noqa: E402
 
 from comic_helper import pdf, recognition  # noqa: E402
+from comic_helper.config import load_pricing  # noqa: E402
 
 
 def norm(s: str) -> str:
@@ -64,7 +65,7 @@ def main() -> int:
             res, info = recognition.recognize(
                 client, pdf.to_jpeg(pages[0], pdf.MODEL_MAX_EDGE), pdf.to_jpeg(pages[1], pdf.MODEL_MAX_EDGE),
                 model=args.model, effort=args.effort)
-            got, conf = recognition.to_proposal(res), recognition.overall_confidence(res)
+            got, conf = recognition.to_proposal(res, load_pricing()), recognition.overall_confidence(res)
             tokens.update(input=info["input_tokens"], output=info["output_tokens"])
         except Exception as e:  # keep going, record the error
             err = str(e)

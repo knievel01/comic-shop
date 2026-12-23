@@ -40,7 +40,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from PIL import Image
 
-from . import inhalt, katalog, marktpreis, pdf, pricing, recognition, report, statistik, storage
+from . import ebay, inhalt, katalog, marktpreis, pdf, pricing, recognition, report, statistik, storage
 from .config import Settings, pricing_config, settings
 from .shopify import Shopify, ShopifyError, product_handle
 from .storage import AKTIV, EINGANG, Store
@@ -252,7 +252,7 @@ def recognize(copy_id: str, store: Store = Depends(get_store), s: Settings = Dep
         raise HTTPException(503 if e.retryable else 502, f"Erkennung: {e}")
     recognition_s = round(time.monotonic() - t_claude, 1)
 
-    proposal = recognition.to_proposal(result)
+    proposal = recognition.to_proposal(result, cfg)
     drehungen = [result.cover_drehung, result.rueckseite_drehung]
     verfahren = _cut_by_frames(store, copy_id, verfahren, (result.cover_rahmen, result.rueckseite_rahmen),
                                 drehungen, rand, renders)
@@ -875,6 +875,8 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
     side.setdefault("vorschlag", EMPTY_PROPOSAL)
     side.setdefault("preis_vorschlag", None)
     v = side.get("entscheidung") or side["vorschlag"]
+    if not v.get("ebay"):  # recognized or confirmed before there were eBay details
+        v = {**v, "ebay": side["vorschlag"].get("ebay") or ebay.vorschlag({}, v.get("sprache") or "", cfg)}
     q = quote_plus(" ".join(x for x in (v.get("titel", ""), v.get("untertitel", "")) if x and x != "-"))
     links = {name: url.replace("{q}", q) for name, url in cfg["suchlinks"].items()}
     js_cfg = {
@@ -1010,6 +1012,10 @@ def _checked_inhalt(text: str, draft: dict | None, geprueft: bool, cfg: dict) ->
     return {"text": text, "quelle": quelle, "geprueft": geprueft}
 
 
+def _liste(text: str) -> list[str]:
+    return [x.strip() for x in text.split(",") if x.strip()]
+
+
 @app.post("/review/{copy_id}", dependencies=[Depends(require_reviewer)])
 def review_submit(
     copy_id: str,
@@ -1035,6 +1041,12 @@ def review_submit(
     katalog_z3: str = Form(""),
     notiz: str = Form(""),
     lagerposition: str = Form(""),
+    herkunft: str = Form(""),
+    charaktere: str = Form(""),
+    zeichner_autor: str = Form(""),
+    genres: str = Form(""),
+    superheldenteams: str = Form(""),
+    ursprungsland: str = Form(""),
     inhalt_text: str = Form("", alias="inhalt"),
     inhalt_geprueft: str = Form(""),
 ):
@@ -1063,6 +1075,9 @@ def review_submit(
         katalog = {}  # the catalog's condition prices only while Z1 is still the catalog's Z1
     if not titel.strip():
         return back("Titel fehlt")
+    herkunft = herkunft or cfg["ebay"]["herkunft_standard"]
+    if herkunft not in cfg["ebay"]["herkunft"]:
+        return back("Herkunft ist unbekannt, bitte aus der Liste wählen")
     lagerposition = lagerposition.strip()
     if not lagerposition:
         return back("Lagerposition fehlt: Regal und Fach eintragen, z. B. Regal1/Fach2")
@@ -1119,6 +1134,9 @@ def review_submit(
             for f, val in (("titel", titel), ("ausgabe", ausgabe), ("verlag", verlag))
         ),
         "sku_nummer": sku_nummer, "lagerposition": lagerposition,
+        "ebay": {"herkunft": herkunft, "charaktere": _liste(charaktere), "zeichner_autor": _liste(zeichner_autor),
+                 "genres": _liste(genres), "superheldenteams": _liste(superheldenteams),
+                 "ursprungsland": ursprungsland.strip()},
     }
     store.write_json(side_key, side)
     store.update_tags(key, status="bestaetigt")

@@ -67,6 +67,10 @@ Pro Comic:
    (Hardcover oder Softcover, `formate` in `config/pricing.yaml`). Vorausgewählt ist Softcover (`format_standard`);
    Hardcover setzt die KI nur, wenn sie den festen Einband erkennt.
    Auf ein Bild klicken = groß anzeigen.
+   Im Abschnitt **eBay** die **Herkunft** prüfen: Sie bestimmt die eBay-Kategorie. Gemeint ist, woher die Serie stammt,
+   nicht wo das Heft gedruckt wurde (Asterix ist frankobelgisch, Disney und LTB immer „Disney“, Manga immer „Manga“). Steht
+   dort „Nicht sicher erkannt, Vorgabe Deutsch“, bitte selbst wählen. Figuren, Zeichner/Autor, Genre und
+   Superheldenteam schlägt die KI vor (mehrere mit Komma trennen); was unklar ist, bleibt leer.
 2. **Anzahl** prüfen. Es muss nicht jedes Heft einzeln gescannt werden: Bei mehreren gleichen Heften im selben Zustand
    wird eins gescannt und die Stückzahl eingetragen (falls sie beim Hochladen noch nicht angegeben wurde). Gibt es das Heft
    in diesem Zustand im Shop schon, wird dessen Menge hochgezählt; Preis und Bilder der Variante bleiben, eine andere

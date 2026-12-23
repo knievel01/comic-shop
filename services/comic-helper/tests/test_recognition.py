@@ -29,3 +29,19 @@ def test_prompt_enthaelt_inhaltsabschnitt_nur_wenn_eingeschaltet():
     assert "Alle anderen Felder liest du weiterhin nur von den Scans ab" in p
     assert "inhalt_text" not in system_prompt(None, {"inhalt": {"aktiv": False, "max_zeichen": 600}})
     assert "inhalt_text" not in system_prompt(None)
+
+
+def test_prompt_nennt_ebay_felder_und_erlaubte_genres():
+    from comic_helper.config import load_pricing
+    from comic_helper.recognition import system_prompt
+    cfg = load_pricing()
+    p = system_prompt(None, cfg)
+    assert "zeichner_autor" in p and "LTB" in p and all(g in p for g in cfg["ebay"]["genres"])
+    assert "zeichner_autor" not in system_prompt(None, {})
+
+
+def test_herkunft_kennt_genau_die_werte_der_konfiguration():
+    from typing import get_args
+    from comic_helper.config import load_pricing
+    from comic_helper.recognition import Herkunft
+    assert set(get_args(Herkunft)) == {*load_pricing()["ebay"]["herkunft"], "unklar"}

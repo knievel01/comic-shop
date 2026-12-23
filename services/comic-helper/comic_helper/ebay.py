@@ -29,6 +29,21 @@ def _herkunft(d: dict, cfg: dict) -> dict:
     return cfg["ebay"]["herkunft"][key]
 
 
+def vorschlag(angaben: dict, sprache: str, cfg: dict) -> dict:
+    """Form values from what the recognition says ({} for older proposals). An unclear origin becomes the default."""
+    c, herkunft = cfg["ebay"], angaben.get("herkunft")
+    sicher = herkunft in c["herkunft"]
+    return {
+        "herkunft": herkunft if sicher else c["herkunft_standard"],
+        "herkunft_unsicher": not sicher,
+        "charaktere": angaben.get("charaktere") or [],
+        "zeichner_autor": angaben.get("zeichner_autor") or [],
+        "genres": [g for g in angaben.get("genres") or [] if g in c["genres"]],
+        "superheldenteams": angaben.get("superheldenteams") or [],
+        "ursprungsland": "Deutschland" if sprache == "de" else "",
+    }
+
+
 def merkmale(d: dict, cfg: dict) -> dict[str, list[str]]:
     """Item specifics from the reviewer's decision; empty ones are left out."""
     c, e, herkunft = cfg["ebay"], d["ebay"], _herkunft(d, cfg)
