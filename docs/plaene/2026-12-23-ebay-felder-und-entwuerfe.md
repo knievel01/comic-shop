@@ -297,7 +297,7 @@ Figuren, Zeichner und Genres trage ich anhand der Bilder ein. Roman gibt die Dat
 - [x] **5.** Die übrigen 8 einzeln, jeweils mit OK. Sammelfreigabe nur, wenn Roman sie ausdrücklich gibt.
 - [x] **6.** Nachher: eBay-Bestellungen kommen weiter an, der Lucky-Luke-Auswahlartikel ist unverändert.
 
-- [ ] **7.** Erst danach den Headless-Shop mit den neuen Zustandsnamen ausrollen (Branch `ebay-zustandsnamen` in
+- **Zurückgestellt (Roman, 23.12.2026):** den Headless-Shop mit den neuen Zustandsnamen ausrollen (Branch `ebay-zustandsnamen` in
   comic-shop-headless), sonst heißt dieselbe Stufe dort im Artikel anders als in der Skala.
 
 Am 23.12.2026 umgestellt, auf Romans Wunsch vor dem Rollout und vom Mac aus, weil der Comic-Rechner aus war (einmalige
