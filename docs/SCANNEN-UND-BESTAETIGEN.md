@@ -70,7 +70,7 @@ Pro Comic:
    Im Abschnitt **eBay** die **Herkunft** prüfen: Sie bestimmt die eBay-Kategorie. Gemeint ist, woher die Serie stammt,
    nicht wo das Heft gedruckt wurde (Asterix ist frankobelgisch, Disney und LTB immer „Disney“, Manga immer „Manga“). Steht
    dort „Nicht sicher erkannt, Vorgabe Deutsch“, bitte selbst wählen. Figuren, Zeichner/Autor, Genre und
-   Superheldenteam schlägt die KI vor (mehrere mit Komma trennen); was unklar ist, bleibt leer.
+   Heldenteam schlägt die KI vor (mehrere mit Komma trennen); was unklar ist, bleibt leer.
 2. **Anzahl** prüfen. Es muss nicht jedes Heft einzeln gescannt werden: Bei mehreren gleichen Heften im selben Zustand
    wird eins gescannt und die Stückzahl eingetragen (falls sie beim Hochladen noch nicht angegeben wurde). Gibt es das Heft
    in diesem Zustand im Shop schon, wird dessen Menge hochgezählt; Preis und Bilder der Variante bleiben, eine andere
@@ -83,6 +83,8 @@ Pro Comic:
    - Sonst auf **Comicguide** klicken, den Preis für **Zustand 1** ablesen und eintragen.
      ZVAB/Booklooker nur zum Vergleichen.
    - Nicht bei Comicguide? Im gedruckten Katalog nachsehen, Quelle **„katalog“** wählen.
+   - Sind die Katalogpreise zu niedrig, den **Preis-Multiplikator** erhöhen, z. B. 1,5. Er wirkt nur bei Quelle
+     „katalog“ und bleibt in diesem Browser für alle weiteren Comics gespeichert, bis du ihn änderst.
 4. Der Endpreis wird groß angezeigt. Nur überschreiben, wenn Sepp es so will.
 5. **Inhaltstext prüfen** (Abschnitt „Inhalt“, nur wenn eingeschaltet): Passt der Text zum Heft? Er soll kurz sein und nichts
    verraten. Steht dort „aus Modellwissen, bitte prüfen“, muss **„Text geprüft“** angekreuzt werden, sonst lässt sich das

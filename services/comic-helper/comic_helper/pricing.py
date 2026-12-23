@@ -5,6 +5,7 @@
     price              = base x condition factor x markup (per source), rounded to shop price endings
     catalog hit        = the printed catalog's own price for the condition (Z1-Z3), no markup: catalog prices
                          are final prices (Roman, 29.11.2026); conditions it does not print via the factor ratio
+    multiplier         = set by the reviewer, raises prices of the source "katalog" only, before rounding
 
 Lots (ADR-0012): several identical copies sold as one variant with a condition range, e.g. 1-3. The
 factor is combined from the factors of all conditions in the range (config sammelposten.preisregel).
@@ -31,6 +32,7 @@ class PriceResult:
     aufschlag: float
     roh: float
     final: float
+    multiplikator: float = 1.0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -111,9 +113,10 @@ def catalog_price(zustand: int, katalog: dict[int, float], cfg: dict) -> float:
 
 
 def calculate(basis_z1: float, zustand: int | Sequence[int], quelle: str, cfg: dict,
-              katalog: dict[int, float] | None = None) -> PriceResult:
+              katalog: dict[int, float] | None = None, multiplikator: float = 1.0) -> PriceResult:
     """katalog: the catalog's own prices per condition ({1: z1, 2: z2, 3: z3}); with them the price of the chosen
-    condition is taken from the catalog instead of Z1 x condition factor."""
+    condition is taken from the catalog instead of Z1 x condition factor.
+    multiplikator: only for the source katalog, otherwise ignored and returned as 1.0."""
     if quelle not in cfg["preisquellen"]:
         raise ValueError(f"unknown price source {quelle!r}")
     zustaende = condition_range([zustand] if isinstance(zustand, int) else zustand, cfg)
@@ -127,7 +130,9 @@ def calculate(basis_z1: float, zustand: int | Sequence[int], quelle: str, cfg: d
         price = basis_z1 * combined_factor(zustaende, cfg)
         faktor = combined_factor(zustaende, cfg)
     aufschlag = markup_for(quelle, cfg)
-    roh = price * aufschlag
+    if quelle != "katalog":
+        multiplikator = 1.0
+    roh = price * aufschlag * multiplikator
     return PriceResult(
         basis_z1=_money(basis_z1),
         quelle=quelle,
@@ -136,6 +141,7 @@ def calculate(basis_z1: float, zustand: int | Sequence[int], quelle: str, cfg: d
         aufschlag=aufschlag,
         roh=_money(roh),
         final=round_shop_price(roh, cfg),
+        multiplikator=multiplikator,
     )
 
 

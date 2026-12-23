@@ -22,6 +22,10 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   Treffer sind im Formular anklickbar. Der Abgleich läuft unscharf über den Titel, dann Nummer, Unterreihe, Jahrgang,
   Verlag (`comic_helper/katalog.py`, Schwelle `katalog.mindest_aehnlichkeit`). Ohne `KATALOG_DSN` ist die Katalogsuche aus; in Produktion
   und Sandbox zeigt sie seit dem 30.11.2026 auf Aurora DSQL (ADR-0004).
+- **Multiplikator für Katalogpreise:** Der Katalogpreis ist der Endpreis, liegt aber teils zu niedrig. Die Fachkraft kann ihn
+  im Review mit einem Faktor anheben (Vorgabe 1,0). Ausnahme von „alle Werte nur in `pricing.yaml`“: Dort stehen Vorgabe
+  und Grenzen (`katalog.multiplikator`), der aktuelle Wert liegt im Browser. Gespeichert wird er mit jedem Preis
+  (`preis-multiplikator`), damit die Rechnung nachvollziehbar bleibt. Andere Quellen berührt er nicht.
 - **Websuche nur ohne Katalogtreffer:** `marktpreis.automatisch` in `pricing.yaml`: `true` = automatisch, wenn der
   Katalog nichts liefert; `false` = nur per Knopf „Preis automatisch neu suchen“. Seit dem 30.11.2026 `false`, weil der
   Katalog in Produktion läuft.

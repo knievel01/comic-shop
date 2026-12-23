@@ -141,3 +141,18 @@ def test_product_status_override_rejects_typos(monkeypatch):
     monkeypatch.setenv("SHOPIFY_PRODUKT_STATUS", "draft ")
     with pytest.raises(ValueError, match="SHOPIFY_PRODUKT_STATUS"):
         load_pricing()
+
+
+@pytest.mark.parametrize("m,final", [(1.0, 5.99), (1.5, 8.99), (2.0, 11.99)])
+def test_multiplikator_hebt_katalogpreise(cfg, m, final):
+    r = pricing.calculate(18.0, 2, "katalog", cfg, katalog=KAT, multiplikator=m)
+    assert (r.final, r.multiplikator) == (final, m)
+
+
+def test_multiplikator_gilt_auch_fuer_von_hand_geaenderten_katalogpreis(cfg):
+    assert pricing.calculate(10.0, 1, "katalog", cfg, multiplikator=1.5).final == 14.99
+
+
+def test_multiplikator_wirkt_nur_auf_den_katalog(cfg):
+    r = pricing.calculate(10.0, 2, "comicguide", cfg, multiplikator=2.0)
+    assert (r.final, r.multiplikator) == (5.99, 1.0)

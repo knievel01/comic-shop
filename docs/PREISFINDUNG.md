@@ -59,6 +59,11 @@ die Trefferquote später auswerten lässt.
 > nächsten gedruckten Zustand über das Verhältnis der Faktoren, also Zustand 4 = Z3 × 0,5. Ein Sammelposten nimmt den
 > Mittelwert der Katalogpreise. Wird Z1 von Hand geändert, gilt wieder Z1 × Faktor.
 >
+> **Preis-Multiplikator** (Roman, 23.12.2026): Ein Teil der Katalogpreise ist zu niedrig. Im Review steht deshalb ein
+> Faktor, den Sepp einstellt (Vorgabe 1,0; Grenzen in `katalog.multiplikator`). Er bleibt im Browser gespeichert und gilt
+> nur für Quelle `katalog`: Katalogpreis × Aufschlag × Multiplikator, danach die Rundung. Beispiel: 6 € × 1,5 = 9 €, im Shop
+> 8,99 €. Ein überschriebener Endpreis bleibt, wie er ist, und Artikel im Shop ändern ihren Preis nicht.
+>
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte
 > Angebote bei Booklooker und ZVAB (der Dienst ruft die Seiten nicht selbst ab). Der **Median** der
 > gefundenen Preise (ohne Versand, mindestens 2 Angebote) füllt Preis, Beleg-Link und die Notiz vor.
@@ -84,7 +89,7 @@ die Trefferquote später auswerten lässt.
 - Der Endpreis wird live angezeigt und kann überschrieben werden (wird als `preis-ueberschrieben=ja` gespeichert).
 
 Gespeichert werden als S3-Metadaten: `preis-basis-z1`, `preis-quelle`, `preis-faktor`,
-`preis-aufschlag`, `preis-final`, `preis-beleg` (Link, falls angegeben), dazu `zustand`.
+`preis-aufschlag`, `preis-multiplikator`, `preis-final`, `preis-beleg` (Link, falls angegeben), dazu `zustand`.
 
 ## Nachjustieren
 

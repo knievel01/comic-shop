@@ -237,21 +237,19 @@
 
     <section{{ sperre }} class="abschnitt raster ebay">
       <h2>eBay</h2>
-      <div class="row">
-        <div><label for="herkunft">Herkunft <small>(bestimmt die Kategorie)</small></label>
-          <select name="herkunft" id="herkunft">
-            {% for h, d in cfg.ebay.herkunft.items() %}<option value="{{ h }}"{{ ' selected' if h == v.ebay.herkunft }}>{{ d.merkmale.values()|first or h|capitalize }} – {{ cfg.ebay.kategorien[d.kategorie].split(':')[2] }}</option>{% endfor %}
-          </select></div>
-        <div><label for="ursprungsland">Ursprungsland</label><input name="ursprungsland" id="ursprungsland" value="{{ v.ebay.ursprungsland }}" maxlength="65"></div>
-      </div>
+      <label for="herkunft">Herkunft <small>(bestimmt die Kategorie)</small></label>
+      <select name="herkunft" id="herkunft">
+        {% for h, d in cfg.ebay.herkunft.items() %}<option value="{{ h }}"{{ ' selected' if h == v.ebay.herkunft }}>{{ d.merkmale.values()|first or h|capitalize }} – {{ cfg.ebay.kategorien[d.kategorie].split(':')[2] }}</option>{% endfor %}
+      </select>
       {% if v.ebay.herkunft_unsicher %}<p class="hint">Nicht sicher erkannt, Vorgabe Deutsch. Bitte prüfen.</p>{% endif %}
       <div class="row">
         <div><label for="charaktere">Figuren</label><input name="charaktere" id="charaktere" value="{{ v.ebay.charaktere|join(', ') }}"></div>
         <div><label for="zeichner_autor">Zeichner/Autor</label><input name="zeichner_autor" id="zeichner_autor" value="{{ v.ebay.zeichner_autor|join(', ') }}"></div>
       </div>
-      <div class="row">
+      <div class="row3">
         <div><label for="genres">Genre</label><input name="genres" id="genres" value="{{ v.ebay.genres|join(', ') }}"></div>
-        <div><label for="superheldenteams">Superheldenteam</label><input name="superheldenteams" id="superheldenteams" value="{{ v.ebay.superheldenteams|join(', ') }}"></div>
+        <div><label for="superheldenteams">Heldenteam</label><input name="superheldenteams" id="superheldenteams" value="{{ v.ebay.superheldenteams|join(', ') }}"></div>
+        <div><label for="ursprungsland">Land</label><input name="ursprungsland" id="ursprungsland" value="{{ v.ebay.ursprungsland }}" title="Ursprungsland" maxlength="65"></div>
       </div>
       <p class="calc">Mehrere Einträge mit Komma trennen. Unklares leer lassen.</p>
     </section>
@@ -297,6 +295,9 @@
       <div class="ergebnis"><div class="price burst" aria-live="polite"><span id="preis">?</span></div>
         <span class="je-heft" id="je-heft" hidden>je Heft</span>
         <div class="calc" id="rechnung"></div></div>
+      {# a comic priced from the catalog keeps the value it was priced with; otherwise the browser fills the field #}
+      <label for="multiplikator">Preis-Multiplikator <small>(nur für Katalogpreise, bleibt in diesem Browser gespeichert)</small></label>
+      <input name="preis_multiplikator" id="multiplikator" value="{{ ('%g' % (v.preis.multiplikator or 1))|replace('.', ',') if v.preis is defined and v.preis.quelle == 'katalog' else '' }}" inputmode="decimal" autocomplete="off">
       <label>Endpreis überschreiben <small>(optional, €)</small></label>
       <input name="preis_override" id="override" inputmode="decimal" placeholder="leer = berechneter Preis">
     </section>
@@ -367,6 +368,10 @@ function katalogPreis(z, k) {  // a condition the catalog does not print: neares
   const c = Object.keys(k).map(Number).sort((a, b) => Math.abs(a - z) - Math.abs(b - z) || a - b)[0];
   return k[c] * Number(CFG.faktoren[z]) / Number(CFG.faktoren[c]);
 }
+function multiplikator() {  // null = not usable; the server refuses it as well
+  const m = num(document.getElementById("multiplikator").value) ?? CFG.multiplikator.standard;
+  return m >= CFG.multiplikator.min && m <= CFG.multiplikator.max ? m : null;
+}
 function show() {
   const zs = zustaende(), n = anzahl();
   const basis = num(document.getElementById("basis").value), ov = num(document.getElementById("override").value);
@@ -381,17 +386,20 @@ function show() {
   if (!zs.length || !basis) { out.textContent = "?"; calc.textContent = "Zustand und Preis Z1 eingeben"; return; }
   const q = document.getElementById("quelle").value, a = CFG.aufschlag_je_quelle[q] ?? CFG.aufschlag;
   document.getElementById("beleg").required = CFG.beleg_pflicht.includes(q);
+  const m = q === "katalog" ? multiplikator() : 1;
+  if (m === null) { out.textContent = "?"; calc.textContent = `Preis-Multiplikator: Zahl von ${CFG.multiplikator.min.toLocaleString("de-DE")} bis ${CFG.multiplikator.max} eingeben`; return; }
+  const mal = m === 1 ? "" : ` × ${m.toLocaleString("de-DE")} Multiplikator`;
   const herkunft = zs.length > 1 ? `${CFG.preisregel} aus Zustand ${bereich}` : `Zustand ${bereich}`;
   const kat = katalogPreise(basis, q);
   if (kat) {
-    const p = kombiniert(zs.map(z => katalogPreis(Number(z), kat))), raw = p * a;
+    const p = kombiniert(zs.map(z => katalogPreis(Number(z), kat))), raw = p * a * m;
     out.textContent = eur(roundShop(raw));
-    calc.textContent = `Katalogpreis ${herkunft}: ${eur(p)} × ${a} Aufschlag (${q}) = ${eur(raw)} → gerundet`;
+    calc.textContent = `Katalogpreis ${herkunft}: ${eur(p)} × ${a} Aufschlag (${q})${mal} = ${eur(raw)} → gerundet`;
     return;
   }
-  const f = faktor(zs), raw = basis * f * a;
+  const f = faktor(zs), raw = basis * f * a * m;
   out.textContent = eur(roundShop(raw));
-  calc.textContent = `${eur(basis)} × ${f} (${herkunft}) × ${a} Aufschlag (${q}) = ${eur(raw)} → gerundet`;
+  calc.textContent = `${eur(basis)} × ${f} (${herkunft}) × ${a} Aufschlag (${q})${mal} = ${eur(raw)} → gerundet`;
 }
 const form = document.getElementById("f");
 const inhaltFeld = document.getElementById("inhalt");
@@ -425,13 +433,14 @@ document.getElementById("anzahl").addEventListener("input", () => { zustandOrdne
 
 // Draft in browser storage, per copy: survives reloads and leaving the page without confirming.
 // Only a convenience on this device; the server stores nothing until "Bestätigen".
+const GLOBAL = ["lagerposition", "preis_multiplikator"];
 const SCHLUESSEL = "comics-entwurf:{{ id }}", MAX_ALTER_MS = 14 * 24 * 3600 * 1000;
 const speicher = (() => { try { const t = "__t"; localStorage.setItem(t, t); localStorage.removeItem(t); return localStorage; } catch { return null; } })();
 function speichern(gesendet = false) {
   if (!speicher) return;
   const felder = {};
   for (const el of form.elements) {
-    if (!el.name || el.type === "submit" || el.name === "lagerposition") continue;   // remembered globally, see below
+    if (!el.name || el.type === "submit" || GLOBAL.includes(el.name)) continue;   // remembered globally, see below
     if (el.type === "checkbox") { felder[el.name] ??= []; if (el.checked) felder[el.name].push(el.value); }
     else if (el.type === "radio") { if (el.checked) felder[el.name] = el.value; else if (!(el.name in felder)) felder[el.name] = null; }
     else felder[el.name] = el.value;
@@ -461,7 +470,7 @@ if (entwurf && entwurf.gesendet && !fehlerSeite) {
 } else if (entwurf) {
   for (const [name, wert] of Object.entries(entwurf.felder)) {
     const els = form.elements.namedItem(name);
-    if (!els || name === "lagerposition") continue;
+    if (!els || GLOBAL.includes(name)) continue;
     if (els instanceof RadioNodeList && ["radio", "checkbox"].includes(els[0]?.type)) {
       const werte = [wert].flat();  // older drafts stored one condition as string
       for (const r of els) r.checked = werte.includes(r.value);
@@ -478,6 +487,14 @@ document.getElementById("entwurf-weg").addEventListener("click", verwerfen);
 const LAGER = "comics-lagerposition", lager = document.getElementById("lagerposition");
 if (!lager.value && !gesperrt) { try { lager.value = speicher?.getItem(LAGER) ?? ""; } catch {} }
 lager.addEventListener("input", () => { try { speicher?.setItem(LAGER, lager.value.trim()); } catch {} });
+
+// Price multiplier: also per browser. An unusable stored value falls back to the default.
+const MULTI = "comics-preis-multiplikator", multi = document.getElementById("multiplikator");
+if (!multi.value) {
+  if (!gesperrt) { try { multi.value = speicher?.getItem(MULTI) ?? ""; } catch {} }
+  if (!multi.value || multiplikator() === null) multi.value = CFG.multiplikator.standard.toLocaleString("de-DE", { minimumFractionDigits: 1 });
+}
+multi.addEventListener("input", () => { if (multiplikator() !== null) try { speicher?.setItem(MULTI, multi.value.trim()); } catch {} });
 
 form.addEventListener("input", () => { update(); speichern(); });
 document.getElementById("quelle").addEventListener("change", update);
