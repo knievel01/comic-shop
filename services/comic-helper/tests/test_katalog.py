@@ -59,7 +59,7 @@ def test_series_key_ignores_case_umlauts_and_articles():
 
 def test_suggest_finds_issue_in_range():
     hint = suggest(prop("Micky Maus", "12", 1958), CFG, fake(e("MICKY MAUS", 1, 52, z1=30, seite=123, jahrgang=1958)))
-    assert hint["basis_z1"] == 30.0 and hint["quelle"] == "katalog" and hint["beleg"] == ""
+    assert hint["basis_z1"] == 30.0 and hint["quelle"] == "katalog"
     assert "S. 123" in hint["hinweis"] and "Nr. 1-52" in hint["hinweis"] and "(1958)" in hint["hinweis"]
     assert hint["alternativen"] == [] and "S. 123" in hint["notiz"]
 

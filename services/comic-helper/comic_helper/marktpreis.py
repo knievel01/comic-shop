@@ -128,7 +128,6 @@ def build_suggestion(offers: list[Angebot], cfg: dict, today: date | None = None
         return None
     prices = sorted(o.preis for o in offers)
     median = round(statistics.median(prices), 2)
-    nearest = min(offers, key=lambda o: (abs(o.preis - median), o.preis))
     count = {}
     for o in offers:
         count[portal_of(o.url)] = count.get(portal_of(o.url), 0) + 1
@@ -140,7 +139,7 @@ def build_suggestion(offers: list[Angebot], cfg: dict, today: date | None = None
         "Gefundene Preise: " + " · ".join(_fmt(p) for p in prices) + " € (ohne Versand).",
         "So entstanden: Websuche nach Titel, Ausgabe und Verlag bei Booklooker und ZVAB; gesucht sind gebrauchte "
         "Exemplare derselben Ausgabe; der mittlere Wert (Median), damit einzelne Ausreißer nicht zählen. "
-        "Angebotspreise sind keine Verkaufspreise, Zustand und Ausgabe bitte am Beleg prüfen.",
+        "Angebotspreise sind keine Verkaufspreise, Zustand und Ausgabe bitte am Angebot prüfen.",
         "Angebote:",
         *[f"- {_fmt(o.preis)} € {portal_of(o.url)}: {o.url}" + (f" ({o.beschreibung})" if o.beschreibung else "")
           for o in sorted(offers, key=lambda o: o.preis)],
@@ -148,7 +147,6 @@ def build_suggestion(offers: list[Angebot], cfg: dict, today: date | None = None
     return {
         "basis_z1": median,
         "quelle": "booklooker",
-        "beleg": nearest.url[:300],
         "hinweis": f"Median von {len(offers)} Angeboten ({where}), Spanne {_fmt(prices[0])} bis {_fmt(prices[-1])} €.",
         "notiz": "\n".join(lines),
         "angebote": [o.model_dump() for o in offers],

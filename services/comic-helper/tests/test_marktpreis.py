@@ -26,11 +26,10 @@ def test_parse_keeps_only_known_portals_and_dedupes():
     assert marktpreis.parse_offers("{kaputt}") == []
 
 
-def test_median_note_and_nearest_receipt():
+def test_median_and_note():
     cfg = pricing_config()
     s = marktpreis.build_suggestion(offers((3, BL), (5, ZV), (50, BL), (6, ZV)), cfg, today=date(2026, 11, 3))
     assert s["basis_z1"] == 5.5 and s["quelle"] == "booklooker"
-    assert s["beleg"] == ZV  # nearest to the median (5 and 6 tie -> cheaper)
     assert "Median von 4 Angeboten (2 bei Booklooker, 2 bei ZVAB) = 5,50 €" in s["notiz"]
     assert "03.11.2026" in s["notiz"] and BL in s["notiz"] and "ohne Versand" in s["notiz"]
 

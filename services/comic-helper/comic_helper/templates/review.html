@@ -87,11 +87,6 @@
   .anzahl small { color:var(--muted); flex-basis:100%; }
 
   .vorschlag { margin:.9rem 0 0; padding:.55rem .75rem; background:var(--gelb-sanft); border:var(--strich); border-left:6px solid var(--red); font-size:.98rem; line-height:1.35; }
-  .beleg-kopf { display:flex; align-items:flex-end; justify-content:space-between; gap:.6rem; margin-top:.8rem; }
-  .beleg-kopf label { margin-top:0; }
-  .beleg-oeffnen { padding:.05rem .6rem; border:var(--strich); background:var(--yellow); color:var(--schrift-hell); font-weight:800;
-                   font-size:.92rem; text-decoration:none; white-space:nowrap; }
-  .beleg-oeffnen[hidden] { display:none; }
   .gesperrt a { color:var(--ink); font-weight:800; word-break:break-all; }
   .links { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; margin:.9rem 0 0; }
   .links a, .link-knopf { width:auto; margin:0; padding:.2rem .65rem; border:var(--strich); text-decoration:none; color:var(--ink);
@@ -220,8 +215,7 @@
   <form method="post" action="/review/{{ id }}" id="f">
     {% if gesperrt %}<p class="gesperrt">{% if side.get('shopify') %}Schon in Shopify angelegt – Zurückholen ist nicht mehr möglich.
       {% else %}Bestätigt {{ (side.get('entscheidung') or {}).get('am', '')|lokalzeit('am %d.%m. um %H:%M') }}, wartet auf den Shop.
-      Zum Ändern zurückholen; das Comic steht dann wieder unter „Zu prüfen“.{% endif %}
-      {% set beleg = ((side.get('entscheidung') or {}).get('preis') or {}).get('beleg', '') %}{% if beleg.startswith(('https://', 'http://')) %}<br>Beleg: <a href="{{ beleg }}" target="_blank" rel="noopener noreferrer">{{ beleg }}</a>{% endif %}</p>{% endif %}
+      Zum Ändern zurückholen; das Comic steht dann wieder unter „Zu prüfen“.{% endif %}</p>{% endif %}
     <p class="entwurf" id="entwurf" hidden><span></span> <button type="button" id="entwurf-weg">Verwerfen</button></p>
     <section{{ sperre }} class="abschnitt raster angaben">
       <h2>Angaben</h2>
@@ -307,10 +301,6 @@
       {# the catalog's own prices per condition: final prices for source "katalog" (pricing.catalog_price) #}
       {% set kz = v.preis.katalog if v.preis is defined and v.preis.katalog else (preis_vorschlag.zustandspreise if prefill and preis_vorschlag.quelle == 'katalog' and preis_vorschlag.zustandspreise else {}) %}
       {% for z in ('1', '2', '3') %}<input type="hidden" name="katalog_z{{ z }}" id="katalog-z{{ z }}" value="{{ '%.2f' % kz[z] if kz.get(z) is not none else '' }}">{% endfor %}
-      <div id="beleg-feld"><div class="beleg-kopf"><label for="beleg">Beleg-Link <small>(bei Booklooker Pflicht)</small></label>
-        <a id="beleg-link" class="beleg-oeffnen" target="_blank" rel="noopener noreferrer" hidden>Beleg öffnen ↗</a></div>
-      <input name="preis_beleg" id="beleg" type="url" maxlength="300" value="{{ v.preis.beleg if v.preis is defined and v.preis.beleg else (preis_vorschlag.beleg if prefill and preis_vorschlag.beleg else '') }}"
-        placeholder="{{ links.get('Booklooker', 'https://…') }}"></div>
       {% if preis_vorschlag and preis_vorschlag.quelle == 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag aus Coverpreis: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong><br>{{ '%.2f' % v.coverpreis if v.coverpreis else '' }} {{ v.waehrung }} × {{ cfg.coverpreis.faktor }}, noch lieferbar{% if not prefill %}; Quelle „coverpreis“ wählen, um ihn zu übernehmen{% endif %}.</p>
       {% elif preis_vorschlag and not treffer %}<p class="vorschlag"><strong>Vorschlag {{ preis_vorschlag.quelle }}: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong>{% if preis_vorschlag.hinweis %}<br>{{ preis_vorschlag.hinweis }}{% endif %}</p>{% endif %}
       {% if side.get('preis_suche') and not (preis_vorschlag and preis_vorschlag.quelle == 'booklooker') %}<p class="vorschlag">Automatische Preissuche: keine passenden Angebote bei Booklooker/ZVAB gefunden. Bitte über die Links suchen.</p>{% endif %}
@@ -353,15 +343,10 @@ function roundShop(value) {
 }
 const eur = x => x.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 function update() {
-  const q = document.getElementById("quelle").value, belegFeld = document.getElementById("beleg");
-  document.getElementById("beleg-feld").hidden = belegFeld.disabled = q === "katalog";   // the catalog picture is the evidence
-  belegFeld.required = CFG.beleg_pflicht.includes(q);
+  const q = document.getElementById("quelle").value;
   document.getElementById("multiplikator").disabled = q !== "katalog";
   trefferMarkieren(q);
   show();
-  const beleg = belegFeld.value.trim(), link = document.getElementById("beleg-link");
-  link.hidden = !/^https?:\/\//i.test(beleg);  // only real web links become clickable
-  if (!link.hidden) link.href = beleg;
   document.getElementById("preis-mini").textContent = document.getElementById("preis").textContent
     + (document.getElementById("je-heft").hidden ? "" : " je Heft");
 }

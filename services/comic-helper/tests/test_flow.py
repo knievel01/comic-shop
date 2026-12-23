@@ -662,12 +662,11 @@ def test_review_reopen_confirmed_copy(env):
     c.post("/api/scans/claim", headers=H)
     c.post(f"/api/scans/{cid}/recognize", headers=H)
     assert c.post(f"/review/{cid}/zurueckholen", follow_redirects=False).status_code == 409  # not confirmed yet
-    c.post(f"/review/{cid}", data=review_form(titel="Asterix Mega", preisquelle="booklooker",
-                                              preis_beleg="https://www.booklooker.de/app/detail.php?id=1"), follow_redirects=False)
+    c.post(f"/review/{cid}", data=review_form(titel="Asterix Mega", preisquelle="booklooker"),
+           follow_redirects=False)
     assert f'href="/review/{cid}"' in c.get("/review/").text  # confirmed card links to the detail view
     page = c.get(f"/review/{cid}").text
     assert "Zurückholen und ändern" in page and "Bestätigen und in den Shop</button>" not in page
-    assert 'href="https://www.booklooker.de/app/detail.php?id=1"' in page and "Beleg:" in page  # clickable in the locked view
     r = c.post(f"/review/{cid}/zurueckholen", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/review/{cid}"
     assert env.store.get_tags(f"eingang/{cid}.pdf")["status"] == "offen"
@@ -779,25 +778,20 @@ def test_scan_time_in_local_time():
     assert _local_time("") == ""
 
 
-def test_booklooker_price_requires_evidence_link(env):
+def test_booklooker_price_needs_no_evidence_link(env):
     c, cid = env.client, str(uuid.uuid4())
     upload_scan(env.s3, cid)
     c.post("/api/scans/claim", headers=H)
     c.post(f"/api/scans/{cid}/recognize", headers=H)
     page = c.get(f"/review/{cid}").text
-    assert "<option selected>booklooker</option>" in page and 'name="preis_beleg"' in page
+    assert "<option selected>booklooker</option>" in page and "Beleg" not in page
     # cover price proposal is shown but does not prefill a booklooker base
     assert 'id="basis" inputmode="decimal"\n            value=""' in page
     form = review_form(basis_z1="4,50", zustand="1", preisquelle="booklooker")
     r = c.post(f"/review/{cid}", data=form, follow_redirects=False)
-    assert "Beleg+fehlt" in r.headers["location"]
-    r = c.post(f"/review/{cid}", data={**form, "preis_beleg": "ftp://x"}, follow_redirects=False)
-    assert "fehler=" in r.headers["location"]
-    link = "https://www.booklooker.de/B%C3%BCcher/Asterix-25/id/A02xyz"
-    r = c.post(f"/review/{cid}", data={**form, "preis_beleg": link}, follow_redirects=False)
     assert r.status_code == 303 and "fehler=" not in r.headers["location"]
     p = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
-    assert (p["quelle"], p["final"], p["beleg"]) == ("booklooker", 4.5, link)
+    assert (p["quelle"], p["final"]) == ("booklooker", 4.5)
 
 
 def _photo(color: str, size=(3000, 4000), fmt="JPEG") -> bytes:
@@ -838,17 +832,17 @@ def test_review_list_has_upload_dialog(env):
     assert 'action="/review/hochladen"' in page and 'name="rueckseite"' in page
 
 
-def test_booklooker_proposal_prefills_price_and_evidence(env):
+def test_booklooker_proposal_prefills_price_and_note(env):
     c, cid = env.client, str(uuid.uuid4())
     upload_scan(env.s3, cid)
     c.post("/api/scans/claim", headers=H)
     c.post(f"/api/scans/{cid}/recognize", headers=H)
     side = env.store.read_json(f"eingang/{cid}.json")
-    link = "https://www.booklooker.de/B%C3%BCcher/Angebote/titel=Asterix"
-    side["preis_vorschlag"] = {"basis_z1": 7.95, "quelle": "booklooker", "beleg": link, "hinweis": "Median aus 4 Angeboten"}
+    side["preis_vorschlag"] = {"basis_z1": 7.95, "quelle": "booklooker", "hinweis": "Median aus 4 Angeboten",
+                               "notiz": "- 7,95 € Booklooker: https://www.booklooker.de/x"}
     env.store.write_json(f"eingang/{cid}.json", side)
     page = c.get(f"/review/{cid}").text
-    assert 'value="7.95"' in page and f'value="{link}"' in page and "Median aus 4 Angeboten" in page
+    assert 'value="7.95"' in page and "Booklooker: https://www.booklooker.de/x" in page and "Median aus 4 Angeboten" in page
 
 
 def test_condition_recommendation_shown_not_preselected(env):

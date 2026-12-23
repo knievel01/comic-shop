@@ -1,4 +1,4 @@
-# ADR-0011: Preisfindung: Comicguide-Skala, Booklooker-Marktpreis mit Beleg, kein Scraping
+# ADR-0011: Preisfindung: Comicguide-Skala, Booklooker-Marktpreis, kein Scraping
 
 - **Status:** Akzeptiert
 - **Datum:** 2026-10-27, konsolidiert 2026-11-13 (enthält frühere ADR-0017, ADR-0022, ADR-0028)
@@ -16,14 +16,14 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   `config/pricing.yaml`, nirgends hart codiert. Gespeichert werden Quelle, Basis, Faktor, Endpreis, „überschrieben“.
 - **Kein Aufschlag** (Roman, 23.12.2026): Der frühere Aufschlag je Quelle (1,5 für Comicguide, Coverpreis und `manuell`) ist
   entfallen, an seine Stelle tritt der Multiplikator für Katalogpreise. Metadatum `preis-aufschlag` gibt es nur bei älteren Heften.
-- **Quelle (Standard `booklooker`):** Basis Z1 ist ein vergleichbares Booklooker-Angebot, mit **Pflicht-Beleg** (Link).
-  Angebote sind Endkundenpreise. Coverpreis × 2/3 (nur aktuelle Euro-Titel,
+- **Quelle (Standard `booklooker`):** Basis Z1 ist ein vergleichbares Booklooker-Angebot. Einen
+  Beleg-Link verlangt das Review nicht mehr (Roman, 23.12.2026), die Direktlinks zum Nachschlagen genügen. Angebote sind Endkundenpreise. Coverpreis × 2/3 (nur aktuelle Euro-Titel,
   nie DM) und Comicguide-Handwert bleiben wählbar. Wird eine Comicguide-Lizenz oder offizielle API verfügbar, wird
   dieses ADR angepasst.
 - **Preiskatalog zuerst:** Vor der Websuche sucht der comic-helper im gedruckten Comic-Preiskatalog (Ausgabe 2027,
   SR Verlag; Nutzung am 29.11.2026 geklärt), der als Referenzdaten in einer Datenbank liegt (ADR-0004). Ein Treffer
-  füllt Z1 vor, Quelle `katalog`, Seitenangabe im Hinweis und in der Notiz (kein Beleg-Link); bis zu vier weitere
-  Treffer sind im Formular anklickbar. Als Beleg zeigt das Review den Ausschnitt der gescannten Katalogseite (Roman,
+  füllt Z1 vor, Quelle `katalog`, Seitenangabe im Hinweis und in der Notiz; bis zu vier weitere
+  Treffer sind im Formular anklickbar. Zum Nachsehen zeigt das Review den Ausschnitt der gescannten Katalogseite (Roman,
   23.12.2026): Die Seiten liegen nur im privaten S3-Bucket (`katalog/<jahr>/`), sichtbar nur im Review hinter der
   Anmeldung, nie im Shop, nie im Repo. Der Abgleich läuft unscharf über den Titel, dann Nummer, Unterreihe, Jahrgang,
   Verlag (`comic_helper/katalog.py`, Schwelle `katalog.mindest_aehnlichkeit`). Ohne `KATALOG_DSN` ist die Katalogsuche aus; in Produktion
@@ -36,7 +36,7 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   Katalog nichts liefert; `false` = nur per Knopf „Preis automatisch neu suchen“. Seit dem 30.11.2026 `false`, weil der
   Katalog in Produktion läuft.
 - **Automatischer Vorschlag:** Die Anthropic-Websuche (auf `booklooker.de` und `zvab.com` beschränkt) liefert
-  Fundstellen; der Dienst bildet den **Median** (mind. 2 Angebote) und nimmt das mittlere Angebot als Beleg. Claude
+  Fundstellen; der Dienst bildet den **Median** (mind. 2 Angebote) und schreibt alle Fundstellen mit Link in die Notiz. Claude
   rechnet nichts und schätzt nichts. Schlägt die Suche fehl, bleibt die Erkennung gültig. Die Fachkraft bestätigt
   oder überschreibt immer.
 - **Kein Scraping:** Weder Comicguide noch Booklooker/ZVAB werden vom comic-helper oder n8n selbst abgerufen. Keine

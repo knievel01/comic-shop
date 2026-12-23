@@ -268,7 +268,7 @@ def suggest(proposal: dict, cfg: dict, catalog) -> dict | None:
     notiz = f"Preis aus dem Comic-Preiskatalog: {hint}, Zustand 1 = {float(best['z1']):.2f} €."
     if rest:
         notiz += "\nWeitere Treffer: " + "; ".join(f"{_describe(x)} = {float(x['z1']):.2f} €" for x in rest)
-    return {"basis_z1": float(best["z1"]), "quelle": "katalog", "beleg": "", "hinweis": hint, "notiz": notiz,
+    return {"basis_z1": float(best["z1"]), "quelle": "katalog", "hinweis": hint, "notiz": notiz,
             "zustandspreise": _condition_prices(best), "fundstelle": _place(best),
             "alternativen": [{"basis_z1": float(x["z1"]), "hinweis": _describe(x), "zustandspreise": _condition_prices(x),
                               "fundstelle": _place(x)}

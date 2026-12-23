@@ -566,7 +566,6 @@ def final_metadata(copy_id: str, side: dict) -> dict:
         "preis-multiplikator": p.get("multiplikator", 1.0),
         "preis-final": f"{p['final']:.2f}",
         "preis-ueberschrieben": "ja" if p.get("ueberschrieben") else "",
-        "preis-beleg": p.get("beleg", ""),
         "sku": sh["sku"],
         "kurz-id": storage.short_id(copy_id),
         "lagerposition": d.get("lagerposition", ""),
@@ -903,7 +902,6 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
     links = {name: url.replace("{q}", q) for name, url in cfg["suchlinks"].items()}
     js_cfg = {
         "faktoren": {str(z): d["faktor"] for z, d in cfg["zustaende"].items()},
-        "beleg_pflicht": cfg.get("beleg_pflicht") or [],
         "rundung": cfg["rundung"],
         "multiplikator": cfg["katalog"]["multiplikator"],
         "preisregel": (cfg.get("sammelposten") or {}).get("preisregel", "mittelwert"),
@@ -1061,7 +1059,6 @@ def review_submit(
     basis_z1: str = Form(""),
     preisquelle: str = Form(...),
     preis_override: str = Form(""),
-    preis_beleg: str = Form(""),
     preis_multiplikator: str = Form(""),
     katalog_z1: str = Form(""),
     katalog_z2: str = Form(""),
@@ -1134,15 +1131,6 @@ def review_submit(
     if katalog:
         price["katalog"] = {str(z): p for z, p in sorted(katalog.items())}
     zustand_wert = zustaende[0] if len(zustaende) == 1 else pricing.condition_key(zustaende)
-    beleg = preis_beleg.strip()
-    if beleg and not beleg.startswith(("https://", "http://")):
-        return back("Beleg bitte als Link angeben (https://…)")
-    if len(beleg) > 300:
-        return back("Beleg-Link ist zu lang (max. 300 Zeichen)")
-    if not beleg and preisquelle in (cfg.get("beleg_pflicht") or []):
-        return back(f"Beleg fehlt: Link auf das {preisquelle}-Angebot eintragen")
-    if beleg:
-        price["beleg"] = beleg
     if override is not None:
         if override <= 0:
             return back("Überschriebener Preis muss größer 0 sein")

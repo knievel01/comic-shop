@@ -60,8 +60,6 @@ konfidenz_schwelle: 0.80
 preisquellen: [booklooker, comicguide, coverpreis, katalog, manuell]
 # Im Formular vorausgewählt: booklooker, bis eine Comicguide-Lizenz vorliegt (ADR-0011)
 standard_preisquelle: booklooker
-# Quellen, bei denen ein Beleg (Link auf das Angebot) Pflicht ist
-beleg_pflicht: [booklooker]
 
 # Direktlinks im Review-Formular. {q} = URL-kodierter Suchtext "Titel Untertitel".
 # Nur Links für die Fachkraft, kein automatischer Abruf (Comicguide verbietet Data Mining).

@@ -37,7 +37,7 @@ die Trefferquote später auswerten lässt.
 
 > **Preisquelle (ADR-0011):** Vorausgewählt ist die Quelle `booklooker`. Die Fachkraft öffnet den
 > Booklooker-Link, wählt ein vergleichbares Angebot (gleiche Ausgabe, Zustand 1) und trägt dessen
-> Preis als Z1 ein, dazu als **Beleg** den Link auf das Angebot (Pflicht). Angebote sind
+> Preis als Z1 ein. Einen Beleg-Link gibt es seit dem 23.12.2026 nicht mehr. Angebote sind
 > schon Endkundenpreise. Kein automatischer Abruf:
 > Booklooker sperrt Programme per `robots.txt`. Mit einer Comicguide-Lizenz wird per Folge-ADR auf `comicguide` umgestellt.
 >
@@ -68,7 +68,7 @@ die Trefferquote später auswerten lässt.
 >
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte
 > Angebote bei Booklooker und ZVAB (der Dienst ruft die Seiten nicht selbst ab). Der **Median** der
-> gefundenen Preise (ohne Versand, mindestens 2 Angebote) füllt Preis, Beleg-Link und die Notiz vor.
+> gefundenen Preise (ohne Versand, mindestens 2 Angebote) füllt Preis und Notiz vor.
 > Die Notiz nennt Datum, alle Preise, Vorgehen und Links. Ändern geht jederzeit, der Knopf „Preis
 > automatisch neu suchen“ wiederholt die Suche. Schalter und Grenzen: `marktpreis` in `pricing.yaml`.
 >
@@ -91,7 +91,7 @@ die Trefferquote später auswerten lässt.
 - Der Endpreis wird live angezeigt und kann überschrieben werden (wird als `preis-ueberschrieben=ja` gespeichert).
 
 Gespeichert werden als S3-Metadaten: `preis-basis-z1`, `preis-quelle`, `preis-faktor`,
-`preis-multiplikator`, `preis-final`, `preis-beleg` (Link, falls angegeben), dazu `zustand`.
+`preis-multiplikator`, `preis-final`, dazu `zustand`.
 
 ## Nachjustieren
 
