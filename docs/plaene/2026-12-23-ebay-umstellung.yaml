@@ -1,0 +1,33 @@
+# Angaben für die 10 vorhandenen Artikel (Aufgabe 7 im Plan 2026-12-23-ebay-felder-und-entwuerfe.md), Form wie im Review.
+# Figuren, Zeichner und Format nach den Bildern im Shop; was dort nicht steht, bleibt leer. Den Zustand liest das Skript
+# aus dem Artikel.
+cmx-sbx-11001:
+  {titel: Asterix, untertitel: Der grosse Graben, ausgabe: "25", verlag: Ehapa, jahr: 2008, sprache: de, format: Album,
+   ebay: {herkunft: frankobelgisch, charaktere: [Asterix], zeichner_autor: [Albert Uderzo], genres: [Abenteuer, Humor/Satire], ursprungsland: Deutschland}}
+cmx-11000:
+  {titel: Lucky Luke, untertitel: Der Daily Star, ausgabe: "45", verlag: Delta Verlag / Ehapa, sprache: de, format: Album,
+   ebay: {herkunft: frankobelgisch, charaktere: [Lucky Luke], zeichner_autor: [Morris, Fauche, Leturgie], genres: [Western, Humor/Satire], ursprungsland: Deutschland}}
+cmx-11001:   # auf dem Cover steht „Manga“
+  {titel: Bubblegum Crisis, untertitel: "", ausgabe: "-", verlag: Carlsen Comics, sprache: de, format: Taschenbuch,
+   ebay: {herkunft: manga, charaktere: [], zeichner_autor: [Warren, DeJesus], genres: [Science-Fiction, Action], ursprungsland: Deutschland}}
+cmx-11002:
+  {titel: Corto Maltese, untertitel: Das goldene Haus von Samarkand, ausgabe: "9", verlag: Carlsen Comics, sprache: de, format: Album,
+   ebay: {herkunft: italienisch, charaktere: [Corto Maltese], zeichner_autor: [Hugo Pratt], genres: [Abenteuer], ursprungsland: Deutschland}}
+cmx-11003:
+  {titel: Rex Danny, untertitel: "Wo ist Zero Neun?", ausgabe: "20", verlag: Bastei, sprache: de, format: Heft,
+   ebay: {herkunft: frankobelgisch, charaktere: [Rex Danny], zeichner_autor: [], genres: [Luftfahrt, Abenteuer], ursprungsland: Deutschland}}
+cmx-11004:
+  {titel: Donald Classics, untertitel: Das Beste aus Entenhausen, ausgabe: "2", verlag: "", sprache: de, format: Album,
+   ebay: {herkunft: disney, charaktere: [Donald Duck], zeichner_autor: [], genres: [Lustiges Tier, Humor/Satire], ursprungsland: Deutschland}}
+cmx-11005:
+  {titel: Lucky Luke, untertitel: "...und der Großfürst", ausgabe: "3", verlag: Egmont Ehapa Media, sprache: de, format: Album,
+   ebay: {herkunft: frankobelgisch, charaktere: [Lucky Luke], zeichner_autor: [Morris, Goscinny], genres: [Western, Humor/Satire], ursprungsland: Deutschland}}
+cmx-11006:   # im Shop steht „Album“, die Bilder zeigen ein Hardcover
+  {titel: Prinz Eisenherz, untertitel: In der neuen Welt, ausgabe: "-", verlag: Melzer, sprache: de, format: Hardcover,
+   ebay: {herkunft: amerikanisch, charaktere: [Prinz Eisenherz], zeichner_autor: [Hal Foster], genres: [Abenteuer, Historisch & Mythologisch], ursprungsland: Deutschland}}
+cmx-11007:
+  {titel: Travis, untertitel: Blaues Gold, ausgabe: "8", verlag: Bunte Dimensionen, sprache: de, format: Hardcover,
+   ebay: {herkunft: frankobelgisch, charaktere: [Travis], zeichner_autor: [Quet, Duval, Schelle], genres: [Science-Fiction, Action], ursprungsland: Deutschland}}
+cmx-11008:
+  {titel: Die Abenteuer des Marsupilamis, untertitel: Tumult in Palumbien / Panda in Panik, ausgabe: "-", verlag: "", sprache: de, format: Hardcover,
+   ebay: {herkunft: frankobelgisch, charaktere: [Marsupilami], zeichner_autor: [], genres: [Abenteuer, Humor/Satire], ursprungsland: Deutschland}}

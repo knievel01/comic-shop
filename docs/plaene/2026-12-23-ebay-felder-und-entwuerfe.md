@@ -255,18 +255,18 @@ def test_multiplikator_wirkt_nur_auf_den_katalog(cfg):
 ### Aufgabe 6: Skript für die vorhandenen Artikel
 
 **Dateien:** neu `comic_helper/umstellen.py` (Aufbau wie `nachtragen.py`), neu `tests/test_umstellen.py`, neu
-`docs/plaene/2026-12-23-ebay-umstellung.yaml` (Angaben je Handle in der Form der `entscheidung`)
+`docs/plaene/2026-12-23-ebay-umstellung.yaml` (Angaben je SKU in der Form der `entscheidung`)
 
-**Aufruf:** `python -m comic_helper.umstellen --daten - [--nur HANDLE] [--schreiben]`. Ohne `--schreiben` nur Vorschau.
+**Aufruf:** `python -m comic_helper.umstellen [--nur SKU] [--schreiben] < angaben.yaml`. Ohne `--schreiben` nur Vorschau.
 
-- [ ] **1. Tests, rot:**
+- [x] **1. Tests, rot:**
   - Vorschau schreibt nichts und zeigt alt → neu je Feld.
   - Nur Produkte mit SKU `cmx-…`, genau einer Variante und höchstens der Option „Zustand“ sind erlaubt. Der
     Lucky-Luke-Auswahlartikel und LTB TEST werden abgelehnt, auch wenn sie in der Datei stehen.
   - Vorhandene Tags bleiben, `ebay-pending` kommt dazu. Varianten-ID, SKU, Preis und Bestand sind danach gleich, sonst
     bricht das Skript ab.
   - Zweiter Lauf und Lauf nach Abbruch zwischen zwei Artikeln: Endzustand gleich, nichts doppelt.
-- [ ] **2. Umsetzen.** Reihenfolge je Artikel: alten Stand als JSON ausgeben (Sicherung) → `productUpdate` (Titel, Handle
+- [x] **2. Umsetzen.** Reihenfolge je Artikel: alten Stand als JSON ausgeben (Sicherung) → `productUpdate` (Titel, Handle
   mit `redirectNewHandle: true`, Tags, Status, Metafelder) → zurücklesen und vergleichen. Die Zustandsnamen werden
   wie bei eBay (Roman, 23.12.2026): Wert der Option „Zustand“ (`productOptionUpdate`, z. B. „2 – gut“ → „2 – Sehr gut“) und
   die Liste „Unsere Zustandsstufen“ in der Beschreibung. Der übrige Text und das vorhandene Varianten-Metafeld von
