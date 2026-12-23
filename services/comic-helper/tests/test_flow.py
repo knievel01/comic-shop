@@ -387,7 +387,7 @@ def test_new_product_is_a_draft_for_ebay_with_one_condition(env):
     product = env.shop.products["asterix-12-ehapa-z2"]
     created = product["input"]
     assert created["status"] == "DRAFT" and "ebay-pending" in created["tags"]
-    assert created["productOptions"] == [{"name": "Zustand", "values": [{"name": "2 – gut"}]}]
+    assert created["productOptions"] == [{"name": "Zustand", "values": [{"name": "2 – Sehr gut"}]}]
     assert len(product["variants"]) == 1
     f = ebay_felder(product)
     assert (f["condition_id"], f["condition_name"], f["category_id"]) == ("4000", "Sehr gut", "121889")
@@ -440,7 +440,7 @@ def test_product_without_a_matching_variant_is_refused(env):
     _confirm_and_shop(env)
     env.shop.products["asterix-12-ehapa-z2"]["variants"][0]["selectedOptions"] = [{"name": "Zustand", "value": "geändert"}]
     _, r = _confirm_and_shop(env)
-    assert "2 – gut" in r["detail"] and len(env.shop.products["asterix-12-ehapa-z2"]["variants"]) == 1
+    assert "2 – Sehr gut" in r["detail"] and len(env.shop.products["asterix-12-ehapa-z2"]["variants"]) == 1
 
 
 def test_comic_confirmed_before_the_ebay_details_is_refused(env):
@@ -486,7 +486,7 @@ def test_many_copies_in_one_condition_is_a_plain_variant_not_a_lot(env):
     _confirm_and_shop(env, zustand="2", anzahl="200")
     product = env.shop.products["asterix-12-ehapa-z2"]
     (variant,) = product["variants"]
-    assert variant["qty"] == 200 and {"name": "Zustand", "value": "2 – gut"} in variant["selectedOptions"]
+    assert variant["qty"] == 200 and {"name": "Zustand", "value": "2 – Sehr gut"} in variant["selectedOptions"]
     assert "Sammelposten:</strong>" not in product["input"]["descriptionHtml"]
 
 
@@ -858,7 +858,7 @@ def test_condition_recommendation_shown_not_preselected(env):
     side = env.store.read_json(f"eingang/{cid}.json")
     assert (side["vorschlag"]["zustand_ki"], side["vorschlag"]["zustand_ki_begruendung"]) == (1, "Kanten minimal bestoßen, sonst sauber.")
     page = c.get(f"/review/{cid}").text
-    assert "KI-Zustandsempfehlung:" in page and "1 – sehr gut" in page and "KI-Empfehlung</span>" in page
+    assert "KI-Zustandsempfehlung:" in page and "1 – Neuwertig" in page and "KI-Empfehlung</span>" in page
     stufe = re.search(r'<input type="checkbox" name="zustand" value="1"[^>]*>', page).group(0)
     assert "checked" not in stufe  # recommendation is shown, not preselected
     assert 'id="entwurf"' in page and "comics-entwurf:" in page  # draft autosave in browser storage
@@ -868,7 +868,7 @@ def test_condition_prompt_uses_scale_from_config():
     from comic_helper.config import load_pricing
     from comic_helper.recognition import system_prompt
     p = system_prompt(load_pricing()["zustaende"])
-    assert "zustand_empfehlung" in p and "- 1 sehr gut: Gelesen, aber sehr gepflegt." in p
+    assert "zustand_empfehlung" in p and "- 1: Gelesen, aber sehr gepflegt." in p and "Neuwertig" not in p
 
 
 def test_review_fonts_are_served_locally(env):
@@ -918,7 +918,7 @@ def test_lot_from_upload_to_shopify(env, monkeypatch):
     assert {"name": "Zustand", "value": "Sammelposten · Zustand 1–3"} in variant["selectedOptions"]
     desc = product["input"]["descriptionHtml"]
     assert "Sammelposten:</strong> Von diesem Heft haben wir mehrere Exemplare." in desc
-    assert "Zustand 1 bis 3 (sehr gut bis noch sammelwürdig), nie schlechter" in desc
+    assert "Zustand 1 bis 3 (Neuwertig bis Gut), nie schlechter" in desc
 
     meta = c.post(f"/api/scans/{cid}/finalize", headers=H).json()["metadata"]
     assert (meta["zustand"], meta["anzahl"]) == ("1-3", 20)

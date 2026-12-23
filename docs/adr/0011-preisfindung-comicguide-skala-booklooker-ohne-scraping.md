@@ -10,6 +10,8 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
 
 ## Entscheidung
 - **Skala:** Comicguide-Zustand 0–4 (ganze Stufen), Faktoren 1,5 / 1,0 / 0,4 / 0,2 / 0,1 zu Zustand 1.
+  Die Namen der Stufen sind die von eBay (Neu, Neuwertig, Sehr gut, Gut, Akzeptabel; Roman, 23.12.2026), damit Shop und
+  eBay gleich heißen. Die KI benotet nur nach Ziffer und Beschreibung, ohne diese Namen.
   Preis = Basis Z1 × Zustandsfaktor × Aufschlag, gerundet auf ,50/,99, Mindestpreis. Alle Werte nur in
   `config/pricing.yaml`, nirgends hart codiert. Gespeichert werden Quelle, Basis, Faktor, Aufschlag, Endpreis, „überschrieben“.
 - **Quelle (Standard `booklooker`):** Basis Z1 ist ein vergleichbares Booklooker-Angebot, mit **Pflicht-Beleg** (Link).

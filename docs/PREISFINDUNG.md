@@ -13,11 +13,11 @@ Preis             = Basis × Zustandsfaktor × Aufschlag (1,5)
 
 | Zustand | Bezeichnung | Faktor |
 | --- | --- | --- |
-| 0 | perfekt | 1,5 |
-| 1 | sehr gut | 1,0 |
-| 2 | gut | 0,4 |
-| 3 | noch sammelwürdig | 0,2 |
-| 4 | zum Wegwerfen zu schade | 0,1 |
+| 0 | Neu | 1,5 |
+| 1 | Neuwertig | 1,0 |
+| 2 | Sehr gut | 0,4 |
+| 3 | Gut | 0,2 |
+| 4 | Akzeptabel | 0,1 |
 
 Beispiel: Comicguide Z1 = 10,00 €, Zustand 2 → 10 × 0,4 × 1,5 = 6,00 € → **5,99 €**.
 

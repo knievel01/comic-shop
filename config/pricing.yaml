@@ -5,31 +5,32 @@
 # Comicguide-Zustandsskala 0–4. Faktor bezogen auf den Preis für Zustand 1.
 # Beschreibungen in eigenen Worten (nicht von Comicguide übernommen), werden im Review-Formular
 # und im Shop angezeigt.
-# ebay: Condition-ID und Name bei eBay (Sebastian, 23.12.2026); bei einem Bereich gilt die schlechteste Stufe.
+# bezeichnung und ebay_id: Zustandsname und Condition-ID von eBay (Sebastian, 23.12.2026), auch im Review und im Shop.
+# Bei einem Bereich gilt für eBay die schlechteste Stufe.
 zustaende:
   0:
-    bezeichnung: perfekt
-    ebay: {id: 1000, name: Neu}
+    bezeichnung: Neu
+    ebay_id: 1000
     faktor: 1.5
     hilfe: Wie neu, ungelesen wirkend. Keine Knicke, keine Stoßstellen, Farben voll.
   1:
-    bezeichnung: sehr gut
-    ebay: {id: 2750, name: Neuwertig}
+    bezeichnung: Neuwertig
+    ebay_id: 2750
     faktor: 1.0
     hilfe: Gelesen, aber sehr gepflegt. Höchstens winzige Gebrauchsspuren an Kanten oder Rücken.
   2:
-    bezeichnung: gut
-    ebay: {id: 4000, name: Sehr gut}
+    bezeichnung: Sehr gut
+    ebay_id: 4000
     faktor: 0.4
     hilfe: Deutliche Lesespuren, leichte Knicke oder Rückenbruch, kleine Flecken. Vollständig.
   3:
-    bezeichnung: noch sammelwürdig
-    ebay: {id: 5000, name: Gut}
+    bezeichnung: Gut
+    ebay_id: 5000
     faktor: 0.2
     hilfe: Stärkere Mängel wie Risse, Stempel, Verfärbung, lose Klammern. Vollständig.
   4:
-    bezeichnung: zum Wegwerfen zu schade
-    ebay: {id: 6000, name: Akzeptabel}
+    bezeichnung: Akzeptabel
+    ebay_id: 6000
     faktor: 0.1
     hilfe: Starke Schäden, aber noch lesbar und vollständig. Unvollständige Hefte nicht über den Shop.
 

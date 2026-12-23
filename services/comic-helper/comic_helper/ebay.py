@@ -81,8 +81,8 @@ def metafelder(d: dict, zustaende: Sequence[int], cfg: dict) -> list[dict]:
         ("category_id", text, kategorie),
         ("category_name", text, c["kategorien"][kategorie]),
         ("item_specifics", "json", json.dumps(merkmale(d, cfg), ensure_ascii=False)),
-        ("condition_id", "number_integer", str(stufe["ebay"]["id"])),
-        ("condition_name", text, stufe["ebay"]["name"]),
+        ("condition_id", "number_integer", str(stufe["ebay_id"])),
+        ("condition_name", text, stufe["bezeichnung"]),
         ("condition_description", "multi_line_text_field", kuerzen(stufe["hilfe"], c["max_zeichen"]["zustandstext"])),
     ]
     return [{"namespace": "ebay", "key": k, "type": t, "value": v} for k, t, v in fields]

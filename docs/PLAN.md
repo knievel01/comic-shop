@@ -208,7 +208,7 @@ Sepp nutzt heute Comicguide als Hauptquelle, ZVAB.de und Booklooker als zusätzl
 | Booklooker | API vorhanden, aber nur für Verkäufer (Artikel, Datei-Upload, Bestellungen). Keine Preissuche über fremde Angebote. | Nur Direktlink zur Suche. Optional später zweiter Verkaufskanal (6,9 % Provision, keine Grundgebühr). |
 | ZVAB (seit 2011 AbeBooks/Amazon) | Früher Partner-Such-API, AbeBooks hatte eine Search-Web-Services-API mit Zugangsschlüssel. Aktueller Stand unklar. | Direktlink zur Suche. Bei AbeBooks anfragen, ob es noch API-Zugänge gibt. |
 
-**Zustandsskala nach Comicguide (übernehmen statt eigener Güte 1 bis 5):**
+**Zustandsskala nach Comicguide (übernehmen statt eigener Güte 1 bis 5; Namen seit 23.12.2026 wie bei eBay, siehe `config/pricing.yaml`):**
 
 | Zustand | Bezeichnung | Faktor zu Zustand 1 |
 | --- | --- | --- |

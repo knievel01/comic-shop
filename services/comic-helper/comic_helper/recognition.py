@@ -146,9 +146,9 @@ def system_prompt(zustaende: dict | None = None, cfg: dict | None = None) -> str
     section when inhalt.aktiv (ADR-0010)."""
     formate = (cfg or {}).get("formate") or ["Hardcover", "Softcover"]
     prompt = SYSTEM_PROMPT.replace("<<formate>>", " oder ".join(formate))
-    if zustaende:
+    if zustaende:  # without the eBay names: „2 Sehr gut“ would pull the grade away from the description
         prompt += CONDITION_SCALE_HEADER + "".join(
-            f"- {z} {d['bezeichnung']}: {d['hilfe']}\n" for z, d in sorted(zustaende.items()))
+            f"- {z}: {d['hilfe']}\n" for z, d in sorted(zustaende.items()))
     if cfg and (cfg.get("inhalt") or {}).get("aktiv"):
         from . import inhalt  # local import: inhalt imports from this module
         prompt += INHALT_HEADER + inhalt.regeln(cfg, "inhalt_text", "inhalt_quelle", "inhalt_sicherheit")

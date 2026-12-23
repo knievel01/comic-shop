@@ -1,4 +1,4 @@
-"""eBay metafields of a confirmed comic (config/pricing.yaml: ebay, zustaende.*.ebay)."""
+"""eBay metafields of a confirmed comic (config/pricing.yaml: ebay, zustaende.*.ebay_id)."""
 import json
 
 import pytest

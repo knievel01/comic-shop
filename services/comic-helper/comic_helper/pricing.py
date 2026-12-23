@@ -146,7 +146,7 @@ def calculate(basis_z1: float, zustand: int | Sequence[int], quelle: str, cfg: d
 
 
 def condition_label(zustand: int, cfg: dict) -> str:
-    """Shop option value, e.g. '1 – sehr gut'."""
+    """Shop option value, e.g. '1 – Neuwertig'."""
     return f"{zustand} – {cfg['zustaende'][zustand]['bezeichnung']}"
 
 
@@ -167,7 +167,7 @@ def lot_label(zustaende: Sequence[int]) -> str:
 
 
 def lot_range_words(zustaende: Sequence[int], cfg: dict) -> str:
-    """'Zustand 1 bis 3 (sehr gut bis noch sammelwürdig)' or 'Zustand 2 (gut)' for the shop description."""
+    """'Zustand 1 bis 3 (Neuwertig bis Gut)' or 'Zustand 2 (Sehr gut)' for the shop description."""
     lo, hi = min(zustaende), max(zustaende)
     name = lambda z: cfg["zustaende"][z]["bezeichnung"]  # noqa: E731
     if lo == hi:

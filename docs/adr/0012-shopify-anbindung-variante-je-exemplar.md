@@ -17,7 +17,7 @@ Produkt und fassen nur einen Wert. Mehrere Zustände in einem Produkt passen daz
 
 ## Entscheidung
 - **Modell:** Ein Produkt je Titel + Ausgabe + Verlag **+ Zustand**, Handle aus diesen Teilen: `asterix-12-ehapa-z2`, beim
-  Sammelposten `…-z1-3`. Die Option `Zustand` bleibt, mit genau einem Wert („2 – gut“ oder „Sammelposten · Zustand 1–3“)
+  Sammelposten `…-z1-3`. Die Option `Zustand` bleibt, mit genau einem Wert („2 – Sehr gut“ oder „Sammelposten · Zustand 1–3“)
   und genau einer Variante, **Menge = Anzahl**: 200 Micky Maus derselben Ausgabe im Zustand 2 sind ein Artikel mit Menge
   200, dasselbe Heft in Zustand 3 ist ein zweiter Artikel. Der Tag `comic-key:asterix-12-ehapa` verbindet beide.
   Variantenartikel legt Sebastian von Hand an, der Dienst nicht. Wird dasselbe Heft im selben Zustand erneut erfasst, zählt der Dienst die Menge hoch

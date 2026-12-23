@@ -94,7 +94,7 @@ def test_invalid_input(cfg, bad):
 
 
 def test_condition_label(cfg):
-    assert pricing.condition_label(1, cfg) == "1 – sehr gut"
+    assert pricing.condition_label(1, cfg) == "1 – Neuwertig"
 
 
 def test_booklooker_offer_has_no_markup(cfg):
@@ -121,7 +121,7 @@ def test_lot_texts(cfg):
     assert pricing.lot_label([1, 2, 3]) == "Sammelposten · Zustand 1–3"
     assert pricing.lot_label([2]) == "Sammelposten · Zustand 2"
     assert pricing.condition_key([2, 3]) == "2-3"
-    assert pricing.lot_range_words([1, 2], cfg) == "Zustand 1 bis 2 (sehr gut bis gut)"
+    assert pricing.lot_range_words([1, 2], cfg) == "Zustand 1 bis 2 (Neuwertig bis Sehr gut)"
 
 
 def test_production_config_searches_the_web_only_on_request(cfg):

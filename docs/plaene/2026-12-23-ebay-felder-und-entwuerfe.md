@@ -267,8 +267,10 @@ def test_multiplikator_wirkt_nur_auf_den_katalog(cfg):
     bricht das Skript ab.
   - Zweiter Lauf und Lauf nach Abbruch zwischen zwei Artikeln: Endzustand gleich, nichts doppelt.
 - [ ] **2. Umsetzen.** Reihenfolge je Artikel: alten Stand als JSON ausgeben (Sicherung) → `productUpdate` (Titel, Handle
-  mit `redirectNewHandle: true`, Tags, Status, Metafelder) → zurücklesen und vergleichen. Option, Beschreibung und das
-  vorhandene Varianten-Metafeld von Lucky Luke 45 bleiben unverändert.
+  mit `redirectNewHandle: true`, Tags, Status, Metafelder) → zurücklesen und vergleichen. Die Zustandsnamen werden
+  wie bei eBay (Roman, 23.12.2026): Wert der Option „Zustand“ (`productOptionUpdate`, z. B. „2 – gut“ → „2 – Sehr gut“) und
+  die Liste „Unsere Zustandsstufen“ in der Beschreibung. Der übrige Text und das vorhandene Varianten-Metafeld von
+  Lucky Luke 45 bleiben unverändert.
 - [ ] **3.** Tests grün, Commit, ausrollen wie in Aufgabe 5.
 
 ### Aufgabe 7: Vorhandene Comics im Shop angleichen
@@ -295,4 +297,7 @@ Figuren, Zeichner und Genres trage ich anhand der Bilder ein. Roman gibt die Dat
 - [ ] **5.** Die übrigen 8 einzeln, jeweils mit OK. Sammelfreigabe nur, wenn Roman sie ausdrücklich gibt.
 - [ ] **6.** Nachher: eBay-Bestellungen kommen weiter an, der Lucky-Luke-Auswahlartikel ist unverändert.
 
-**Rückgängig machen:** Status, Tags, Titel, Handle und Metafelder kommen aus der Sicherung zurück.
+- [ ] **7.** Erst danach den Headless-Shop mit den neuen Zustandsnamen ausrollen (Branch `ebay-zustandsnamen` in
+  comic-shop-headless), sonst heißt dieselbe Stufe dort im Artikel anders als in der Skala.
+
+**Rückgängig machen:** Status, Tags, Titel, Handle, Zustandsname, Beschreibung und Metafelder kommen aus der Sicherung zurück.
