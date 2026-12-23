@@ -67,10 +67,12 @@ Pro Comic:
    (Hardcover oder Softcover, `formate` in `config/pricing.yaml`). Vorausgewählt ist Softcover (`format_standard`);
    Hardcover setzt die KI nur, wenn sie den festen Einband erkennt.
    Auf ein Bild klicken = groß anzeigen.
-   Im Abschnitt **eBay** die **Herkunft** prüfen: Sie bestimmt die eBay-Kategorie. Gemeint ist, woher die Serie stammt,
+   Die **Herkunft** prüfen: Sie bestimmt die eBay-Kategorie. Gemeint ist, woher die Serie stammt,
    nicht wo das Heft gedruckt wurde (Asterix ist frankobelgisch, Disney und LTB immer „Disney“, Manga immer „Manga“). Steht
    dort „Nicht sicher erkannt, Vorgabe Deutsch“, bitte selbst wählen. Figuren, Zeichner/Autor, Genre und
    Heldenteam schlägt die KI vor (mehrere mit Komma trennen); was unklar ist, bleibt leer.
+   **Lagerposition** eintragen (Pflicht), z. B. `Regal1/Fach2` oder `Postbox4711`. Der Browser merkt sich den Wert für alle
+   weiteren Comics, bis du ihn änderst. Wer morgens anfängt, trägt ihn einmal ein.
 2. **Anzahl** prüfen. Es muss nicht jedes Heft einzeln gescannt werden: Bei mehreren gleichen Heften im selben Zustand
    wird eins gescannt und die Stückzahl eingetragen (falls sie beim Hochladen noch nicht angegeben wurde). Gibt es das Heft
    in diesem Zustand im Shop schon, wird dessen Menge hochgezählt; Preis und Bilder des Artikels bleiben, eine andere
@@ -79,20 +81,19 @@ Pro Comic:
    Nur wenn ein Stapel **mehrere Zustände** hat (Sammelposten), den besten und den schlechtesten anklicken, z. B. 1 und 3:
    Im Shop steht dann „Sammelposten · Zustand 1–3“. Kein Heft darf schlechter sein als die schlechteste Stufe.
 3. **Preis Zustand 1**:
-   - Ist er schon ausgefüllt (Quelle „coverpreis“), nur prüfen.
+   - Oben stehen die Treffer aus dem Preiskatalog, der gelbe ist gewählt. Passt eine andere Auflage besser, die Zeile
+     anklicken. **Ansehen** zeigt die Stelle im gedruckten Katalog; findet der Dienst die Zeile nicht, die ganze Seite.
    - Sonst auf **Comicguide** klicken, den Preis für **Zustand 1** ablesen und eintragen.
      ZVAB/Booklooker nur zum Vergleichen.
    - Nicht bei Comicguide? Im gedruckten Katalog nachsehen, Quelle **„katalog“** wählen.
-   - Sind die Katalogpreise zu niedrig, den **Preis-Multiplikator** erhöhen, z. B. 1,5. Er wirkt nur bei Quelle
+   - Sind die Katalogpreise zu niedrig, den **Multiplikator** erhöhen, z. B. 1,5. Er wirkt nur bei Quelle
      „katalog“ und bleibt in diesem Browser für alle weiteren Comics gespeichert, bis du ihn änderst.
-4. Der Endpreis wird groß angezeigt. Nur überschreiben, wenn Sepp es so will.
+4. Der Endpreis wird groß angezeigt. Nur einen **eigenen Endpreis** eintragen, wenn Sepp es so will.
 5. **Inhaltstext prüfen** (Abschnitt „Inhalt“, nur wenn eingeschaltet): Passt der Text zum Heft? Er soll kurz sein und nichts
    verraten. Steht dort „aus Modellwissen, bitte prüfen“, muss **„Text geprüft“** angekreuzt werden, sonst lässt sich das
    Formular nicht bestätigen. Im Zweifel den Text löschen: leer ist erlaubt und besser als falsch. Mit **„Inhalt neu
    schreiben“** entsteht ein neuer Vorschlag (ersetzt den Text im Feld).
-6. **Lagerposition** eintragen (Pflicht), z. B. `Regal1/Fach2` oder `Postbox4711`. Der Browser merkt sich den Wert für alle
-   weiteren Comics, bis du ihn änderst. Wer morgens anfängt, trägt ihn einmal ein.
-7. **Bestätigen und in den Shop.** Dabei bekommt das Heft seine SKU-Nummer (`cmx-11000`, `cmx-11001` …), sie steht danach im Kopf der Seite. Wird es zu einem vorhandenen Artikel gezählt, gilt im Shop dessen SKU, die Nummer bleibt ungenutzt. Das nächste Exemplar öffnet sich automatisch.
+6. **Bestätigen und in den Shop.** Dabei bekommt das Heft seine SKU-Nummer (`cmx-11000`, `cmx-11001` …), sie steht danach im Kopf der Seite. Wird es zu einem vorhandenen Artikel gezählt, gilt im Shop dessen SKU, die Nummer bleibt ungenutzt. Das nächste Exemplar öffnet sich automatisch.
 
 Der Comic kommt danach von selbst in den Shop, als Entwurf mit dem Tag `ebay-pending`. Er ist für Kunden erst sichtbar,
 wenn er in Shopify freigegeben ist.

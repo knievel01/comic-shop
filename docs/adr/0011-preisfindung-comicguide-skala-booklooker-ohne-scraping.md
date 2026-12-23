@@ -12,16 +12,20 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
 - **Skala:** Comicguide-Zustand 0–4 (ganze Stufen), Faktoren 1,5 / 1,0 / 0,4 / 0,2 / 0,1 zu Zustand 1.
   Die Namen der Stufen sind die von eBay (Neu, Neuwertig, Sehr gut, Gut, Akzeptabel; Roman, 23.12.2026), damit Shop und
   eBay gleich heißen. Die KI benotet nur nach Ziffer und Beschreibung, ohne diese Namen.
-  Preis = Basis Z1 × Zustandsfaktor × Aufschlag, gerundet auf ,50/,99, Mindestpreis. Alle Werte nur in
-  `config/pricing.yaml`, nirgends hart codiert. Gespeichert werden Quelle, Basis, Faktor, Aufschlag, Endpreis, „überschrieben“.
+  Preis = Basis Z1 × Zustandsfaktor, gerundet auf ,50/,99, Mindestpreis. Alle Werte nur in
+  `config/pricing.yaml`, nirgends hart codiert. Gespeichert werden Quelle, Basis, Faktor, Endpreis, „überschrieben“.
+- **Kein Aufschlag** (Roman, 23.12.2026): Der frühere Aufschlag je Quelle (1,5 für Comicguide, Coverpreis und `manuell`) ist
+  entfallen, an seine Stelle tritt der Multiplikator für Katalogpreise. Metadatum `preis-aufschlag` gibt es nur bei älteren Heften.
 - **Quelle (Standard `booklooker`):** Basis Z1 ist ein vergleichbares Booklooker-Angebot, mit **Pflicht-Beleg** (Link).
-  Angebote sind Endkundenpreise, daher Aufschlag 1,0 für diese Quelle. Coverpreis × 2/3 (nur aktuelle Euro-Titel,
+  Angebote sind Endkundenpreise. Coverpreis × 2/3 (nur aktuelle Euro-Titel,
   nie DM) und Comicguide-Handwert bleiben wählbar. Wird eine Comicguide-Lizenz oder offizielle API verfügbar, wird
   dieses ADR angepasst.
 - **Preiskatalog zuerst:** Vor der Websuche sucht der comic-helper im gedruckten Comic-Preiskatalog (Ausgabe 2027,
   SR Verlag; Nutzung am 29.11.2026 geklärt), der als Referenzdaten in einer Datenbank liegt (ADR-0004). Ein Treffer
-  füllt Z1 vor, Quelle `katalog`, Seitenangabe im Hinweis und in der Notiz (kein Beleg-Link); bis zu zwei weitere
-  Treffer sind im Formular anklickbar. Der Abgleich läuft unscharf über den Titel, dann Nummer, Unterreihe, Jahrgang,
+  füllt Z1 vor, Quelle `katalog`, Seitenangabe im Hinweis und in der Notiz (kein Beleg-Link); bis zu vier weitere
+  Treffer sind im Formular anklickbar. Als Beleg zeigt das Review den Ausschnitt der gescannten Katalogseite (Roman,
+  23.12.2026): Die Seiten liegen nur im privaten S3-Bucket (`katalog/<jahr>/`), sichtbar nur im Review hinter der
+  Anmeldung, nie im Shop, nie im Repo. Der Abgleich läuft unscharf über den Titel, dann Nummer, Unterreihe, Jahrgang,
   Verlag (`comic_helper/katalog.py`, Schwelle `katalog.mindest_aehnlichkeit`). Ohne `KATALOG_DSN` ist die Katalogsuche aus; in Produktion
   und Sandbox zeigt sie seit dem 30.11.2026 auf Aurora DSQL (ADR-0004).
 - **Multiplikator für Katalogpreise:** Der Katalogpreis ist der Endpreis, liegt aber teils zu niedrig. Die Fachkraft kann ihn

@@ -75,6 +75,12 @@ AWS_PROFILE=admin python scripts/katalog/laden.py \
 `endpoint` und `role_arn` liefert `terraform output` in `infra/aws-katalog`. Danach den comic-helper neu starten
 (er hält die Serienliste bis zu 24 Stunden). Kosten: im Freikontingent 0 $; nach einer Woche im Cost Explorer prüfen.
 
+**Seitenbilder für „Ansehen“ im Review** (ADR-0011): einmal je Bucket und Katalogausgabe hochladen, etwa 1 Minute, 413 MB.
+Quelle ist der Arbeitsordner von `scripts/katalog/extrahieren.py`; ohne Bilder fehlt nur der Knopf.
+```bash
+python scripts/katalog/seiten_hochladen.py --arbeit "<Arbeitsordner>" --bucket <Bucket>
+```
+
 ## Monitoring
 
 - Workflow-Fehler → Mail an `MAIL_TO_ALERTS` (Workflow „Comics 99 Fehler-Alarm“).

@@ -42,7 +42,7 @@ Rollout auf den Comic-Rechner vom Mac aus (ADR-0027): erst Merge nach `main` (de
   (`scripts/n8n-export.sh`). Exporte ohne Credentials (`--decrypted` niemals verwenden).
 - **Sprache:** Doku, Commit-Messages und UI-Texte deutsch. Code-Kommentare, Bezeichner und Logs englisch.
 - Nach jeder Plan-Phase committen, Status in `docs/PLAN.md` nachziehen.
-- Zentrale Geschäftswerte (Zustandsfaktoren, Aufschlag, Rundung, Konfidenzschwelle) stehen nur in
+- Zentrale Geschäftswerte (Zustandsfaktoren, Rundung, Konfidenzschwelle) stehen nur in
   `config/pricing.yaml` – nirgends sonst hart codieren (ADR-0011).
 - Comicguide: kein Scraping, keine Übernahme von Texten oder Bildern (ADR-0011).
 

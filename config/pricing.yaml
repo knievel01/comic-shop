@@ -34,14 +34,6 @@ zustaende:
     faktor: 0.1
     hilfe: Starke Schäden, aber noch lesbar und vollständig. Unvollständige Hefte nicht über den Shop.
 
-# Sepps Aufschlag auf den Comicguide-Preis
-aufschlag: 1.5
-# Abweichender Aufschlag je Preisquelle. Booklooker-Angebote sind bereits Endkundenpreise (ADR-0011).
-aufschlag_je_quelle:
-  booklooker: 1.0
-  # Katalogpreise sind gesetzt (Roman, 29.11.2026): der Katalogpreis des gewählten Zustands ist der Endpreis.
-  katalog: 1.0
-
 # Sammelposten (ADR-0012): mehrere gleiche Hefte als ein Artikel mit Menge > 1 und Zustandsbereich (z. B. 1–3).
 # Preisfaktor aus den Faktoren aller Zustände im Bereich: mittelwert | schlechtester | bester
 sammelposten:

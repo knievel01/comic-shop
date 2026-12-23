@@ -41,20 +41,16 @@ def test_round_up_mode(cfg):
 
 
 def test_calculate_example(cfg):
-    # Comicguide Z1 = 10 EUR, condition 2 (40 %), markup 1.5 -> 6.00 -> 5.99
+    # Comicguide Z1 = 10 EUR, condition 2 (40 %) -> 4.00 -> 3.99
     r = pricing.calculate(10.0, 2, "comicguide", cfg)
-    assert (r.roh, r.final, r.faktor, r.aufschlag) == (6.0, 5.99, 0.4, 1.5)
+    assert (r.roh, r.final, r.faktor) == (4.0, 3.99, 0.4)
 
 
 def test_condition_zero_is_premium(cfg):
-    assert pricing.calculate(20.0, 0, "comicguide", cfg).roh == 45.0
+    assert pricing.calculate(20.0, 0, "comicguide", cfg).roh == 30.0
 
 
 KAT = {1: 18.0, 2: 6.0, 3: 3.0}  # catalog prices for conditions 1-3 (Rex Danny 29, Katalog 2027 S. 481)
-
-
-def test_catalog_prices_are_final_prices(cfg):
-    assert pricing.markup_for("katalog", cfg) == 1.0
 
 
 @pytest.mark.parametrize("zustand,roh,final", [(1, 18.0, 17.99), (2, 6.0, 5.99), (3, 3.0, 2.99),
@@ -62,7 +58,7 @@ def test_catalog_prices_are_final_prices(cfg):
                                                 (4, 1.5, 2.50)])   # Z3 x 0.1/0.2, minimum price
 def test_catalog_price_of_the_chosen_condition(cfg, zustand, roh, final):
     r = pricing.calculate(18.0, zustand, "katalog", cfg, katalog=KAT)
-    assert (r.roh, r.final, r.aufschlag) == (roh, final, 1.0)
+    assert (r.roh, r.final) == (roh, final)
 
 
 def test_catalog_lot_takes_the_mean_of_the_catalog_prices(cfg):
@@ -97,18 +93,15 @@ def test_condition_label(cfg):
     assert pricing.condition_label(1, cfg) == "1 – Neuwertig"
 
 
-def test_booklooker_offer_has_no_markup(cfg):
-    # PoC (ADR-0011): Booklooker offer is already a retail price
+def test_no_source_has_a_markup(cfg):
     assert cfg["standard_preisquelle"] == "booklooker"
-    r = pricing.calculate(4.50, 1, "booklooker", cfg)
-    assert (r.aufschlag, r.final) == (1.0, 4.50)
-    assert pricing.calculate(4.50, 1, "comicguide", cfg).aufschlag == 1.5
+    assert {q: pricing.calculate(4.50, 1, q, cfg).final for q in cfg["preisquellen"]} == dict.fromkeys(cfg["preisquellen"], 4.50)
 
 
 def test_lot_range_is_filled_and_priced_by_mean(cfg):
     r = pricing.calculate(10.0, [3, 1], "comicguide", cfg)
     assert r.zustand == [1, 2, 3] and r.faktor == 0.5333
-    assert r.roh == 8.0 and r.final == 7.99
+    assert r.roh == 5.33 and r.final == 5.50
     assert pricing.calculate(10.0, [2], "comicguide", cfg).zustand == 2   # one condition stays a number
 
 
@@ -158,4 +151,4 @@ def test_multiplikator_gilt_auch_fuer_von_hand_geaenderten_katalogpreis(cfg):
 
 def test_multiplikator_wirkt_nur_auf_den_katalog(cfg):
     r = pricing.calculate(10.0, 2, "comicguide", cfg, multiplikator=2.0)
-    assert (r.final, r.multiplikator) == (5.99, 1.0)
+    assert (r.final, r.multiplikator) == (3.99, 1.0)

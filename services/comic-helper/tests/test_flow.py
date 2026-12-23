@@ -12,6 +12,7 @@ from urllib.parse import unquote_plus
 import httpx2
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from comic_helper import app as app_module
 from comic_helper import pdf, report, storage
@@ -283,7 +284,7 @@ def test_full_lifecycle(env):
     r = c.post(f"/review/{cid}", data=review_form(), follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/review/?fertig=1"
     side = env.store.read_json(f"eingang/{cid}.json")
-    assert side["entscheidung"]["preis"]["final"] == 5.99   # 10 x 0.4 x 1.5 = 6.00 -> 5.99
+    assert side["entscheidung"]["preis"]["final"] == 3.99   # 10 x 0.4 = 4.00 -> 3.99
     assert side["entscheidung"]["korrigiert"] is False
     # the webhook takes a fresh confirmation to Shopify; the 15-minute poll must not run it a second time
     assert c.get("/api/scans/confirmed", headers=H).json()["ids"] == []
@@ -307,7 +308,7 @@ def test_full_lifecycle(env):
     assert sku == "cmx-11000" and r["created"] and not r["zusammengefuehrt"]   # the shop's running number, ADR-0012
     assert c.post(f"/api/scans/{cid}/shopify", headers=H).json()["created"] is False
     product = env.shop.products["asterix-12-ehapa-z2"]
-    assert [(v["sku"], v["price"], v["qty"]) for v in product["variants"]] == [(sku, "5.99", 1)]
+    assert [(v["sku"], v["price"], v["qty"]) for v in product["variants"]] == [(sku, "3.99", 1)]
     assert [o["name"] for o in product["variants"][0]["selectedOptions"]] == ["Zustand"]      # no Exemplar option any more
     assert list(env.shop.lagerpositionen.values()) == ["Regal1/Fach2"] and env.shop.calls.count("lagerpositionSet") == 1
 
@@ -316,7 +317,7 @@ def test_full_lifecycle(env):
     assert r["status"] == "aktiv"
     head = env.s3.head_object(Bucket=BUCKET, Key=f"aktiv/{cid}.pdf")
     meta = storage.decode_metadata(head["Metadata"])
-    assert meta["titel"] == "Asterix" and meta["zustand"] == "2" and meta["preis-final"] == "5.99"
+    assert meta["titel"] == "Asterix" and meta["zustand"] == "2" and meta["preis-final"] == "3.99"
     assert meta["preis-quelle"] == "comicguide" and meta["sku"] == sku and meta["shopify-variant-id"]
     assert meta["exemplar-id"] == cid and meta["ki-konfidenz"] == "0.95"
     assert meta["kurz-id"] == storage.short_id(cid) and meta["lagerposition"] == "Regal1/Fach2"
@@ -325,7 +326,7 @@ def test_full_lifecycle(env):
     page = c.get("/review/").text
     assert 'id="status-aktiv"' in page and "Zuletzt in den Shop" in page and 'class="fall panel im-shop"' in page
     assert f'/review/bild/{cid}/1' in page and f'href="/review/{cid}"' not in page
-    assert "Zustand 2 · 5,99 €" in page and "Offene Comics (0)" in page
+    assert "Zustand 2 · 3,99 €" in page and "Offene Comics (0)" in page
 
 
 def test_shop_group_shows_only_last_copies(env):
@@ -360,9 +361,9 @@ def test_same_condition_adds_to_the_quantity_of_one_variant(env):
 def test_merging_keeps_the_price_and_notes_a_different_one(env):
     _confirm_and_shop(env)
     cid, second = _confirm_and_shop(env, basis_z1="20,00")             # would be 11.99
-    assert env.shop.products["asterix-12-ehapa-z2"]["variants"][0]["price"] == "5.99"
-    assert second["preis_abweichend"] == "5.99"
-    assert env.store.read_json(f"eingang/{cid}.json")["shopify"]["preis_abweichend"] == "5.99"
+    assert env.shop.products["asterix-12-ehapa-z2"]["variants"][0]["price"] == "3.99"
+    assert second["preis_abweichend"] == "3.99"
+    assert env.store.read_json(f"eingang/{cid}.json")["shopify"]["preis_abweichend"] == "3.99"
 
 
 def test_each_condition_is_its_own_product(env):
@@ -411,7 +412,7 @@ def test_product_left_unfinished_by_a_crash_is_completed(env):
     assert "Shopify" in r["detail"] and env.shop.products["asterix-12-ehapa-z2"]["variants"][0]["sku"] is None
     r = env.client.post(f"/api/scans/{cid}/shopify", headers=H).json()
     (variant,) = env.shop.products["asterix-12-ehapa-z2"]["variants"]
-    assert (variant["sku"], variant["price"], variant["qty"]) == (r["sku"], "5.99", 3) and r["created"]
+    assert (variant["sku"], variant["price"], variant["qty"]) == (r["sku"], "3.99", 3) and r["created"]
     assert env.shop.calls.count("productCreate") == 1
 
 
@@ -796,7 +797,7 @@ def test_booklooker_price_requires_evidence_link(env):
     r = c.post(f"/review/{cid}", data={**form, "preis_beleg": link}, follow_redirects=False)
     assert r.status_code == 303 and "fehler=" not in r.headers["location"]
     p = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
-    assert (p["quelle"], p["aufschlag"], p["final"], p["beleg"]) == ("booklooker", 1.0, 4.5, link)
+    assert (p["quelle"], p["final"], p["beleg"]) == ("booklooker", 4.5, link)
 
 
 def _photo(color: str, size=(3000, 4000), fmt="JPEG") -> bytes:
@@ -908,13 +909,13 @@ def test_lot_from_upload_to_shopify(env, monkeypatch):
     assert r.status_code == 303 and "fehler" not in r.headers["location"]
     d = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]
     assert (d["zustand"], d["zustaende"], d["anzahl"]) == ("1-3", [1, 2, 3], 20)
-    assert d["preis"]["faktor"] == 0.5333 and d["preis"]["final"] == 7.99   # 10 x 0.5333 x 1.5 = 8.00
+    assert d["preis"]["faktor"] == 0.5333 and d["preis"]["final"] == 5.5   # 10 x 0.5333 = 5.33
 
     sku = c.post(f"/api/scans/{cid}/shopify", headers=H).json()["sku"]
     assert sku == "cmx-11000"
     product = env.shop.products["asterix-12-ehapa-z1-3"]
     variant = product["variants"][0]
-    assert variant["qty"] == 20 and variant["price"] == "7.99"
+    assert variant["qty"] == 20 and variant["price"] == "5.50"
     assert {"name": "Zustand", "value": "Sammelposten · Zustand 1–3"} in variant["selectedOptions"]
     desc = product["input"]["descriptionHtml"]
     assert "Sammelposten:</strong> Von diesem Heft haben wir mehrere Exemplare." in desc
@@ -922,7 +923,7 @@ def test_lot_from_upload_to_shopify(env, monkeypatch):
 
     meta = c.post(f"/api/scans/{cid}/finalize", headers=H).json()["metadata"]
     assert (meta["zustand"], meta["anzahl"]) == ("1-3", 20)
-    assert "20× · Zustand 1–3 · 7,99 €" in c.get("/review/").text
+    assert "20× · Zustand 1–3 · 5,50 €" in c.get("/review/").text
 
 
 def test_several_conditions_need_a_lot(env):
@@ -1317,11 +1318,48 @@ def test_catalog_hit_prefills_price_and_skips_web_search(env):
     assert "keine passenden Angebote" not in page
 
 
-def test_catalog_alternatives_are_offered_as_buttons(env):
+def test_all_catalog_hits_are_offered_as_a_choice(env):
     cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8, seite=123),
                                                e("ASTERIX", 12, 12, z1=30, seite=124, titel="VC")))
     page = env.client.get(f"/review/{cid}").text
-    assert 'data-z1="30.00"' in page and "S. 124" in page
+    assert page.count('name="treffer"') == 2
+    assert 'data-z1="8.00"' in page and 'data-z1="30.00"' in page and "S. 124" in page
+
+
+def test_catalog_passage_as_picture(env):
+    cid, side = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8, seite=123),
+                                                  e("ASTERIX", 12, 12, z1=30, z2=9, seite=124, titel="VC")))
+    assert side["preis_vorschlag"]["alternativen"][0]["fundstelle"] == {
+        "ausgabe": 2027, "seite": 124, "serie": "ASTERIX", "nr_text": "12", "titel": "VC", "preise": [30.0, 9.0]}
+    url = f"/review/{cid}/katalog/1"
+    assert url not in env.client.get(f"/review/{cid}").text   # page picture not stored: no button
+    assert env.client.get(url).status_code == 404
+    out = io.BytesIO()
+    Image.new("RGB", (2140, 3000), "white").save(out, "JPEG")
+    env.store.put_bytes("katalog/2027/s124.jpg", out.getvalue(), "image/jpeg")
+    env.store.write_json("katalog/2027/s124.json", {"ASTERIX|12|VC|30.00|9.00": [540, 1776, 570]})
+    page = env.client.get(f"/review/{cid}").text
+    assert url in page and f"/review/{cid}/katalog/0" not in page
+    r = env.client.get(url)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and "private" in r.headers["cache-control"]
+    assert Image.open(io.BytesIO(r.content)).width < 900
+    assert env.client.get(f"/review/{cid}/katalog/7").status_code == 404
+    settings = Settings(s3_bucket=BUCKET, helper_token=TOKEN, review_password="geheim")
+    env.client.app.dependency_overrides[app_module.get_settings] = lambda: settings
+    assert env.client.get(url).status_code == 401   # the catalog is only for the review
+
+
+def test_ebay_details_and_storage_position_are_part_of_angaben(env):
+    page = env.client.get(f"/review/{erkannt(env)}").text
+    assert "<h2>eBay</h2>" not in page and "<h2>Lagerposition</h2>" not in page
+    angaben = page.split("<h2>Angaben</h2>")[1].split("<h2>")[0]
+    for name in ("herkunft", "charaktere", "zeichner_autor", "genres", "superheldenteams", "ursprungsland", "lagerposition"):
+        assert f'name="{name}"' in angaben
+
+
+def test_a_draft_older_than_the_recognition_is_dropped(env):
+    cid = erkannt(env)
+    assert f'const ERKANNT = Date.parse("{side_of(env, cid)["erkannt_am"]}")' in env.client.get(f"/review/{cid}").text
 
 
 def test_no_web_search_when_automatic_off_and_no_hit(env):
@@ -1355,7 +1393,7 @@ def test_confirming_a_catalog_price_takes_the_catalog_price_of_the_condition(env
                        katalog_z3="3.00")
     assert env.client.post(f"/review/{cid}", data=form, follow_redirects=False).status_code == 303
     price = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
-    assert (price["final"], price["aufschlag"], price["katalog"]) == (5.99, 1.0, {"1": 18.0, "2": 6.0, "3": 3.0})
+    assert (price["final"], price["katalog"]) == (5.99, {"1": 18.0, "2": 6.0, "3": 3.0})
 
 
 def test_a_hand_changed_z1_drops_the_catalog_condition_prices(env):
@@ -1364,7 +1402,7 @@ def test_a_hand_changed_z1_drops_the_catalog_condition_prices(env):
                        katalog_z3="3.00")
     env.client.post(f"/review/{cid}", data=form)
     price = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
-    assert price["final"] == 7.99 and "katalog" not in price  # 20 x 0.4 x 1.0 = 8.00
+    assert price["final"] == 7.99 and "katalog" not in price  # 20 x 0.4 = 8.00
 
 
 # --- eBay details in recognition and review (ADR-0010, ADR-0012) ---------------------------------

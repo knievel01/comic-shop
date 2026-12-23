@@ -2,9 +2,8 @@
 
     base (condition 1) = Comicguide price Z1, Booklooker offer (PoC, ADR-0011),
                          or cover price x 2/3 for titles still in print
-    price              = base x condition factor x markup (per source), rounded to shop price endings
-    catalog hit        = the printed catalog's own price for the condition (Z1-Z3), no markup: catalog prices
-                         are final prices (Roman, 29.11.2026); conditions it does not print via the factor ratio
+    price              = base x condition factor, rounded to shop price endings
+    catalog hit        = the printed catalog's own price for the condition (Z1-Z3); conditions it does not print via the factor ratio
     multiplier         = set by the reviewer, raises prices of the source "katalog" only, before rounding
 
 Lots (ADR-0012): several identical copies sold as one variant with a condition range, e.g. 1-3. The
@@ -29,7 +28,6 @@ class PriceResult:
     quelle: str
     zustand: int | list[int]   # list for a lot with a condition range (ADR-0012)
     faktor: float
-    aufschlag: float
     roh: float
     final: float
     multiplikator: float = 1.0
@@ -70,10 +68,6 @@ def cover_rule_applies(currency: str | None, year: int | None, cfg: dict, today:
         return False
     today = today or date.today()
     return today.year - int(year) <= int(rule["max_alter_jahre"])
-
-
-def markup_for(quelle: str, cfg: dict) -> float:
-    return float((cfg.get("aufschlag_je_quelle") or {}).get(quelle, cfg["aufschlag"]))
 
 
 def condition_range(zustaende: Sequence[int], cfg: dict) -> list[int]:
@@ -129,16 +123,14 @@ def calculate(basis_z1: float, zustand: int | Sequence[int], quelle: str, cfg: d
     else:
         price = basis_z1 * combined_factor(zustaende, cfg)
         faktor = combined_factor(zustaende, cfg)
-    aufschlag = markup_for(quelle, cfg)
     if quelle != "katalog":
         multiplikator = 1.0
-    roh = price * aufschlag * multiplikator
+    roh = price * multiplikator
     return PriceResult(
         basis_z1=_money(basis_z1),
         quelle=quelle,
         zustand=zustaende[0] if len(zustaende) == 1 else zustaende,
         faktor=faktor,
-        aufschlag=aufschlag,
         roh=_money(roh),
         final=round_shop_price(roh, cfg),
         multiplikator=multiplikator,

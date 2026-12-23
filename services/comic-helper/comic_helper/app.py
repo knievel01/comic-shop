@@ -40,7 +40,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from PIL import Image
 
-from . import ebay, inhalt, katalog, marktpreis, pdf, pricing, recognition, report, statistik, storage
+from . import ebay, inhalt, katalog, katalogbild, marktpreis, pdf, pricing, recognition, report, statistik, storage
 from .config import Settings, pricing_config, settings
 from .shopify import Shopify, ShopifyError, product_handle
 from .storage import AKTIV, EINGANG, Store
@@ -563,7 +563,6 @@ def final_metadata(copy_id: str, side: dict) -> dict:
         "preis-basis-z1": f"{p['basis_z1']:.2f}",
         "preis-quelle": p["quelle"],
         "preis-faktor": p["faktor"],
-        "preis-aufschlag": p["aufschlag"],
         "preis-multiplikator": p.get("multiplikator", 1.0),
         "preis-final": f"{p['final']:.2f}",
         "preis-ueberschrieben": "ja" if p.get("ueberschrieben") else "",
@@ -860,6 +859,28 @@ def _review_neighbours(store: Store, copy_id: str) -> dict | None:
             "nr": i + 1, "von": len(ids)}
 
 
+def _catalog_hits(side: dict) -> list[dict]:
+    """The catalog entries offered in the form, the suggested one first."""
+    hint = side.get("preis_vorschlag") or {}
+    return [hint, *(hint.get("alternativen") or [])] if hint.get("quelle") == "katalog" else []
+
+
+@app.get("/review/{copy_id}/katalog/{nr}", dependencies=[Depends(require_reviewer)])
+def review_catalog_passage(copy_id: str, nr: int, store: Store = Depends(get_store)):
+    """Picture of the catalog passage behind price suggestion `nr` (ADR-0011), never leaves the review."""
+    _check_id(copy_id)
+    try:
+        treffer = _catalog_hits(store.read_json(store.sidecar_key(EINGANG, copy_id)))
+        stelle = treffer[nr].get("fundstelle") if 0 <= nr < len(treffer) else None
+        if not stelle:
+            raise HTTPException(404)
+        bild = katalogbild.schluessel(stelle["ausgabe"], stelle["seite"])
+        data = katalogbild.passage(store.get_bytes(bild), store.read_json(bild.replace(".jpg", ".json")), stelle)
+    except storage.NotFound:
+        raise HTTPException(404)
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})  # hits can change
+
+
 @app.get("/review/{copy_id}", response_class=HTMLResponse, dependencies=[Depends(require_reviewer)])
 def review_form(copy_id: str, request: Request, store: Store = Depends(get_store), cfg: dict = Depends(get_cfg),
                 fehler: str = ""):
@@ -882,16 +903,19 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
     links = {name: url.replace("{q}", q) for name, url in cfg["suchlinks"].items()}
     js_cfg = {
         "faktoren": {str(z): d["faktor"] for z, d in cfg["zustaende"].items()},
-        "aufschlag": cfg["aufschlag"],
-        "aufschlag_je_quelle": cfg.get("aufschlag_je_quelle") or {},
         "beleg_pflicht": cfg.get("beleg_pflicht") or [],
         "rundung": cfg["rundung"],
         "multiplikator": cfg["katalog"]["multiplikator"],
         "preisregel": (cfg.get("sammelposten") or {}).get("preisregel", "mittelwert"),
     }
     anzahl = v.get("anzahl") or int(tags.get("anzahl", "1") or 1)
+    treffer = _catalog_hits(side)
+    seiten = {t["fundstelle"]["seite"]: katalogbild.schluessel(t["fundstelle"]["ausgabe"], t["fundstelle"]["seite"])
+              for t in treffer if t.get("fundstelle")}
+    mit_bild = {seite for seite, bild in seiten.items() if store.exists(bild)}
     return templates.TemplateResponse(request, "review.html", {
         "nachbarn": _review_neighbours(store, copy_id),
+        "treffer": [{**t, "bild": (t.get("fundstelle") or {}).get("seite") in mit_bild} for t in treffer],
         "id": copy_id, "side": side, "v": v, "anzahl": anzahl, "max_anzahl": max_lot_size(cfg),
         "zustaende": conditions_of(v) if v.get("zustaende") or v.get("zustand") is not None else [], "tags": tags, "cfg": cfg, "links": links, "labels": STATUS_LABELS,
         "js_cfg": json.dumps(js_cfg), "fehler": fehler, "preis_vorschlag": side.get("preis_vorschlag"),

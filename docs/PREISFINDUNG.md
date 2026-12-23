@@ -7,7 +7,7 @@ Konfiguration: `config/pricing.yaml`. Code: `services/comic-helper/comic_helper/
 ```
 Basis (Zustand 1) = Comicguide-Preis Z1
                     oder bei noch lieferbaren Titeln: Coverpreis × 0,6667
-Preis             = Basis × Zustandsfaktor × Aufschlag (1,5)
+Preis             = Basis × Zustandsfaktor
                     gerundet auf den nächstgelegenen Preis mit ,50 oder ,99 (mindestens 2,00 €)
 ```
 
@@ -19,13 +19,14 @@ Preis             = Basis × Zustandsfaktor × Aufschlag (1,5)
 | 3 | Gut | 0,2 |
 | 4 | Akzeptabel | 0,1 |
 
-Beispiel: Comicguide Z1 = 10,00 €, Zustand 2 → 10 × 0,4 × 1,5 = 6,00 € → **5,99 €**.
+Beispiel: Comicguide Z1 = 10,00 €, Zustand 2 → 10 × 0,4 = 4,00 € → **3,99 €**. Einen Aufschlag
+je Quelle gibt es seit dem 23.12.2026 nicht mehr (vorher × 1,5 bei Comicguide, Coverpreis und `manuell`).
 
 Nur ganze Stufen. Unvollständige Hefte („Zustand 5“) gehen nicht über den Shop.
 
 **Sammelposten** (ADR-0012, mehrere gleiche Hefte mit Zustandsbereich): Der Faktor ist der Mittelwert der
 Faktoren aller Zustände im Bereich (`sammelposten.preisregel`, alternativ `schlechtester` oder `bester`).
-Beispiel: Z1 = 10,00 €, Zustand 1–3 → 10 × (1,0 + 0,4 + 0,2) / 3 × 1,5 = 8,00 € → **7,99 €** je Heft.
+Beispiel: Z1 = 10,00 €, Zustand 1–3 → 10 × (1,0 + 0,4 + 0,2) / 3 = 5,33 € → **5,50 €** je Heft.
 
 **KI-Zustandsempfehlung:** Claude schlägt anhand der Bilder eine Stufe 0–4 mit kurzer Begründung vor
 (Skala aus `pricing.yaml`). Das Formular zeigt sie an und markiert die Stufe, wählt sie aber nicht vor:
@@ -36,13 +37,14 @@ die Trefferquote später auswerten lässt.
 
 > **Preisquelle (ADR-0011):** Vorausgewählt ist die Quelle `booklooker`. Die Fachkraft öffnet den
 > Booklooker-Link, wählt ein vergleichbares Angebot (gleiche Ausgabe, Zustand 1) und trägt dessen
-> Preis als Z1 ein, dazu als **Beleg** den Link auf das Angebot (Pflicht). Aufschlag für diese Quelle
-> 1,0 (`aufschlag_je_quelle`), weil Angebote schon Endkundenpreise sind. Kein automatischer Abruf:
+> Preis als Z1 ein, dazu als **Beleg** den Link auf das Angebot (Pflicht). Angebote sind
+> schon Endkundenpreise. Kein automatischer Abruf:
 > Booklooker sperrt Programme per `robots.txt`. Mit einer Comicguide-Lizenz wird per Folge-ADR auf `comicguide` umgestellt.
 >
 > **Preiskatalog (ADR-0011, ADR-0004):** Zuerst sucht der Dienst im gedruckten Comic-Preiskatalog 2027 (Aurora DSQL,
 > Laden mit `scripts/katalog/laden.py`, siehe `docs/BETRIEB.md`). Ein Treffer füllt Z1 vor (Quelle `katalog`, Seite im Hinweis und in
-> der Notiz); weitere Treffer lassen sich per Knopf übernehmen. Erst ohne Treffer läuft die Websuche, und auch nur bei
+> der Notiz); alle Treffer stehen zur Auswahl in der Preisbox, „Ansehen“ zeigt die gedruckte Katalogstelle als
+> Bild (`comic_helper/katalogbild.py`, Seiten hochladen: `scripts/katalog/seiten_hochladen.py`, siehe `docs/BETRIEB.md`). Erst ohne Treffer läuft die Websuche, und auch nur bei
 > `marktpreis.automatisch: true`; seit dem 30.11.2026 steht er auf `false`: die Websuche läuft nur noch per Knopf.
 > Der Katalog läuft in Produktion und in der Sandbox.
 >
@@ -50,18 +52,18 @@ die Trefferquote später auswerten lässt.
 > - Der Serientitel wird unscharf verglichen, auch ohne Klammerzusatz („Batman“ findet „BATMAN (Panini)“).
 > - Den Ausschlag geben dann: Unterreihe gegen den Untertitel, Jahrgang (aus „1987/23“ oder dem Jahr), Verlag (auch aus dem Klammerzusatz, „SIGURD (Hethke)“).
 > - Sekundärliteratur und Sammelmappen kommen erst nach den Comics.
-> - Hat eine Nummer mehrere Einträge (Auflagen, VC, Luxus), wird der günstigste vorgeschlagen. Der Hinweis nennt dann die Spanne („13 Einträge für Nr. 5: 8–400 €, bitte Auflage/Variante prüfen“), die Alternativen stehen als Knöpfe im Formular.
+> - Hat eine Nummer mehrere Einträge (Auflagen, VC, Luxus), wird der günstigste vorgeschlagen. Der Hinweis nennt dann die Spanne („13 Einträge für Nr. 5: 8–400 €, bitte Auflage/Variante prüfen“), die Alternativen stehen darunter zur Auswahl.
 > - „Bitte im Katalog prüfen“ erscheint nur bei echten Zweifeln aus der Einlesung: unbestätigter Preis, unlesbar, Nummer unlesbar, Serie prüfen.
 >
 > **Katalogpreise sind gesetzt** (Roman, 29.11.2026): Bei Quelle `katalog` ist der Katalogpreis des gewählten Zustands der
-> Endpreis, ohne Aufschlag (`aufschlag_je_quelle.katalog: 1.0`) und ohne Comicguide-Faktor. Rex Danny 29 (Katalog
+> Endpreis, ohne Comicguide-Faktor. Rex Danny 29 (Katalog
 > 18 / 6 / 3 €) in Zustand 2 kostet 5,99 €. Zustände, die der Katalog nicht druckt (0, 4, leere Spalte), kommen vom
 > nächsten gedruckten Zustand über das Verhältnis der Faktoren, also Zustand 4 = Z3 × 0,5. Ein Sammelposten nimmt den
 > Mittelwert der Katalogpreise. Wird Z1 von Hand geändert, gilt wieder Z1 × Faktor.
 >
 > **Preis-Multiplikator** (Roman, 23.12.2026): Ein Teil der Katalogpreise ist zu niedrig. Im Review steht deshalb ein
 > Faktor, den Sepp einstellt (Vorgabe 1,0; Grenzen in `katalog.multiplikator`). Er bleibt im Browser gespeichert und gilt
-> nur für Quelle `katalog`: Katalogpreis × Aufschlag × Multiplikator, danach die Rundung. Beispiel: 6 € × 1,5 = 9 €, im Shop
+> nur für Quelle `katalog`: Katalogpreis × Multiplikator, danach die Rundung. Beispiel: 6 € × 1,5 = 9 €, im Shop
 > 8,99 €. Ein überschriebener Endpreis bleibt, wie er ist, und Artikel im Shop ändern ihren Preis nicht.
 >
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte
@@ -89,7 +91,7 @@ die Trefferquote später auswerten lässt.
 - Der Endpreis wird live angezeigt und kann überschrieben werden (wird als `preis-ueberschrieben=ja` gespeichert).
 
 Gespeichert werden als S3-Metadaten: `preis-basis-z1`, `preis-quelle`, `preis-faktor`,
-`preis-aufschlag`, `preis-multiplikator`, `preis-final`, `preis-beleg` (Link, falls angegeben), dazu `zustand`.
+`preis-multiplikator`, `preis-final`, `preis-beleg` (Link, falls angegeben), dazu `zustand`.
 
 ## Nachjustieren
 

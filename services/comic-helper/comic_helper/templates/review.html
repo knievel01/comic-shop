@@ -50,10 +50,8 @@
   .abschnitt > h2 { position:absolute; top:-1rem; left:.9rem; margin:0; padding:.2rem .7rem .05rem; font-size:1.45rem;
                     background:var(--reiter); color:var(--reiter-text, var(--paper)); border:var(--strich); }
   .angaben { --reiter:var(--blue); --akzent:rgba(29,79,216,.45); }
-  .ebay    { --reiter:var(--ink); --akzent:var(--akzent-raster); }
   .zustand { --reiter:var(--yellow); --reiter-text:var(--ink); --akzent:var(--akzent-raster); }
   .preis   { --reiter:var(--red); --akzent:rgba(230,36,41,.45); }
-  .lager   { --reiter:var(--ok); --akzent:rgba(18,130,59,.45); }
   .inhalt  { --reiter:var(--ok); --akzent:rgba(18,130,59,.45); }
   label { display:block; font-weight:800; font-size:.98rem; margin-top:.8rem; }
   label small { font-weight:500; color:var(--muted); }
@@ -63,6 +61,8 @@
   .row { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; }
   .row3 { display:grid; grid-template-columns:2fr 1fr 1fr; gap:.8rem; }
   .abschnitt > h2 + div > div > label { margin-top:0; }
+  .preiszeile { display:grid; grid-template-columns:repeat(3, 1fr); gap:.8rem; align-items:end; }
+  .preiszeile input:disabled { opacity:.45; }
 
   /* condition: compact rows, the help text of the chosen level shows below */
   .stufen { display:grid; border:var(--strich); background:var(--feld); }
@@ -86,7 +86,6 @@
   .anzahl input { width:6rem; font-weight:800; font-size:1.1rem; }
   .anzahl small { color:var(--muted); flex-basis:100%; }
 
-  .link-knopf { font:inherit; background:none; border:0; padding:0; color:var(--blue); text-decoration:underline; cursor:pointer; box-shadow:none; }
   .vorschlag { margin:.9rem 0 0; padding:.55rem .75rem; background:var(--gelb-sanft); border:var(--strich); border-left:6px solid var(--red); font-size:.98rem; line-height:1.35; }
   .beleg-kopf { display:flex; align-items:flex-end; justify-content:space-between; gap:.6rem; margin-top:.8rem; }
   .beleg-kopf label { margin-top:0; }
@@ -95,19 +94,29 @@
   .beleg-oeffnen[hidden] { display:none; }
   .gesperrt a { color:var(--ink); font-weight:800; word-break:break-all; }
   .links { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; margin:.9rem 0 0; }
-  .links a { padding:.2rem .65rem; border:var(--strich); text-decoration:none; color:var(--ink); font-weight:800; background:var(--paper); }
-  .links a:hover { background:var(--yellow); color:var(--schrift-hell); }
+  .links a, .link-knopf { width:auto; margin:0; padding:.2rem .65rem; border:var(--strich); text-decoration:none; color:var(--ink);
+                          font:800 1rem/1.4 var(--text); letter-spacing:0; text-shadow:none; box-shadow:none; background:var(--paper); }
+  .links a:hover, .link-knopf:hover { background:var(--yellow); color:var(--schrift-hell); }
+  /* catalog hits: one row per entry, like the conditions */
+  .treffer { margin-bottom:1rem; }
+  .treffer .stufe { font-size:1rem; line-height:1.3; font-weight:500; }
+  .treffer .betrag { flex:none; min-width:4.6rem; font:1.4rem/1 var(--display); letter-spacing:.03em; }
+  .treffer .link-knopf { flex:none; margin-left:auto; font-size:.92rem; }
+  .katalogbild { max-width:min(96vw, 46rem); max-height:94vh; padding:0; border:var(--strich); background:var(--paper); }
+  .katalogbild::backdrop { background:rgba(0,0,0,.6); }
+  .katalogbild img { display:block; width:100%; height:auto; min-height:8rem; }
+  .katalogbild .link-knopf { position:sticky; float:right; top:.6rem; margin:.6rem .6rem -3rem 0; }
   /* the price is the sound effect of the page */
   .ergebnis { display:flex; align-items:center; gap:1.1rem; margin:1rem 0 .2rem; }
   .price { flex:none; width:9.5rem; height:7.4rem; --fill:var(--red); font:2.1rem/1 var(--display); letter-spacing:.03em;
            color:var(--licht); text-shadow:2px 2px 0 var(--umriss); transform:rotate(-4deg); }
   .calc { color:var(--muted); font-size:.95rem; }
-  .ergebnis .calc { color:var(--ink); }
+  .eigen { margin-left:auto; } .eigen label { margin:0; } .eigen input { width:9rem; }
   .je-heft { flex:none; margin-left:-.5rem; font:1.3rem/1 var(--display); letter-spacing:.03em; white-space:nowrap; }
   .hint { font-size:.95rem; color:var(--bad); font-weight:700; }
-  button { margin-top:1rem; width:100%; padding:.7rem .8rem .55rem; font:1.5rem/1 var(--display); letter-spacing:.05em; cursor:pointer;
+  :where(main) button { margin-top:1rem; width:100%; padding:.7rem .8rem .55rem; font:1.5rem/1 var(--display); letter-spacing:.05em; cursor:pointer;
            color:var(--licht); background:var(--red); border:var(--strich); text-shadow:1px 1px 0 var(--umriss); box-shadow:var(--druck); }
-  button:active { transform:translate(3px, 3px); box-shadow:var(--gedrueckt); }
+  :where(main) button:active { transform:translate(3px, 3px); box-shadow:var(--gedrueckt); }
   button.zweit { width:auto; background:var(--paper); color:var(--ink); text-shadow:none; font-size:1.2rem; }
   .entwurf { margin:0; padding:.55rem .8rem; background:var(--yellow); color:var(--schrift-hell); border:var(--strich); font-weight:700;
              display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .8rem; }
@@ -135,6 +144,8 @@
     .row { grid-template-columns:1fr; }
     .row3 { grid-template-columns:1fr 1fr; }
     .row3 > div:first-child { grid-column:1 / -1; }
+    .preiszeile { gap:.5rem; } .preiszeile label { font-size:.9rem; }
+    .treffer .stufe { flex-wrap:wrap; } .treffer .stufe > span:nth-of-type(2) { flex:1 1 60%; }
     input, select, textarea { min-height:2.75rem; font-size:16px; }  /* 16px: no zoom-in on iOS */
     .stufe input { min-height:0; }
     .stufe { padding:.55rem .6rem; }
@@ -229,29 +240,30 @@
           {% for f in formate + ([v.format] if v.format and v.format|lower not in formate|map('lower')|list else []) %}<option{{ ' selected' if f|lower == aktuell }}>{{ f }}</option>{% endfor %}
         </select></div>
       </div>
-      <div class="row">
+      <div class="row3">
+        <div><label for="herkunft">Herkunft <small>(bestimmt die Kategorie)</small></label>
+          <select name="herkunft" id="herkunft">
+            {% for h, d in cfg.ebay.herkunft.items() %}<option value="{{ h }}"{{ ' selected' if h == v.ebay.herkunft }}>{{ d.merkmale.values()|first or h|capitalize }} – {{ cfg.ebay.kategorien[d.kategorie].split(':')[2] }}</option>{% endfor %}
+          </select></div>
+        <div><label for="ursprungsland">Land</label><input name="ursprungsland" id="ursprungsland" value="{{ v.ebay.ursprungsland }}" title="Ursprungsland" maxlength="65"></div>
         <div><label>EAN / ISBN</label><input name="ean_isbn" value="{{ v.ean_isbn }}" inputmode="numeric" autocomplete="off"></div>
+      </div>
+      {% if v.ebay.herkunft_unsicher %}<p class="hint">Herkunft: Nicht sicher erkannt, Vorgabe Deutsch. Bitte prüfen.</p>{% endif %}
+      {% set liste = 'Mehrere Einträge mit Komma trennen. Unklares leer lassen.' %}
+      <div class="row">
+        <div><label for="charaktere">Figuren</label><input name="charaktere" id="charaktere" value="{{ v.ebay.charaktere|join(', ') }}" title="{{ liste }}"></div>
+        <div><label for="zeichner_autor">Zeichner/Autor</label><input name="zeichner_autor" id="zeichner_autor" value="{{ v.ebay.zeichner_autor|join(', ') }}" title="{{ liste }}"></div>
+      </div>
+      <div class="row">
+        <div><label for="genres">Genre</label><input name="genres" id="genres" value="{{ v.ebay.genres|join(', ') }}" title="{{ liste }}"></div>
+        <div><label for="superheldenteams">Heldenteam</label><input name="superheldenteams" id="superheldenteams" value="{{ v.ebay.superheldenteams|join(', ') }}" title="{{ liste }}"></div>
+      </div>
+      <div class="row">
+        <div><label for="lagerposition">Lagerposition <small>(Pflicht, bleibt gespeichert)</small></label>
+          <input name="lagerposition" id="lagerposition" value="{{ v.lagerposition if v.lagerposition is defined else '' }}" required maxlength="60"
+                 placeholder="z. B. Regal1/Fach2" autocomplete="off" autocapitalize="off"></div>
         <div><label>Notiz <small>(intern)</small></label><textarea name="notiz" rows="3">{% if v.notiz is defined %}{{ v.notiz }}{% elif preis_vorschlag and preis_vorschlag.notiz %}{{ preis_vorschlag.notiz }}{% endif %}</textarea></div>
       </div>
-    </section>
-
-    <section{{ sperre }} class="abschnitt raster ebay">
-      <h2>eBay</h2>
-      <label for="herkunft">Herkunft <small>(bestimmt die Kategorie)</small></label>
-      <select name="herkunft" id="herkunft">
-        {% for h, d in cfg.ebay.herkunft.items() %}<option value="{{ h }}"{{ ' selected' if h == v.ebay.herkunft }}>{{ d.merkmale.values()|first or h|capitalize }} – {{ cfg.ebay.kategorien[d.kategorie].split(':')[2] }}</option>{% endfor %}
-      </select>
-      {% if v.ebay.herkunft_unsicher %}<p class="hint">Nicht sicher erkannt, Vorgabe Deutsch. Bitte prüfen.</p>{% endif %}
-      <div class="row">
-        <div><label for="charaktere">Figuren</label><input name="charaktere" id="charaktere" value="{{ v.ebay.charaktere|join(', ') }}"></div>
-        <div><label for="zeichner_autor">Zeichner/Autor</label><input name="zeichner_autor" id="zeichner_autor" value="{{ v.ebay.zeichner_autor|join(', ') }}"></div>
-      </div>
-      <div class="row3">
-        <div><label for="genres">Genre</label><input name="genres" id="genres" value="{{ v.ebay.genres|join(', ') }}"></div>
-        <div><label for="superheldenteams">Heldenteam</label><input name="superheldenteams" id="superheldenteams" value="{{ v.ebay.superheldenteams|join(', ') }}"></div>
-        <div><label for="ursprungsland">Land</label><input name="ursprungsland" id="ursprungsland" value="{{ v.ebay.ursprungsland }}" title="Ursprungsland" maxlength="65"></div>
-      </div>
-      <p class="calc">Mehrere Einträge mit Komma trennen. Unklares leer lassen.</p>
     </section>
 
     <section{{ sperre }} class="abschnitt raster zustand">
@@ -272,11 +284,21 @@
       <h2>Preis</h2>
       {% set standard = cfg.get('standard_preisquelle', 'comicguide') %}
       {% set prefill = preis_vorschlag and preis_vorschlag.quelle in (standard, 'katalog') %}
-      <div class="row">
-        <div><label>Preis Zustand 1 (€)</label>
+      {% if treffer %}<div class="stufen treffer" role="radiogroup" aria-label="Treffer im Preiskatalog, Preis für Zustand 1">
+        {% for t in treffer %}
+        <label class="stufe"><input type="radio" name="treffer" value="{{ loop.index0 }}" data-z1="{{ '%.2f' % t.basis_z1 }}"{% for z in ('1', '2', '3') %} data-k{{ z }}="{{ '%.2f' % t.zustandspreise[z] if t.zustandspreise and t.zustandspreise.get(z) is not none else '' }}"{% endfor %}>
+          <span class="betrag">{{ ('%.2f' % t.basis_z1)|replace('.', ',') }} €</span><span>{{ t.hinweis.split(", ", 1)[-1] }}</span>{% if t.bild %}<button type="button" class="link-knopf ansehen" data-bild="/review/{{ id }}/katalog/{{ loop.index0 }}">Ansehen</button>{% endif %}</label>
+        {% endfor %}
+      </div>{% endif %}
+      <div class="preiszeile">
+        <div><label for="basis">Preis Zustand 1 (€)</label>
           <input name="basis_z1" id="basis" inputmode="decimal"
             value="{% if v.preis is defined %}{{ '%.2f' % v.preis.basis_z1 }}{% elif prefill %}{{ '%.2f' % preis_vorschlag.basis_z1 }}{% endif %}"></div>
-        <div><label>Quelle</label>
+        {# a comic priced from the catalog keeps the value it was priced with; otherwise the browser fills the field #}
+        <div><label for="multiplikator">× Multiplikator</label>
+          <input name="preis_multiplikator" id="multiplikator" value="{{ ('%g' % (v.preis.multiplikator or 1))|replace('.', ',') if v.preis is defined and v.preis.quelle == 'katalog' else '' }}" inputmode="decimal" autocomplete="off"
+                 title="Nur für Katalogpreise. Der Wert bleibt in diesem Browser gespeichert."></div>
+        <div><label for="quelle">Quelle</label>
           <select name="preisquelle" id="quelle" title="Kein Comicguide-Eintrag? Gedruckten Katalog prüfen, Quelle „katalog“.">
             {% set q = v.preis.quelle if v.preis is defined else (preis_vorschlag.quelle if prefill else standard) %}
             {% for p in cfg.preisquellen %}<option {% if p == q %}selected{% endif %}>{{ p }}</option>{% endfor %}
@@ -285,34 +307,26 @@
       {# the catalog's own prices per condition: final prices for source "katalog" (pricing.catalog_price) #}
       {% set kz = v.preis.katalog if v.preis is defined and v.preis.katalog else (preis_vorschlag.zustandspreise if prefill and preis_vorschlag.quelle == 'katalog' and preis_vorschlag.zustandspreise else {}) %}
       {% for z in ('1', '2', '3') %}<input type="hidden" name="katalog_z{{ z }}" id="katalog-z{{ z }}" value="{{ '%.2f' % kz[z] if kz.get(z) is not none else '' }}">{% endfor %}
-      <div class="beleg-kopf"><label>Beleg-Link <small>(bei Booklooker Pflicht)</small></label>
+      <div id="beleg-feld"><div class="beleg-kopf"><label for="beleg">Beleg-Link <small>(bei Booklooker Pflicht)</small></label>
         <a id="beleg-link" class="beleg-oeffnen" target="_blank" rel="noopener noreferrer" hidden>Beleg öffnen ↗</a></div>
       <input name="preis_beleg" id="beleg" type="url" maxlength="300" value="{{ v.preis.beleg if v.preis is defined and v.preis.beleg else (preis_vorschlag.beleg if prefill and preis_vorschlag.beleg else '') }}"
-        placeholder="{{ links.get('Booklooker', 'https://…') }}">
-      {% if preis_vorschlag and preis_vorschlag.quelle != 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag {{ preis_vorschlag.quelle }}: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong>{% if preis_vorschlag.hinweis %}<br>{{ preis_vorschlag.hinweis }}{% endif %}</p>{% for a in preis_vorschlag.alternativen or [] %}<p class="links"><button type="button" class="link-knopf katalog-wahl" data-z1="{{ '%.2f' % a.basis_z1 }}"{% for z in ('1', '2', '3') %} data-k{{ z }}="{{ '%.2f' % a.zustandspreise[z] if a.zustandspreise and a.zustandspreise.get(z) is not none else '' }}"{% endfor %}>Übernehmen: {{ '%.2f' % a.basis_z1 }} €</button> <small>{{ a.hinweis }}</small></p>{% endfor %}
-      {% elif preis_vorschlag %}<p class="vorschlag"><strong>Vorschlag aus Coverpreis: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong><br>{{ '%.2f' % v.coverpreis if v.coverpreis else '' }} {{ v.waehrung }} × {{ cfg.coverpreis.faktor }}, noch lieferbar{% if not prefill %}; Quelle „coverpreis“ wählen, um ihn zu übernehmen{% endif %}.</p>
-      {% endif %}{% if side.get('preis_suche') and not (preis_vorschlag and preis_vorschlag.quelle == 'booklooker') %}<p class="vorschlag">Automatische Preissuche: keine passenden Angebote bei Booklooker/ZVAB gefunden. Bitte über die Links suchen.</p>{% endif %}{% if not gesperrt %}<p class="links"><button type="submit" form="preissuche" class="link-knopf">Preis automatisch neu suchen</button> <small>dauert etwa eine halbe Minute</small></p>{% endif %}<p class="links">Nachschlagen: {% for name, url in links.items() %}<a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>{% endfor %}</p>
+        placeholder="{{ links.get('Booklooker', 'https://…') }}"></div>
+      {% if preis_vorschlag and preis_vorschlag.quelle == 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag aus Coverpreis: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong><br>{{ '%.2f' % v.coverpreis if v.coverpreis else '' }} {{ v.waehrung }} × {{ cfg.coverpreis.faktor }}, noch lieferbar{% if not prefill %}; Quelle „coverpreis“ wählen, um ihn zu übernehmen{% endif %}.</p>
+      {% elif preis_vorschlag and not treffer %}<p class="vorschlag"><strong>Vorschlag {{ preis_vorschlag.quelle }}: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong>{% if preis_vorschlag.hinweis %}<br>{{ preis_vorschlag.hinweis }}{% endif %}</p>{% endif %}
+      {% if side.get('preis_suche') and not (preis_vorschlag and preis_vorschlag.quelle == 'booklooker') %}<p class="vorschlag">Automatische Preissuche: keine passenden Angebote bei Booklooker/ZVAB gefunden. Bitte über die Links suchen.</p>{% endif %}
       <div class="ergebnis"><div class="price burst" aria-live="polite"><span id="preis">?</span></div>
         <span class="je-heft" id="je-heft" hidden>je Heft</span>
-        <div class="calc" id="rechnung"></div></div>
-      {# a comic priced from the catalog keeps the value it was priced with; otherwise the browser fills the field #}
-      <label for="multiplikator">Preis-Multiplikator <small>(nur für Katalogpreise, bleibt in diesem Browser gespeichert)</small></label>
-      <input name="preis_multiplikator" id="multiplikator" value="{{ ('%g' % (v.preis.multiplikator or 1))|replace('.', ',') if v.preis is defined and v.preis.quelle == 'katalog' else '' }}" inputmode="decimal" autocomplete="off">
-      <label>Endpreis überschreiben <small>(optional, €)</small></label>
-      <input name="preis_override" id="override" inputmode="decimal" placeholder="leer = berechneter Preis">
-    </section>
-
-    <section{{ sperre }} class="abschnitt raster lager">
-      <h2>Lagerposition</h2>
-      <label for="lagerposition">Wo liegt dieses Heft? <small>(Pflicht, bleibt in diesem Browser gespeichert, bis du sie änderst)</small></label>
-      <input name="lagerposition" id="lagerposition" value="{{ v.lagerposition if v.lagerposition is defined else '' }}" required maxlength="60"
-             placeholder="z. B. Regal1/Fach2 oder Postbox4711" autocomplete="off" autocapitalize="off">
+        <div class="calc" id="preis-hinweis"></div>
+        <div class="eigen"><label for="override">Eigener Endpreis (€)</label>
+          <input name="preis_override" id="override" inputmode="decimal" placeholder="optional"></div></div>
+      <p class="links">Nachschlagen: {% for name, url in links.items() %}<a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>{% endfor %}{% if not gesperrt %}<button type="submit" form="preissuche" class="link-knopf" title="Dauert etwa eine halbe Minute">Preis automatisch neu suchen</button>{% endif %}</p>
     </section>
 
     <div class="absenden"><span class="mini" id="preis-mini">?</span>
       {% if not gesperrt %}<button type="submit" form="loeschen" class="loeschen">Löschen</button><button type="submit">Bestätigen und in den Shop</button>
       {% elif not side.get('shopify') %}<button type="submit" form="zurueckholen">Zurückholen und ändern</button>{% endif %}</div>
   </form>
+  <dialog class="katalogbild" id="katalogbild" aria-label="Ausschnitt aus dem Preiskatalog"><button type="button" class="link-knopf">Schließen</button><img alt="Ausschnitt aus dem Preiskatalog, der Eintrag ist gelb markiert"></dialog>
   <form method="post" action="/review/{{ id }}/loeschen" id="loeschen" hidden></form>
   <form method="post" action="/review/{{ id }}/preis-suchen" id="preissuche" hidden></form>
   <form method="post" action="/review/{{ id }}/inhalt-neu" id="inhaltneu" hidden></form>
@@ -339,8 +353,13 @@ function roundShop(value) {
 }
 const eur = x => x.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 function update() {
+  const q = document.getElementById("quelle").value, belegFeld = document.getElementById("beleg");
+  document.getElementById("beleg-feld").hidden = belegFeld.disabled = q === "katalog";   // the catalog picture is the evidence
+  belegFeld.required = CFG.beleg_pflicht.includes(q);
+  document.getElementById("multiplikator").disabled = q !== "katalog";
+  trefferMarkieren(q);
   show();
-  const beleg = document.getElementById("beleg").value.trim(), link = document.getElementById("beleg-link");
+  const beleg = belegFeld.value.trim(), link = document.getElementById("beleg-link");
   link.hidden = !/^https?:\/\//i.test(beleg);  // only real web links become clickable
   if (!link.hidden) link.href = beleg;
   document.getElementById("preis-mini").textContent = document.getElementById("preis").textContent
@@ -372,34 +391,34 @@ function multiplikator() {  // null = not usable; the server refuses it as well
   const m = num(document.getElementById("multiplikator").value) ?? CFG.multiplikator.standard;
   return m >= CFG.multiplikator.min && m <= CFG.multiplikator.max ? m : null;
 }
+// the chosen catalog entry stays marked as long as source and price are still its own
+const treffer = [...document.querySelectorAll("input[name=treffer]")];
+function trefferMarkieren(q) {
+  const basis = num(document.getElementById("basis").value);
+  const passt = t => q === "katalog" && Number(t.dataset.z1) === basis
+    && [1, 2, 3].every(z => t.dataset["k" + z] === document.getElementById("katalog-z" + z).value);
+  const wahl = treffer.find(t => t.checked && passt(t)) ?? treffer.find(passt);
+  for (const t of treffer) t.checked = t === wahl;
+}
 function show() {
   const zs = zustaende(), n = anzahl();
   const basis = num(document.getElementById("basis").value), ov = num(document.getElementById("override").value);
-  const out = document.getElementById("preis"), calc = document.getElementById("rechnung");
+  const out = document.getElementById("preis"), calc = document.getElementById("preis-hinweis");
   document.getElementById("je-heft").hidden = n <= 1;
   const bereich = zs.length > 1 ? `${zs[0]}–${zs[zs.length - 1]}` : zs[0];
   document.getElementById("stufe-hilfe").textContent = !zs.length ? HILFE_LEER
     : n > 1 && zs.length > 1 ? `Sammelposten: ${n} Hefte in Zustand ${bereich}. Im Shop: „Sammelposten · Zustand ${bereich}“, ${n} Stück.`
     : n > 1 ? `${n} Hefte in Zustand ${bereich}: Im Shop gibt es einen Artikel dafür, seine Menge steigt um ${n}.`
     : document.querySelector("input[name=zustand]:checked").dataset.hilfe;
-  if (ov) { out.textContent = eur(ov); calc.textContent = "manuell überschrieben"; return; }
+  if (ov) { out.textContent = eur(ov); calc.textContent = ""; return; }
   if (!zs.length || !basis) { out.textContent = "?"; calc.textContent = "Zustand und Preis Z1 eingeben"; return; }
-  const q = document.getElementById("quelle").value, a = CFG.aufschlag_je_quelle[q] ?? CFG.aufschlag;
-  document.getElementById("beleg").required = CFG.beleg_pflicht.includes(q);
+  const q = document.getElementById("quelle").value;
   const m = q === "katalog" ? multiplikator() : 1;
-  if (m === null) { out.textContent = "?"; calc.textContent = `Preis-Multiplikator: Zahl von ${CFG.multiplikator.min.toLocaleString("de-DE")} bis ${CFG.multiplikator.max} eingeben`; return; }
-  const mal = m === 1 ? "" : ` × ${m.toLocaleString("de-DE")} Multiplikator`;
-  const herkunft = zs.length > 1 ? `${CFG.preisregel} aus Zustand ${bereich}` : `Zustand ${bereich}`;
+  if (m === null) { out.textContent = "?"; calc.textContent = `Multiplikator: Zahl von ${CFG.multiplikator.min.toLocaleString("de-DE")} bis ${CFG.multiplikator.max} eingeben`; return; }
   const kat = katalogPreise(basis, q);
-  if (kat) {
-    const p = kombiniert(zs.map(z => katalogPreis(Number(z), kat))), raw = p * a * m;
-    out.textContent = eur(roundShop(raw));
-    calc.textContent = `Katalogpreis ${herkunft}: ${eur(p)} × ${a} Aufschlag (${q})${mal} = ${eur(raw)} → gerundet`;
-    return;
-  }
-  const f = faktor(zs), raw = basis * f * a * m;
-  out.textContent = eur(roundShop(raw));
-  calc.textContent = `${eur(basis)} × ${f} (${herkunft}) × ${a} Aufschlag (${q})${mal} = ${eur(raw)} → gerundet`;
+  const roh = kat ? kombiniert(zs.map(z => katalogPreis(Number(z), kat))) : basis * faktor(zs);
+  out.textContent = eur(roundShop(roh * m));
+  calc.textContent = "";
 }
 const form = document.getElementById("f");
 const inhaltFeld = document.getElementById("inhalt");
@@ -466,7 +485,10 @@ document.getElementById("loeschen").addEventListener("submit", e => {
 });
 
 const gesperrt = {{ 'true' if gesperrt else 'false' }};  // confirmed: read-only until taken back
-const entwurf = gesperrt ? null : laden(), fehlerSeite = {{ 'true' if fehler else 'false' }};
+const ERKANNT = Date.parse("{{ side.get('erkannt_am', '') }}");
+let entwurf = gesperrt ? null : laden();
+if (entwurf && entwurf.am < ERKANNT) { speicher.removeItem(SCHLUESSEL); entwurf = null; }  // recognized again since then
+const fehlerSeite = {{ 'true' if fehler else 'false' }};
 if (entwurf && entwurf.gesendet && !fehlerSeite) {
   speicher.removeItem(SCHLUESSEL);  // confirmed earlier: the server's data wins
 } else if (entwurf) {
@@ -500,13 +522,17 @@ multi.addEventListener("input", () => { if (multiplikator() !== null) try { spei
 
 form.addEventListener("input", () => { update(); speichern(); });
 document.getElementById("quelle").addEventListener("change", update);
-for (const b of document.querySelectorAll(".katalog-wahl")) b.addEventListener("click", () => {  // other catalog hits
+for (const t of treffer) t.addEventListener("input", () => {  // runs before the form's own "input" (update, draft)
   document.getElementById("quelle").value = "katalog";
-  for (const z of [1, 2, 3]) document.getElementById("katalog-z" + z).value = b.dataset["k" + z];
-  const basis = document.getElementById("basis");
-  basis.value = b.dataset.z1;
-  basis.dispatchEvent(new Event("input", { bubbles: true }));
+  for (const z of [1, 2, 3]) document.getElementById("katalog-z" + z).value = t.dataset["k" + z];
+  document.getElementById("basis").value = t.dataset.z1;
 });
+const bildFenster = document.getElementById("katalogbild");
+for (const b of document.querySelectorAll(".ansehen")) b.addEventListener("click", () => {
+  bildFenster.querySelector("img").src = b.dataset.bild;
+  bildFenster.showModal();
+});
+bildFenster.addEventListener("click", () => bildFenster.close());   // button, picture or the area around it
 form.addEventListener("submit", e => {
   if (!zustaende().length) { e.preventDefault(); alert("Bitte einen Zustand wählen."); return; }
   speichern(true);
