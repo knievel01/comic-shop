@@ -1472,7 +1472,7 @@ def test_fremdsprachiges_heft_bekommt_kein_ursprungsland(env):
     assert 'value="Deutschland"' not in env.client.get(f"/review/{cid}").text
 
 
-# --- price multiplier for catalog prices (ADR-0011) ----------------------------------------------
+# --- price multiplier (ADR-0011) ----------------------------------------------
 KATALOG_FORM = dict(basis_z1="18,00", preisquelle="katalog", katalog_z1="18.00", katalog_z2="6.00", katalog_z3="3.00")
 
 
@@ -1499,6 +1499,14 @@ def test_ueberschriebener_preis_bleibt_trotz_multiplikator(env):
     env.client.post(f"/review/{cid}", follow_redirects=False,
                     data=review_form(**KATALOG_FORM, preis_multiplikator="2", preis_override="7,77"))
     assert side_of(env, cid)["entscheidung"]["preis"]["final"] == 7.77
+
+
+def test_multiplikator_bleibt_bei_manuellem_preis_im_formular(env):
+    cid = erkannt(env)
+    env.client.post(f"/review/{cid}", follow_redirects=False,
+                    data=review_form(basis_z1="10", zustand="1", preisquelle="manuell", preis_multiplikator="1,5"))
+    assert side_of(env, cid)["entscheidung"]["preis"]["final"] == 14.99
+    assert 'value="1,5"' in env.client.get(f"/review/{cid}").text.split('id="multiplikator"')[1].split(">")[0]
 
 
 def test_multiplikator_steht_im_formular_und_in_den_metadaten(env):

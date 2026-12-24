@@ -15,7 +15,7 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   Preis = Basis Z1 × Zustandsfaktor, gerundet auf ,50/,99, Mindestpreis. Alle Werte nur in
   `config/pricing.yaml`, nirgends hart codiert. Gespeichert werden Quelle, Basis, Faktor, Endpreis, „überschrieben“.
 - **Kein Aufschlag** (Roman, 23.12.2026): Der frühere Aufschlag je Quelle (1,5 für Comicguide, Coverpreis und `manuell`) ist
-  entfallen, an seine Stelle tritt der Multiplikator für Katalogpreise. Metadatum `preis-aufschlag` gibt es nur bei älteren Heften.
+  entfallen, an seine Stelle tritt der Multiplikator. Metadatum `preis-aufschlag` gibt es nur bei älteren Heften.
 - **Quelle (Standard `booklooker`):** Basis Z1 ist ein vergleichbares Booklooker-Angebot. Einen
   Beleg-Link verlangt das Review nicht mehr (Roman, 23.12.2026), die Direktlinks zum Nachschlagen genügen. Angebote sind Endkundenpreise. Coverpreis × 2/3 (nur aktuelle Euro-Titel,
   nie DM) und Comicguide-Handwert bleiben wählbar. Wird eine Comicguide-Lizenz oder offizielle API verfügbar, wird
@@ -28,10 +28,11 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   Anmeldung, nie im Shop, nie im Repo. Der Abgleich läuft unscharf über den Titel, dann Nummer, Unterreihe, Jahrgang,
   Verlag (`comic_helper/katalog.py`, Schwelle `katalog.mindest_aehnlichkeit`). Ohne `KATALOG_DSN` ist die Katalogsuche aus; in Produktion
   und Sandbox zeigt sie seit dem 30.11.2026 auf Aurora DSQL (ADR-0004).
-- **Multiplikator für Katalogpreise:** Der Katalogpreis ist der Endpreis, liegt aber teils zu niedrig. Die Fachkraft kann ihn
+- **Multiplikator:** Preise aus Katalog, Comicguide, Coverpreis und `manuell` liegen teils zu niedrig. Die Fachkraft kann sie
   im Review mit einem Faktor anheben (Vorgabe 1,0). Ausnahme von „alle Werte nur in `pricing.yaml`“: Dort stehen Vorgabe
-  und Grenzen (`katalog.multiplikator`), der aktuelle Wert liegt im Browser. Gespeichert wird er mit jedem Preis
-  (`preis-multiplikator`), damit die Rechnung nachvollziehbar bleibt. Andere Quellen berührt er nicht.
+  und Grenzen (`multiplikator`), der aktuelle Wert liegt im Browser. Gespeichert wird er mit jedem Preis
+  (`preis-multiplikator`), damit die Rechnung nachvollziehbar bleibt. Booklooker berührt er
+  nicht, das sind schon Endkundenpreise (Roman, 24.12.2026).
 - **Websuche nur ohne Katalogtreffer:** `marktpreis.automatisch` in `pricing.yaml`: `true` = automatisch, wenn der
   Katalog nichts liefert; `false` = nur per Knopf „Preis automatisch neu suchen“. Seit dem 30.11.2026 `false`, weil der
   Katalog in Produktion läuft.

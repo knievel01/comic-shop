@@ -4,7 +4,7 @@
                          or cover price x 2/3 for titles still in print
     price              = base x condition factor, rounded to shop price endings
     catalog hit        = the printed catalog's own price for the condition (Z1-Z3); conditions it does not print via the factor ratio
-    multiplier         = set by the reviewer, raises prices of the source "katalog" only, before rounding
+    multiplier         = set by the reviewer, raises prices of the sources in config multiplikator.quellen, before rounding
 
 Lots (ADR-0012): several identical copies sold as one variant with a condition range, e.g. 1-3. The
 factor is combined from the factors of all conditions in the range (config sammelposten.preisregel).
@@ -110,7 +110,7 @@ def calculate(basis_z1: float, zustand: int | Sequence[int], quelle: str, cfg: d
               katalog: dict[int, float] | None = None, multiplikator: float = 1.0) -> PriceResult:
     """katalog: the catalog's own prices per condition ({1: z1, 2: z2, 3: z3}); with them the price of the chosen
     condition is taken from the catalog instead of Z1 x condition factor.
-    multiplikator: only for the source katalog, otherwise ignored and returned as 1.0."""
+    multiplikator: only for the sources in multiplikator.quellen, otherwise ignored and returned as 1.0."""
     if quelle not in cfg["preisquellen"]:
         raise ValueError(f"unknown price source {quelle!r}")
     zustaende = condition_range([zustand] if isinstance(zustand, int) else zustand, cfg)
@@ -123,7 +123,7 @@ def calculate(basis_z1: float, zustand: int | Sequence[int], quelle: str, cfg: d
     else:
         price = basis_z1 * combined_factor(zustaende, cfg)
         faktor = combined_factor(zustaende, cfg)
-    if quelle != "katalog":
+    if quelle not in cfg["multiplikator"]["quellen"]:
         multiplikator = 1.0
     roh = price * multiplikator
     return PriceResult(

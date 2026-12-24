@@ -288,10 +288,10 @@
         <div><label for="basis">Preis Zustand 1 (€)</label>
           <input name="basis_z1" id="basis" inputmode="decimal"
             value="{% if v.preis is defined %}{{ '%.2f' % v.preis.basis_z1 }}{% elif prefill %}{{ '%.2f' % preis_vorschlag.basis_z1 }}{% endif %}"></div>
-        {# a comic priced from the catalog keeps the value it was priced with; otherwise the browser fills the field #}
+        {# a comic priced with a multiplier keeps the value it was priced with; otherwise the browser fills the field #}
         <div><label for="multiplikator">× Multiplikator</label>
-          <input name="preis_multiplikator" id="multiplikator" value="{{ ('%g' % (v.preis.multiplikator or 1))|replace('.', ',') if v.preis is defined and v.preis.quelle == 'katalog' else '' }}" inputmode="decimal" autocomplete="off"
-                 title="Nur für Katalogpreise. Der Wert bleibt in diesem Browser gespeichert."></div>
+          <input name="preis_multiplikator" id="multiplikator" value="{{ ('%g' % (v.preis.multiplikator or 1))|replace('.', ',') if v.preis is defined and v.preis.quelle in cfg.multiplikator.quellen else '' }}" inputmode="decimal" autocomplete="off"
+                 title="Gilt für alle Quellen außer booklooker. Der Wert bleibt in diesem Browser gespeichert."></div>
         <div><label for="quelle">Quelle</label>
           <select name="preisquelle" id="quelle" title="Kein Comicguide-Eintrag? Gedruckten Katalog prüfen, Quelle „katalog“.">
             {% set q = v.preis.quelle if v.preis is defined else (preis_vorschlag.quelle if prefill else standard) %}
@@ -344,7 +344,7 @@ function roundShop(value) {
 const eur = x => x.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 function update() {
   const q = document.getElementById("quelle").value;
-  document.getElementById("multiplikator").disabled = q !== "katalog";
+  document.getElementById("multiplikator").disabled = !CFG.multiplikator.quellen.includes(q);
   trefferMarkieren(q);
   show();
   document.getElementById("preis-mini").textContent = document.getElementById("preis").textContent
@@ -398,7 +398,7 @@ function show() {
   if (ov) { out.textContent = eur(ov); calc.textContent = ""; return; }
   if (!zs.length || !basis) { out.textContent = "?"; calc.textContent = "Zustand und Preis Z1 eingeben"; return; }
   const q = document.getElementById("quelle").value;
-  const m = q === "katalog" ? multiplikator() : 1;
+  const m = CFG.multiplikator.quellen.includes(q) ? multiplikator() : 1;
   if (m === null) { out.textContent = "?"; calc.textContent = `Multiplikator: Zahl von ${CFG.multiplikator.min.toLocaleString("de-DE")} bis ${CFG.multiplikator.max} eingeben`; return; }
   const kat = katalogPreise(basis, q);
   const roh = kat ? kombiniert(zs.map(z => katalogPreis(Number(z), kat))) : basis * faktor(zs);

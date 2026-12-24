@@ -86,8 +86,8 @@ Pro Comic:
    - Sonst auf **Comicguide** klicken, den Preis für **Zustand 1** ablesen und eintragen.
      ZVAB/Booklooker nur zum Vergleichen.
    - Nicht bei Comicguide? Im gedruckten Katalog nachsehen, Quelle **„katalog“** wählen.
-   - Sind die Katalogpreise zu niedrig, den **Multiplikator** erhöhen, z. B. 1,5. Er wirkt nur bei Quelle
-     „katalog“ und bleibt in diesem Browser für alle weiteren Comics gespeichert, bis du ihn änderst.
+   - Sind die Preise zu niedrig, den **Multiplikator** erhöhen, z. B. 1,5. Er wirkt bei allen
+     Quellen außer „booklooker“ und bleibt in diesem Browser für alle weiteren Comics gespeichert, bis du ihn änderst.
 4. Der Endpreis wird groß angezeigt. Nur einen **eigenen Endpreis** eintragen, wenn Sepp es so will.
 5. **Inhaltstext prüfen** (Abschnitt „Inhalt“, nur wenn eingeschaltet): Passt der Text zum Heft? Er soll kurz sein und nichts
    verraten. Steht dort „aus Modellwissen, bitte prüfen“, muss **„Text geprüft“** angekreuzt werden, sonst lässt sich das

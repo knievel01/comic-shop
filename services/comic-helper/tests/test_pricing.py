@@ -149,6 +149,9 @@ def test_multiplikator_gilt_auch_fuer_von_hand_geaenderten_katalogpreis(cfg):
     assert pricing.calculate(10.0, 1, "katalog", cfg, multiplikator=1.5).final == 14.99
 
 
-def test_multiplikator_wirkt_nur_auf_den_katalog(cfg):
-    r = pricing.calculate(10.0, 2, "comicguide", cfg, multiplikator=2.0)
-    assert (r.final, r.multiplikator) == (3.99, 1.0)
+@pytest.mark.parametrize("quelle,final,m", [
+    ("comicguide", 7.99, 2.0), ("coverpreis", 7.99, 2.0), ("manuell", 7.99, 2.0),
+    ("booklooker", 3.99, 1.0)])   # offers are already retail prices
+def test_multiplikator_wirkt_auf_alle_quellen_ausser_booklooker(cfg, quelle, final, m):
+    r = pricing.calculate(10.0, 2, quelle, cfg, multiplikator=2.0)
+    assert (r.final, r.multiplikator) == (final, m)

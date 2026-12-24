@@ -903,7 +903,7 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
     js_cfg = {
         "faktoren": {str(z): d["faktor"] for z, d in cfg["zustaende"].items()},
         "rundung": cfg["rundung"],
-        "multiplikator": cfg["katalog"]["multiplikator"],
+        "multiplikator": cfg["multiplikator"],
         "preisregel": (cfg.get("sammelposten") or {}).get("preisregel", "mittelwert"),
     }
     anzahl = v.get("anzahl") or int(tags.get("anzahl", "1") or 1)
@@ -1094,7 +1094,7 @@ def review_submit(
         katalog = {z: money(v) for z, v in ((1, katalog_z1), (2, katalog_z2), (3, katalog_z3))}
     except ValueError:
         return back("Preis bitte als Zahl eingeben, z. B. 12,50")
-    grenzen = cfg["katalog"]["multiplikator"]
+    grenzen = cfg["multiplikator"]
     try:
         multiplikator = money(preis_multiplikator) if preis_multiplikator.strip() else float(grenzen["standard"])
     except ValueError:

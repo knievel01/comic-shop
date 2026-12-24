@@ -7,7 +7,7 @@ Konfiguration: `config/pricing.yaml`. Code: `services/comic-helper/comic_helper/
 ```
 Basis (Zustand 1) = Comicguide-Preis Z1
                     oder bei noch lieferbaren Titeln: Coverpreis × 0,6667
-Preis             = Basis × Zustandsfaktor
+Preis             = Basis × Zustandsfaktor × Multiplikator (Vorgabe 1,0, nicht bei booklooker)
                     gerundet auf den nächstgelegenen Preis mit ,50 oder ,99 (mindestens 2,00 €)
 ```
 
@@ -61,9 +61,9 @@ die Trefferquote später auswerten lässt.
 > nächsten gedruckten Zustand über das Verhältnis der Faktoren, also Zustand 4 = Z3 × 0,5. Ein Sammelposten nimmt den
 > Mittelwert der Katalogpreise. Wird Z1 von Hand geändert, gilt wieder Z1 × Faktor.
 >
-> **Preis-Multiplikator** (Roman, 23.12.2026): Ein Teil der Katalogpreise ist zu niedrig. Im Review steht deshalb ein
-> Faktor, den Sepp einstellt (Vorgabe 1,0; Grenzen in `katalog.multiplikator`). Er bleibt im Browser gespeichert und gilt
-> nur für Quelle `katalog`: Katalogpreis × Multiplikator, danach die Rundung. Beispiel: 6 € × 1,5 = 9 €, im Shop
+> **Preis-Multiplikator** (Roman, 23./24.12.2026): Ein Teil der Preise ist zu niedrig. Im Review steht deshalb ein
+> Faktor, den Sepp einstellt (Vorgabe 1,0; Grenzen und Quellen in `multiplikator`). Er bleibt im Browser gespeichert und gilt
+> für die Quellen `katalog`, `comicguide`, `coverpreis` und `manuell`, nicht für `booklooker`: Preis × Multiplikator, danach die Rundung. Beispiel: 6 € × 1,5 = 9 €, im Shop
 > 8,99 €. Ein überschriebener Endpreis bleibt, wie er ist, und Artikel im Shop ändern ihren Preis nicht.
 >
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte
