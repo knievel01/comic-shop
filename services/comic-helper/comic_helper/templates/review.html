@@ -255,7 +255,7 @@
       <div class="row">
         <div><label for="lagerposition">Lagerposition <small>(Pflicht, bleibt gespeichert)</small></label>
           <input name="lagerposition" id="lagerposition" value="{{ v.lagerposition if v.lagerposition is defined else '' }}" required maxlength="60"
-                 placeholder="z. B. Regal1/Fach2" autocomplete="off" autocapitalize="off"></div>
+                 pattern=".*[0-9].*" title="Genauer Platz mit Nummer, z. B. Regal1/Fach2" placeholder="z. B. Regal1/Fach2" autocomplete="off" autocapitalize="off"></div>
         <div><label>Notiz <small>(intern)</small></label><textarea name="notiz" rows="3">{% if v.notiz is defined %}{{ v.notiz }}{% elif preis_vorschlag and preis_vorschlag.notiz %}{{ preis_vorschlag.notiz }}{% endif %}</textarea></div>
       </div>
     </section>

@@ -16,6 +16,7 @@ from PIL import Image
 
 from comic_helper import app as app_module
 from comic_helper import pdf, report, storage
+from comic_helper import shopify as shopify_module
 from comic_helper.config import Settings, load_pricing
 from comic_helper.inhalt import InhaltErgebnis
 from comic_helper.recognition import Erkennung, Feld
@@ -175,7 +176,8 @@ class FakeShopifyAPI:
                 rec = {"id": vid, "sku": var["inventoryItem"]["sku"], "price": var["price"],
                        "inventoryItem": {"id": vid.replace("ProductVariant", "InventoryItem")},
                        "selectedOptions": [{"name": o["optionName"], "value": o["name"]} for o in var["optionValues"]],
-                       "qty": var["inventoryQuantities"][0]["availableQuantity"]}
+                       "qty": var["inventoryQuantities"][0]["availableQuantity"],
+                       "barcode": var.get("barcode"), "alt": [m["alt"] for m in v["media"]]}
                 p["variants"].append(rec)
                 out.append({"id": vid, "sku": rec["sku"]})
             data = {"productVariantsBulkCreate": {"productVariants": out, "userErrors": []}}
@@ -491,11 +493,27 @@ def test_many_copies_in_one_condition_is_a_plain_variant_not_a_lot(env):
     assert "Sammelposten:</strong>" not in product["input"]["descriptionHtml"]
 
 
-def test_description_says_the_pictures_are_examples(env):
+@pytest.mark.parametrize("eingabe,barcode", [
+    ("9783551728005", "9783551728005"), ("978-3-551-72800-5", "9783551728005"),
+    ("3551716684", "9783551716682"),        # old ISBN-10: as the 13 digits Shopify and eBay expect
+    ("419160690595305", "4191606905953"),   # with the two digits of the add-on code
+    ("9783551728006", None), ("3551716685", None), ("12345", None), ("", None)])   # misread: rather none than a wrong one
+def test_barcode_nur_mit_gueltiger_pruefziffer(eingabe, barcode):
+    assert shopify_module.barcode(eingabe) == barcode
+
+
+def test_neuer_artikel_hat_barcode_und_bildtexte_mit_neuem_zustand(env):
+    _confirm_and_shop(env, ean_isbn="978-3-551-72800-5")
+    (variant,) = env.shop.products["asterix-12-ehapa-z2"]["variants"]
+    assert variant["barcode"] == "9783551728005"
+    assert variant["alt"] == ["Asterix 12, Zustand 2 – Sehr gut"] * 2
+
+
+def test_description_says_the_pictures_are_own_photos(env):
     _confirm_and_shop(env)
     desc = env.shop.products["asterix-12-ehapa-z2"]["input"]["descriptionHtml"]
     assert "Einzelne Exemplare haben wir selbst gescannt" not in desc
-    assert "Die Bilder zeigen ein Beispielexemplar" in desc
+    assert "eigene Fotos" in desc and "Beispielexemplar" not in desc   # eBay allows no stock photos for used items
 
 
 def test_retry_of_a_merge_counts_once(env):
@@ -537,7 +555,7 @@ def test_lagerposition_ist_pflicht_und_begrenzt(env):
     upload_scan(env.s3, cid)
     c.post("/api/scans/claim", headers=H)
     c.post(f"/api/scans/{cid}/recognize", headers=H)
-    for wert in ("", "   ", "x" * 61):
+    for wert in ("", "   ", "x1" * 31, "im Lager", "testbox"):   # without a number it is no place one can find
         r = c.post(f"/review/{cid}", data=review_form(lagerposition=wert), follow_redirects=False)
         assert r.status_code == 303 and "fehler=" in r.headers["location"]
     assert not env.store.exists(f"skunummern/00011000")                    # no number is burned by a refused form

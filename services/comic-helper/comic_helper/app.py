@@ -1112,6 +1112,8 @@ def review_submit(
     lagerposition = lagerposition.strip()
     if not lagerposition:
         return back("Lagerposition fehlt: Regal und Fach eintragen, z. B. Regal1/Fach2")
+    if not any(ch.isdigit() for ch in lagerposition):
+        return back("Lagerposition ist zu ungenau: bitte den Platz mit Nummer eintragen, z. B. Regal1/Fach2")
     if len(lagerposition) > 60:
         return back("Lagerposition ist zu lang (max. 60 Zeichen)")
     if basis is None:

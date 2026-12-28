@@ -88,6 +88,22 @@ def make_sku(titel: str, ausgabe: str, zustand: int | str, short: str) -> str:
     return f"{slugify(titel, 16) or 'comic'}-{issue}-z{zustand}-{short}"
 
 
+def barcode(ean_isbn: str) -> str | None:
+    """EAN/ISBN for the variant's barcode field: digits only, an old ISBN-10 as ISBN-13, without the add-on code.
+    None unless the check digit fits: a misread number would lead eBay to another product."""
+    code = re.sub(r"[^0-9X]", "", (ean_isbn or "").upper())
+    if len(code) in (15, 18):  # EAN-13 plus 2 or 5 digits
+        code = code[:13]
+    if re.fullmatch(r"\d{9}[\dX]", code):
+        if sum((10 - i) * (10 if c == "X" else int(c)) for i, c in enumerate(code)) % 11:
+            return None
+        code = f"978{code[:9]}"
+        return f"{code}{-sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(code)) % 10}"
+    if not re.fullmatch(r"\d{8}|\d{12,13}", code):
+        return None
+    return None if sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(reversed(code))) % 10 else code
+
+
 LAGERPOSITION_MAX = 60  # characters, also checked in the review form
 
 
@@ -101,6 +117,11 @@ def merge_lagerposition(current: str | None, new: str) -> str:
         raise ShopifyError(f"Lagerposition „{merged}“ wäre länger als {LAGERPOSITION_MAX} Zeichen. Bitte das Heft "
                            "mit „Zurückholen“ öffnen und eine kürzere Position eintragen.")
     return merged
+
+
+# true for one copy and for many (the pictures are those of the first scan)
+BILDER_TEXT = ("Die Bilder sind eigene Fotos eines Hefts aus unserem Bestand, keine Standardbilder. "
+               "Haben wir davon mehrere Exemplare, kann Ihres leicht abweichen.")
 
 
 def description_html(proposal: dict, cfg: dict) -> str:
@@ -118,9 +139,15 @@ def description_html(proposal: dict, cfg: dict) -> str:
     )
     return (
         f"<ul>{info}</ul>"
-        "<p>Die Bilder zeigen ein Beispielexemplar; Ihr Heft kann davon leicht abweichen.</p>"
+        f"<p>{BILDER_TEXT}</p>"
         f"<p><strong>Unsere Zustandsstufen</strong></p><ul>{zust}</ul>"
     )
+
+
+def bildtext(titel: str, ausgabe: str, zustand_label: str) -> str:
+    """Alt text of the pictures, e.g. 'Asterix 12, Zustand 2 – Sehr gut'."""
+    heft = f"{titel} {ausgabe}" if ausgabe and ausgabe != "-" else titel
+    return f"{heft}, {'' if 'Zustand' in zustand_label else 'Zustand '}{zustand_label}"
 
 
 def lot_paragraph(zustaende: Sequence[int], cfg: dict) -> str:
@@ -129,8 +156,7 @@ def lot_paragraph(zustaende: Sequence[int], cfg: dict) -> str:
     return (
         "<p><strong>Sammelposten:</strong> Von diesem Heft haben wir mehrere Exemplare. "
         f"Bei der Variante „{label}“ erhalten Sie eines davon in "
-        f"{html.escape(pricing.lot_range_words(zustaende, cfg))}, nie schlechter. "
-        "Die Bilder dieser Variante zeigen ein Beispielexemplar; Ihr Heft kann davon leicht abweichen.</p>"
+        f"{html.escape(pricing.lot_range_words(zustaende, cfg))}, nie schlechter.</p>"
     )
 
 
@@ -362,7 +388,7 @@ class Shopify:
             self._check(self.gql(PUBLISH, {"id": product_id, "input": [
                 {"publicationId": p} for p in self.publication_ids]})["publishablePublish"], "publish")
 
-        alt = f"{titel} {ausgabe} – Beispielexemplar, {zustand_label}"
+        alt = bildtext(titel, ausgabe, zustand_label)
         media = [{"originalSource": u, "mediaContentType": "IMAGE", "alt": alt} for u in image_urls]
         result = self._check(self.gql(VARIANTS_CREATE, {
             "productId": product_id,
@@ -371,6 +397,7 @@ class Shopify:
             "variants": [{
                 "optionValues": [{"optionName": "Zustand", "name": zustand_label}],
                 "price": f"{price:.2f}",
+                "barcode": barcode(proposal.get("ean_isbn", "")),
                 "inventoryPolicy": "DENY",
                 "inventoryItem": {"sku": sku, "tracked": True},
                 "inventoryQuantities": [{"locationId": self.location_id, "availableQuantity": anzahl}],

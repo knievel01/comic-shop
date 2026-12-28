@@ -27,8 +27,11 @@ Produkt und fassen nur einen Wert. Mehrere Zustände in einem Produkt passen daz
   SKU-Suche (Wiederholung nach dem Anlegen), dann Handle, sonst neu. Ein Artikel ohne SKU stammt aus einer abgebrochenen
   Anlage und wird fertig angelegt. Alle Shopify-Aufrufe laufen nacheinander
   (Lock im Dienst), sonst legen zwei gleichzeitig bestätigte Hefte eines neuen Titels zwei Produkte an. Verkaufte
-  Varianten bleiben mit Bestand 0 stehen. Bilder sind die des ersten Scans und zeigen ein Beispielexemplar (so steht es
-  in der Beschreibung).
+  Varianten bleiben mit Bestand 0 stehen. Bilder sind die des ersten Scans. Die Beschreibung
+  nennt sie eigene Fotos eines Hefts aus dem Bestand, nicht „Beispielexemplar“: eBay erlaubt bei gebrauchten Artikeln keine
+  Standardbilder (Micha, 28.12.2026). Der Bildtext nennt Heft und Zustand („Asterix 12, Zustand 2 – Sehr gut“).
+- **Barcode:** EAN/ISBN steht im Barcodefeld der Variante (dazu weiter in der Beschreibung), eine alte ISBN-10 als ISBN-13.
+  Stimmt die Prüfziffer nicht, bleibt das Feld leer. Beim Hochzählen bleibt es unverändert.
 - **eBay-Felder:** Die Metafelder `ebay.category_id/_name`, `ebay.condition_id/_name/_description` und `ebay.item_specifics`
   gehen direkt im `productCreate` mit, ein Artikel ohne sie entsteht nicht. Sie kommen aus den bestätigten Angaben im
   Review (ADR-0010); Zuordnung und Höchstlängen stehen in `config/pricing.yaml` (`ebay`, `zustaende.*.ebay`). Bei
@@ -43,7 +46,7 @@ Produkt und fassen nur einen Wert. Mehrere Zustände in einem Produkt passen daz
   „Zurückholen“ behält die Nummer; Lücken (Absturz, bevor die Nummer gespeichert ist) sind möglich. Die Kurz-ID
   (12 Hex-Stellen der UUID) steht weiter in den S3-Metadaten (`kurz-id`) und erlaubt, die PDF per Präfix zu finden. Vor
   der Nummer bestätigte Exemplare behalten ihre lange SKU `<titel>-<ausgabe>-z<zustand>-<kurz-id>`.
-- **Lagerposition:** Pflichtfeld im Review (Freitext, höchstens 60 Zeichen, z. B. `Regal1/Fach2`), je Variante im
+- **Lagerposition:** Pflichtfeld im Review (Freitext mit mindestens einer Ziffer, damit niemand „im Lager“ einträgt; höchstens 60 Zeichen, z. B. `Regal1/Fach2`), je Variante im
   Metafeld `comic.lagerposition` (Typ Einzeiliger Text, Definition einmalig mit `python -m comic_helper.shopify_setup`).
   Der Browser merkt sich den zuletzt eingegebenen Wert, bis ihn jemand ändert. Liegen weitere Hefte einer Variante an
   einem anderen Ort, wird die Position mit „; “ angehängt (nicht doppelt); über 60 Zeichen bricht der Dienst mit einem
@@ -51,7 +54,7 @@ Produkt und fassen nur einen Wert. Mehrere Zustände in einem Produkt passen daz
 - **Sammelposten:** nur noch für **mehrere Zustände** in einem Posten: Anzahl > 1, fotografiert wird ein Beispielheft.
   Gewählt wird ein lückenloser Zustandsbereich (1 und 3 → 1–3). Eine Anzahl mit einem Zustand ist ein normaler Bestand. Ein Preis je Heft aus dem **Mittelwert** der Zustandsfaktoren (`sammelposten.preisregel`,
   überschreibbar). In Shopify ein eigener Artikel mit Bestand = Anzahl und Optionswert „Sammelposten · Zustand 1–3“;
-  die Produktbeschreibung erklärt das („nie schlechter als …, Bilder zeigen ein Beispielexemplar“).
+  die Produktbeschreibung erklärt das („nie schlechter“).
   SKU mit Bereich: `asterix-12-z1-3-…`. S3: ein Scan, ein Objekt in `aktiv/`, Metadatum `anzahl`.
 - **Anbindung:** App `comic-helper` im Dev Dashboard (`write_products`, `write_inventory`, `read_orders`,
   `read_locations`, `read_publications`). Der Dienst holt sich den 24-Stunden-Token selbst per `client_credentials`
@@ -68,7 +71,7 @@ Produkt und fassen nur einen Wert. Mehrere Zustände in einem Produkt passen daz
 - Ohne Freigabe erscheint kein neues Heft im Onlineshop.
 - Client-Credentials funktionieren nur, wenn App und Shop zur selben Shopify-Organisation gehören (hier erfüllt).
   `read_orders` gibt der App Zugriff auf Kundendaten; ohne Verkaufs-Workflow könnte der Bereich entfallen (ADR-0025).
-- Bild und Heft passen nicht eins zu eins zusammen: Die Bilder zeigen ein Beispielexemplar. Ein Verkauf lässt sich
+- Bei Menge über 1 passen Bild und Heft nicht eins zu eins zusammen, die Bilder zeigen eines der Hefte. Ein Verkauf lässt sich
   keinem einzelnen Heft mehr zuordnen; die SKU führt nur zum ersten Scan der Variante. Beim Sammelposten macht der
   Mittelwert-Preis ein Z3-Heft teurer als einzeln, ein Z1-Heft billiger. Tagesmail und Statistik zählen Scans, nicht Hefte.
 - Die SKU sagt nichts mehr über Titel und Zustand; die Zuordnung läuft über `skunummern/` und die S3-Metadaten. Bei

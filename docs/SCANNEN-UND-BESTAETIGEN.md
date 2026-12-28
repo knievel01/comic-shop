@@ -71,7 +71,8 @@ Pro Comic:
    nicht wo das Heft gedruckt wurde (Asterix ist frankobelgisch, Disney und LTB immer „Disney“, Manga immer „Manga“). Steht
    dort „Nicht sicher erkannt, Vorgabe Deutsch“, bitte selbst wählen. Figuren, Zeichner/Autor, Genre und
    Heldenteam schlägt die KI vor (mehrere mit Komma trennen); was unklar ist, bleibt leer.
-   **Lagerposition** eintragen (Pflicht), z. B. `Regal1/Fach2` oder `Postbox4711`. Der Browser merkt sich den Wert für alle
+   **Lagerposition** eintragen (Pflicht), z. B. `Regal1/Fach2` oder `Postbox4711`. Eine Nummer muss
+   dabei sein, „im Lager“ reicht nicht. Der Browser merkt sich den Wert für alle
    weiteren Comics, bis du ihn änderst. Wer morgens anfängt, trägt ihn einmal ein.
 2. **Anzahl** prüfen. Es muss nicht jedes Heft einzeln gescannt werden: Bei mehreren gleichen Heften im selben Zustand
    wird eins gescannt und die Stückzahl eingetragen (falls sie beim Hochladen noch nicht angegeben wurde). Gibt es das Heft
