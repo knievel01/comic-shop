@@ -30,7 +30,8 @@ jobs:
         working-directory: os/ansible
         run: |
           pip install ansible-core ansible-lint
-          ansible-galaxy collection install community.general
+          # from GitHub, not from galaxy.ansible.com: its outages (503) made the whole run fail
+          ansible-galaxy collection install --no-deps git+https://github.com/ansible-collections/community.general.git,14.1.0
           ansible-playbook -i inventory.ini site.yml --syntax-check
           ansible-lint --profile basic site.yml
       - name: Shell scripts
