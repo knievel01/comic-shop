@@ -188,7 +188,7 @@ class FakeShopifyAPI:
 
 @pytest.fixture
 def env(s3, store):
-    settings = Settings(s3_bucket=BUCKET, helper_token=TOKEN,
+    settings = Settings(s3_bucket=BUCKET, helper_token=TOKEN, shopify_shop_domain="test.myshopify.com",
                         review_base_url="https://comics-01", n8n_internal_url="http://127.0.0.1:9")
     claude = FakeClaude()
     cfg = load_pricing()
@@ -329,6 +329,7 @@ def test_full_lifecycle(env):
     assert 'id="status-aktiv"' in page and "Zuletzt in den Shop" in page and 'class="fall panel im-shop"' in page
     assert f'/review/bild/{cid}/1' in page and f'href="/review/{cid}"' not in page
     assert "Zustand 2 · 3,99 €" in page and "Offene Comics (0)" in page
+    assert f'href="https://test.myshopify.com/admin/products/{product["id"].rsplit("/", 1)[1]}" target="_blank"' in page
 
 
 def test_shop_group_shows_only_last_copies(env):

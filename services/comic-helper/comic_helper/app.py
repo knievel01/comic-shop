@@ -659,7 +659,8 @@ def review_root():
 
 
 @app.get("/review/", response_class=HTMLResponse, dependencies=[Depends(require_reviewer)])
-def review_list(request: Request, store: Store = Depends(get_store), cfg: dict = Depends(get_cfg)):
+def review_list(request: Request, store: Store = Depends(get_store), cfg: dict = Depends(get_cfg),
+                s: Settings = Depends(get_settings)):
     _expire(store, cfg)
     cases = _inbox_cases(store) + _shop_cases(store)
     details = {}
@@ -668,6 +669,9 @@ def review_list(request: Request, store: Store = Depends(get_store), cfg: dict =
             try:
                 side = store.read_json(store.sidecar_key(AKTIV if c["status"] == "aktiv" else EINGANG, c["id"]))
                 details[c["id"]] = side.get("entscheidung") or side["vorschlag"]
+                if c["status"] == "aktiv" and s.shopify_shop_domain and (side.get("shopify") or {}).get("product_id"):
+                    c["shop_url"] = (f"https://{s.shopify_shop_domain}/admin/products/"
+                                     f"{side['shopify']['product_id'].rsplit('/', 1)[-1]}")
             except (storage.NotFound, KeyError):
                 pass
     open_count = sum(c["status"] in REVIEWABLE for c in cases)

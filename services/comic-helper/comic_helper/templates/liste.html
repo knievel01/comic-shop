@@ -104,6 +104,7 @@
     {% if c.ki %}<div class="ki"><span class="badge {{ c.ki }}">{{ 'sicher' if c.ki == 'sicher' else 'Nachkontrolle' }}</span></div>{% endif %}
     <div class="text">
       {% if link %}<a class="titel ganz" href="/review/{{ c.id }}">{{ d.get('titel') or '(unbekannt)' }}</a>
+      {% elif c.shop_url %}<a class="titel ganz" href="{{ c.shop_url }}" target="_blank" rel="noopener" title="Artikel in Shopify öffnen">{{ d.get('titel') or 'Exemplar ' ~ c.id[:8] }} ↗</a>
       {% else %}<span class="titel">{{ d.get('titel') or 'Exemplar ' ~ c.id[:8] }}</span>{% endif %}
       {% if d.get('untertitel') %}<span class="untertitel">{{ d.get('untertitel') }}</span>{% endif %}
       <div class="meta">{% if status == 'aktiv' and d.get('preis') %}<span class="shop-info">{{ d|posten }} · {{ ('%.2f' % d.preis.final)|replace('.', ',') }} €</span>{% endif %}<span class="verlag">{{ d.get('verlag', '') }}</span><span>{{ c.gescannt|lokalzeit('%d.%m. %H:%M') }}</span></div>

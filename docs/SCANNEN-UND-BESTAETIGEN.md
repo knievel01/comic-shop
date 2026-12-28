@@ -97,7 +97,8 @@ Pro Comic:
 6. **Bestätigen und in den Shop.** Dabei bekommt das Heft seine SKU-Nummer (`cmx-11000`, `cmx-11001` …), sie steht danach im Kopf der Seite. Wird es zu einem vorhandenen Artikel gezählt, gilt im Shop dessen SKU, die Nummer bleibt ungenutzt. Das nächste Exemplar öffnet sich automatisch.
 
 Der Comic kommt danach von selbst in den Shop, als Entwurf mit dem Tag `ebay-pending`. Er ist für Kunden erst sichtbar,
-wenn er in Shopify freigegeben ist.
+wenn er in Shopify freigegeben ist. In der Liste steht er unter „Zuletzt in den Shop“, ein Klick auf die Kachel öffnet den
+Artikel in Shopify.
 
 Auf der Prüfseite blättern die Pfeile links und rechts am Bildschirmrand (oder Alt + Pfeiltaste) durch die Comics, die
 noch zu prüfen sind (offene zuerst, dann fehlerhafte, jeweils der älteste zuerst), ohne zurück zur Liste zu müssen.
