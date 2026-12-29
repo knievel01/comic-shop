@@ -26,6 +26,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import quote_plus
 
 import anthropic
@@ -927,18 +928,35 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
     })
 
 
-@app.post("/review/{copy_id}/preis-suchen", dependencies=[Depends(require_reviewer)])
-def review_search_price(copy_id: str, store: Store = Depends(get_store), cfg: dict = Depends(get_cfg),
-                        s: Settings = Depends(get_settings), claude: anthropic.Anthropic = Depends(get_claude)):
-    """Runs the automatic price search again for an open copy (ADR-0011)."""
+def _reviewable_side(store: Store, copy_id: str) -> tuple[str, dict]:
+    """(key, content) of the sidecar of a copy that is still open for the review."""
     _check_id(copy_id)
-    key = store.pdf_key(EINGANG, copy_id)
-    side_key = store.sidecar_key(EINGANG, copy_id)
+    key, side_key = store.pdf_key(EINGANG, copy_id), store.sidecar_key(EINGANG, copy_id)
     if not store.exists(key) or not store.exists(side_key):
         raise HTTPException(404)
     if store.get_tags(key).get("status") not in REVIEWABLE:
         raise HTTPException(409, "Nur offene oder fehlerhafte Exemplare")
-    side = store.read_json(side_key)
+    return side_key, store.read_json(side_key)
+
+
+@app.post("/review/{copy_id}/erstausgabe", dependencies=[Depends(require_reviewer)])
+def review_first_edition(copy_id: str, erstausgabe: Literal["", "ja", "nein"] = Form(""), store: Store = Depends(get_store),
+                         cfg: dict = Depends(get_cfg), kat: katalog.Catalog | None = Depends(get_katalog)):
+    """Keeps the answer for the price search and looks the comic up in the catalog again (ADR-0011). The result of a
+    paid web search stays; the next one takes the answer into account."""
+    side_key, side = _reviewable_side(store, copy_id)
+    side["vorschlag"] = {**(side.get("vorschlag") or EMPTY_PROPOSAL), "erstausgabe": erstausgabe}
+    if (side.get("preis_vorschlag") or {}).get("quelle") != "booklooker":
+        side["preis_vorschlag"] = katalog.suggest(side["vorschlag"], cfg, kat) or side.get("preis_vorschlag")
+    store.write_json(side_key, side)
+    return RedirectResponse(f"/review/{copy_id}", status_code=303)
+
+
+@app.post("/review/{copy_id}/preis-suchen", dependencies=[Depends(require_reviewer)])
+def review_search_price(copy_id: str, store: Store = Depends(get_store), cfg: dict = Depends(get_cfg),
+                        s: Settings = Depends(get_settings), claude: anthropic.Anthropic = Depends(get_claude)):
+    """Runs the automatic price search again for an open copy (ADR-0011)."""
+    side_key, side = _reviewable_side(store, copy_id)
     started, usage = _utc(), {}
     hint = marktpreis.suggest(claude, side["vorschlag"], cfg, s.anthropic_model, usage_out=usage)
     side["laeufe"] = statistik.entries_of(side) + [{
@@ -1060,6 +1078,7 @@ def review_submit(
     format: str = Form(""),
     zustand: list[int] = Form([]),
     anzahl: int = Form(1),
+    erstausgabe: Literal["", "ja", "nein"] = Form(""),
     basis_z1: str = Form(""),
     preisquelle: str = Form(...),
     preis_override: str = Form(""),
@@ -1156,7 +1175,7 @@ def review_submit(
         "titel": titel.strip(), "untertitel": untertitel.strip(), "ausgabe": ausgabe.strip() or "-",
         "verlag": verlag.strip(), "jahr": int(jahr) if jahr.strip().isdigit() else None,
         "sprache": sprache.strip().lower(), "ean_isbn": ean_isbn.strip(), "format": format.strip(),
-        "zustand": zustand_wert, "zustaende": zustaende, "anzahl": anzahl,
+        "zustand": zustand_wert, "zustaende": zustaende, "anzahl": anzahl, "erstausgabe": erstausgabe,
         "preis": price, "notiz": notiz.strip()[:2000], "am": _utc(), "inhalt": content,
         "korrigiert": any(
             (str(side["vorschlag"].get(f) or "") != str(val).strip())

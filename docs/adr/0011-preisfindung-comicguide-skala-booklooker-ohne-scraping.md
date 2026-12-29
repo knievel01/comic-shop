@@ -28,6 +28,9 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   Anmeldung, nie im Shop, nie im Repo. Der Abgleich läuft unscharf über den Titel, dann Nummer, Unterreihe, Jahrgang,
   Verlag (`comic_helper/katalog.py`, Schwelle `katalog.mindest_aehnlichkeit`). Ohne `KATALOG_DSN` ist die Katalogsuche aus; in Produktion
   und Sandbox zeigt sie seit dem 30.11.2026 auf Aurora DSQL (ADR-0004).
+- **Erstausgabe** (Roman, 29.12.2026): Die Fachkraft gibt im Review neben der Anzahl an, ob das Heft eine Erstausgabe ist (Ja,
+  Nein, unklar). Katalog- und Websuche richten sich danach, bei „unklar“ gilt der günstigste Eintrag. Die KI rät die
+  Auflage nicht: Cover und Rückseite zeigen sie selten, und der Preis kann sich um ein Vielfaches unterscheiden.
 - **Multiplikator:** Preise aus Katalog, Comicguide, Coverpreis und `manuell` liegen teils zu niedrig. Die Fachkraft kann sie
   im Review mit einem Faktor anheben (Vorgabe 1,0). Ausnahme von „alle Werte nur in `pricing.yaml`“: Dort stehen Vorgabe
   und Grenzen (`multiplikator`), der aktuelle Wert liegt im Browser. Gespeichert wird er mit jedem Preis

@@ -53,6 +53,7 @@ die Trefferquote später auswerten lässt.
 > - Den Ausschlag geben dann: Unterreihe gegen den Untertitel, Jahrgang (aus „1987/23“ oder dem Jahr), Verlag (auch aus dem Klammerzusatz, „SIGURD (Hethke)“).
 > - Sekundärliteratur und Sammelmappen kommen erst nach den Comics.
 > - Hat eine Nummer mehrere Einträge (Auflagen, VC, Luxus), wird der günstigste vorgeschlagen. Der Hinweis nennt dann die Spanne („13 Einträge für Nr. 5: 8–400 €, bitte Auflage/Variante prüfen“), die Alternativen stehen darunter zur Auswahl.
+> - Beantwortet die Fachkraft „Erstausgabe“ mit Ja oder Nein, sucht der Dienst sofort neu: zuerst Einträge dieser Auflage („1. Aufl.“, „Erstauflage“ gegen „2. Aufl.“, „höhere Aufl.“, „Nd.“ …), dann solche ohne Angabe, zuletzt die andere Auflage, jeweils der günstigste zuerst. Nennt der Katalog die Auflage nicht, steht das im Hinweis. Die Websuche bekommt die Angabe mit; ihr Ergebnis bleibt stehen, bis der Knopf erneut gedrückt wird (kostet Geld).
 > - „Bitte im Katalog prüfen“ erscheint nur bei echten Zweifeln aus der Einlesung: unbestätigter Preis, unlesbar, Nummer unlesbar, Serie prüfen.
 >
 > **Katalogpreise sind gesetzt** (Roman, 29.11.2026): Bei Quelle `katalog` ist der Katalogpreis des gewählten Zustands der

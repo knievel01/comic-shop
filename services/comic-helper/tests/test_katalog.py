@@ -281,3 +281,71 @@ def test_suggest_returns_none_when_role_fails(monkeypatch, caplog):  # Review Fo
     with caplog.at_level(logging.WARNING):
         assert suggest(prop("Micky Maus", "12", 1958), CFG, cat) is None
     assert "catalog lookup failed" in caplog.text
+
+
+ASTERIX_5 = (e("ASTERIX", nr_text="5", titel="Die goldene Sichel, 1. Aufl., 5 TH, a)", z1=400),
+             e("ASTERIX", nr_text="5", titel="Die goldene Sichel, 1. Aufl., 5 TH, b)", z1=80),
+             e("ASTERIX", nr_text="1-9", z1=5),
+             e("ASTERIX", nr_text="5", titel="Nd. 2020, +16 Seiten", z1=10),
+             e("ASTERIX", nr_text="4-10", titel="2. Aufl.", z1=25))
+
+
+def edition(value, *entries, nr="5"):
+    return suggest({**prop("Asterix", nr, None), "erstausgabe": value}, CFG, fake(*entries))
+
+
+def test_a_first_edition_gets_the_price_of_the_first_printing():
+    hint = edition("ja", *ASTERIX_5)
+    assert hint["basis_z1"] == 80.0 and "2 Einträge für Nr. 5: 80–400 €" in hint["hinweis"]
+    assert [a["basis_z1"] for a in hint["alternativen"]] == [400.0, 5.0, 10.0, 25.0]  # marked, unmarked, later ones
+
+
+def test_a_later_printing_never_gets_the_price_of_the_first_one():
+    hint = edition("nein", *ASTERIX_5)
+    assert hint["basis_z1"] == 10.0
+    assert [a["basis_z1"] for a in hint["alternativen"]] == [25.0, 5.0, 80.0, 400.0]
+
+
+def test_without_an_answer_the_cheapest_entry_stays_the_suggestion():
+    assert edition("", *ASTERIX_5)["basis_z1"] == edition(None, *ASTERIX_5)["basis_z1"] == 5.0
+    assert "Auflage nennt" not in edition("", e("ASTERIX", 5, z1=4))["hinweis"]
+
+
+def test_an_unmarked_line_counts_as_first_edition_next_to_a_later_printing():
+    lines = (e("ASTERIX", 1, 99, z1=1, titel="Zweitauflage"), e("ASTERIX", 1, 99, z1=4))
+    first, later = edition("ja", *lines), edition("nein", *lines)
+    assert first["basis_z1"] == 4.0 and "Auflage nennt der Katalog hier nicht, bitte prüfen" in first["hinweis"]
+    assert later["basis_z1"] == 1.0 and "Auflage nennt" not in later["hinweis"]
+
+
+def test_the_hint_says_when_only_the_other_edition_is_printed():
+    hint = edition("ja", e("ASTERIX", 5, z1=4, titel="höhere Auflagen (Farbe)"))
+    assert hint["basis_z1"] == 4.0 and "im Katalog steht nur die andere Auflage, bitte prüfen" in hint["hinweis"]
+
+
+def test_edition_notes_of_the_catalog():
+    def erst(nr_text, nr=None, titel=None):
+        return katalog.is_first_edition({"nr_text": nr_text, "nr": nr, "titel": titel, "reihe": None})
+    for text in ("1. Aufl. (1964)", "1. Auflage (Coverpreis)", "Erstauflagen (1953)"):
+        assert erst(text) is True, text
+    for text in ("2. Aufl.", "12. Auflage", "Zweitauflage", "höhere Aufl.", "höh. Aufl.", "Nd. 1998", "Nachdr. 0, 1", "Neuaufl. (Mai 2020)",
+                 "2., erw. Aufl.", "3. veränd. Aufl.", "2.-3. Aufl.", "Farbfaksimile"):
+        assert erst(text) is False, text
+    for text in ("", None, "1./2. Aufl.", "1.-3. Aufl.", "alle Aufl.", "Aufl. 300 Ex.", "Der Hund"):
+        assert erst(text) is None, text
+    # a note belongs to the numbers in front of it
+    assert erst("1-4 (2. Aufl.), 5-88", 3) is False and erst("1-4 (2. Aufl.), 5-88", 39) is None
+    assert erst("5 (1. Aufl.), 6-7, 8 (1. Aufl.), 9", 8) is True and erst("5 (1. Aufl.), 6-7, 8 (1. Aufl.), 9", 7) is None
+    assert erst("1 (1. Aufl., 2,50 DM), 2", 1) is True and erst("SC: 1 (2. Aufl.), 2-3", 1) is False
+    # the only note at the end of an ascending list covers the whole list
+    assert erst("1-5, 12, 27-34 (1. Aufl.)", 3) is True and erst("0, 2-13, 19-58, 1 (2. Aufl.)", 5) is None
+    # "ab/bis Bd." limits the note
+    assert erst("1-40", 5, "höh. Aufl. ab Bd. 25") is None and erst("1-40", 25, "höh. Aufl. ab Bd. 25") is False
+    assert erst("1-40", 25, "höh. Aufl. bis Bd. 24") is None and erst("1-23", 5, "höh. Aufl. bis Bd. 24") is False
+
+
+def test_words_like_verlag_do_not_hide_the_publisher():
+    cat = fake(e("ASTERIX", 2, 7, z1=50, titel="(1. Aufl. 1984)", verlag="Delta"),
+               e("ASTERIX", 5, z1=80, titel="1. Aufl.", verlag="Delta, ab Bd. 25: (Egmont) Ehapa"))
+    for verlag in ("Egmont Ehapa Verlag", "Egmont Ehapa Media", "Ehapa Verlag GmbH", "Ehapa"):
+        assert suggest({**prop("Asterix", "5", None, verlag), "erstausgabe": "ja"}, CFG, cat)["basis_z1"] == 80.0, verlag

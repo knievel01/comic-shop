@@ -58,7 +58,7 @@ Ein Angebot zählt nur, wenn alles zutrifft:
   Nicht: "neu", beschädigt, stark bestoßen, Wasserschaden, fehlende Seiten, Mängel.
 - Der Preis steht als Zahl in Euro in der Fundstelle, ohne Versand. Du schätzt, rechnest oder ergänzt
   nichts. Ohne belegten Preis gibt es kein Angebot.
-
+{auflage}
 Angaben je Angebot:
 - preis: die Zahl mit Punkt, z. B. 6.5
 - beschreibung: höchstens 100 Zeichen, so wie in der Fundstelle: Verlag, Jahr, Einband, Zustand
@@ -69,6 +69,14 @@ Schreibe keine Zwischenschritte und keine Begründung. Deine letzte Nachricht be
 JSON, bei keinem passenden Angebot mit leerer Liste:
 {{"angebote": [{{"preis": 6.5, "beschreibung": "Ehapa, 1980, Softcover, Zustand gut", "url": "https://..."}}]}}
 """
+
+
+EDITIONS = {  # the reviewer's answer to "Erstausgabe": extra rule for the offers, words for the hint
+    "ja": ("- Das Angebot nennt ausdrücklich die Erstausgabe (Erstausgabe, Erstauflage, 1. Auflage, EA). Ohne diese Angabe zählt es nicht.",
+           "nur Erstausgaben"),
+    "nein": ("- Spätere Auflage oder Nachdruck: Angebote, die Erstausgabe, Erstauflage, 1. Auflage oder EA nennen, zählen nicht.",
+             "keine Erstausgaben"),
+}
 
 
 class Angebot(BaseModel):
@@ -168,7 +176,9 @@ def suggest(client: anthropic.Anthropic, proposal: dict, cfg: dict, model: str,
     if not conf.get("aktiv", False) or not proposal.get("titel") or proposal["titel"] == "-":
         return None
     ean = proposal.get("ean_isbn") or ""
+    rule, words = EDITIONS.get(proposal.get("erstausgabe"), ("", ""))
     prompt = PROMPT.format(
+        auflage=f"{rule}\n" if rule else "",
         titel=proposal["titel"], untertitel=proposal.get("untertitel") or "-", ausgabe=proposal.get("ausgabe") or "-",
         verlag=proposal.get("verlag") or "-", jahr=proposal.get("jahr") or "-", sprache=proposal.get("sprache") or "-",
         ean=ean if len(ean) in (10, 13) else "-")  # misread barcodes would only mislead the search
@@ -203,4 +213,7 @@ def suggest(client: anthropic.Anthropic, proposal: dict, cfg: dict, model: str,
             break
         log.info("price search answer without usable offers: %s", text[:500].replace("\n", " "))
     usage["seconds"] = round(time.monotonic() - started, 1)
-    return build_suggestion(offers, cfg)
+    hint = build_suggestion(offers, cfg)
+    if hint and words:
+        hint["hinweis"] += f" Gesucht: {words}."
+    return hint

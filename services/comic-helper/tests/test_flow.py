@@ -1339,6 +1339,37 @@ def test_all_catalog_hits_are_offered_as_a_choice(env):
     assert 'data-z1="8.00"' in page and 'data-z1="30.00"' in page and "S. 124" in page
 
 
+def test_first_edition_changes_the_catalog_suggestion(env):
+    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8, titel="2. Aufl."),
+                                               e("ASTERIX", 12, 12, z1=30, titel="1. Aufl.")))
+    c = env.client
+    page = c.get(f"/review/{cid}").text
+    assert '<option value="" selected>unklar</option>' in page and page.index('data-z1="8.00"') < page.index('data-z1="30.00"')
+    r = c.post(f"/review/{cid}/erstausgabe", data={"erstausgabe": "ja"})  # the page itself comes back, the form takes the hits from it
+    assert r.status_code == 200 and '<option value="ja" selected>Ja</option>' in r.text
+    assert r.text.index('data-z1="30.00"') < r.text.index('data-z1="8.00"')
+    assert env.store.read_json(f"eingang/{cid}.json")["preis_vorschlag"]["basis_z1"] == 30.0
+    assert 'data-z1="8.00"' in c.post(f"/review/{cid}/erstausgabe", data={"erstausgabe": "nein"}).text
+    assert env.store.read_json(f"eingang/{cid}.json")["preis_vorschlag"]["basis_z1"] == 8.0
+    assert c.post(f"/review/{cid}/erstausgabe", data={"erstausgabe": "vielleicht"}).status_code == 422
+    # the decision keeps the answer, and a confirmed comic cannot be changed any more
+    assert c.post(f"/review/{cid}", data=review_form(erstausgabe="ja"), follow_redirects=False).status_code == 303
+    assert env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["erstausgabe"] == "ja"
+    assert '<option value="ja" selected>Ja</option>' in c.get(f"/review/{cid}").text
+    assert c.post(f"/review/{cid}/erstausgabe", data={"erstausgabe": "nein"}).status_code == 409
+
+
+def test_first_edition_keeps_a_web_search_result_and_goes_into_the_next_search(env):
+    env.claude.offers = [(10.0, "https://www.booklooker.de/a"), (12.0, "https://www.zvab.com/b")]
+    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8)))
+    c = env.client
+    c.post(f"/review/{cid}/preis-suchen")
+    c.post(f"/review/{cid}/erstausgabe", data={"erstausgabe": "ja"})
+    assert env.store.read_json(f"eingang/{cid}.json")["preis_vorschlag"]["quelle"] == "booklooker"
+    c.post(f"/review/{cid}/preis-suchen")
+    assert "nennt ausdrücklich die Erstausgabe" in env.claude.search_calls[-1]["messages"][0]["content"]
+
+
 def test_catalog_passage_as_picture(env):
     cid, side = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8, seite=123),
                                                   e("ASTERIX", 12, 12, z1=30, z2=9, seite=124, titel="VC")))

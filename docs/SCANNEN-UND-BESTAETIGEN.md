@@ -78,6 +78,8 @@ Pro Comic:
    wird eins gescannt und die Stückzahl eingetragen (falls sie beim Hochladen noch nicht angegeben wurde). Gibt es das Heft
    in diesem Zustand im Shop schon, wird dessen Menge hochgezählt; Preis und Bilder des Artikels bleiben, eine andere
    Lagerposition wird angehängt.
+   **Erstausgabe**: Ja oder Nein wählen, wenn du es am Heft erkennst (meist im Impressum). Der Preiskatalog wird sofort neu
+   durchsucht und der passende Treffer gewählt. „Unklar“ schlägt wie bisher den günstigsten Eintrag vor.
    **Zustand** 0–4 wählen. Die Beschreibung steht unter jeder Stufe. Im Zweifel die schlechtere Stufe.
    Nur wenn ein Stapel **mehrere Zustände** hat (Sammelposten), den besten und den schlechtesten anklicken, z. B. 1 und 3:
    Im Shop steht dann „Sammelposten · Zustand 1–3“. Kein Heft darf schlechter sein als die schlechteste Stufe.

@@ -83,7 +83,9 @@
   .stufe-hilfe { margin:.7rem 0 0; min-height:2.6em; color:var(--muted); line-height:1.3; }
   .anzahl { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; margin:0 0 .8rem; }
   .anzahl label { margin:0; font-weight:800; }
-  .anzahl input { width:6rem; font-weight:800; font-size:1.1rem; }
+  .anzahl input { width:4.5rem; font-weight:800; font-size:1.1rem; }
+  .anzahl select { width:auto; font-weight:800; }
+  .anzahl span { display:flex; align-items:center; gap:.7rem; }
   .anzahl small { color:var(--muted); flex-basis:100%; }
 
   .vorschlag { margin:.9rem 0 0; padding:.55rem .75rem; background:var(--gelb-sanft); border:var(--strich); border-left:6px solid var(--red); font-size:.98rem; line-height:1.35; }
@@ -264,6 +266,10 @@
       <h2>Zustand</h2>
       <div class="anzahl"><label for="anzahl">Anzahl</label>
         <input type="number" name="anzahl" id="anzahl" min="1" max="{{ max_anzahl }}" value="{{ anzahl }}" inputmode="numeric">
+        <span><label for="erstausgabe">Erstausgabe</label>
+        <select name="erstausgabe" id="erstausgabe" title="Ja oder Nein sucht im Preiskatalog sofort die passende Auflage">
+          {% for w, text in (('', 'unklar'), ('ja', 'Ja'), ('nein', 'Nein')) %}<option value="{{ w }}"{{ ' selected' if w == (v.erstausgabe or '') }}>{{ text }}</option>{% endfor %}
+        </select></span>
         <small>Gleiche Hefte im selben Zustand: Anzahl eintragen, die Bilder zeigen ein Beispiel. Gibt es das Heft in diesem Zustand im Shop schon, wird dessen Menge hochgezählt. Mehrere Zustände (Sammelposten) gehen nur bei mehr als 1.</small></div>
       <div class="stufen" role="group" aria-label="Zustand (Comicguide-Skala)">
         {% for z, d in cfg.zustaende|dictsort %}
@@ -278,12 +284,12 @@
       <h2>Preis</h2>
       {% set standard = cfg.get('standard_preisquelle', 'comicguide') %}
       {% set prefill = preis_vorschlag and preis_vorschlag.quelle in (standard, 'katalog') %}
-      {% if treffer %}<div class="stufen treffer" role="radiogroup" aria-label="Treffer im Preiskatalog, Preis für Zustand 1">
+      <div id="treffer">{% if treffer %}<div class="stufen treffer" role="radiogroup" aria-label="Treffer im Preiskatalog, Preis für Zustand 1">
         {% for t in treffer %}
         <label class="stufe"><input type="radio" name="treffer" value="{{ loop.index0 }}" data-z1="{{ '%.2f' % t.basis_z1 }}"{% for z in ('1', '2', '3') %} data-k{{ z }}="{{ '%.2f' % t.zustandspreise[z] if t.zustandspreise and t.zustandspreise.get(z) is not none else '' }}"{% endfor %}>
           <span class="betrag">{{ ('%.2f' % t.basis_z1)|replace('.', ',') }} €</span><span>{{ t.hinweis.split(", ", 1)[-1] }}</span>{% if t.bild %}<button type="button" class="link-knopf ansehen" data-bild="/review/{{ id }}/katalog/{{ loop.index0 }}">Ansehen</button>{% endif %}</label>
         {% endfor %}
-      </div>{% endif %}
+      </div>{% endif %}</div>
       <div class="preiszeile">
         <div><label for="basis">Preis Zustand 1 (€)</label>
           <input name="basis_z1" id="basis" inputmode="decimal"
@@ -377,8 +383,10 @@ function multiplikator() {  // null = not usable; the server refuses it as well
   return m >= CFG.multiplikator.min && m <= CFG.multiplikator.max ? m : null;
 }
 // the chosen catalog entry stays marked as long as source and price are still its own
-const treffer = [...document.querySelectorAll("input[name=treffer]")];
+const trefferBox = document.getElementById("treffer");
+const alleTreffer = () => [...trefferBox.querySelectorAll("input[name=treffer]")];
 function trefferMarkieren(q) {
+  const treffer = alleTreffer();
   const basis = num(document.getElementById("basis").value);
   const passt = t => q === "katalog" && Number(t.dataset.z1) === basis
     && [1, 2, 3].every(z => t.dataset["k" + z] === document.getElementById("katalog-z" + z).value);
@@ -447,6 +455,7 @@ function speichern(gesendet = false) {
   const felder = {};
   for (const el of form.elements) {
     if (!el.name || el.type === "submit" || GLOBAL.includes(el.name)) continue;   // remembered globally, see below
+    if (el.name === "notiz" && el.value === el.defaultValue) continue;   // the server's text, may change with a new search
     if (el.type === "checkbox") { felder[el.name] ??= []; if (el.checked) felder[el.name].push(el.value); }
     else if (el.type === "radio") { if (el.checked) felder[el.name] = el.value; else if (!(el.name in felder)) felder[el.name] = null; }
     else felder[el.name] = el.value;
@@ -473,13 +482,16 @@ const gesperrt = {{ 'true' if gesperrt else 'false' }};  // confirmed: read-only
 const ERKANNT = Date.parse("{{ side.get('erkannt_am', '') }}");
 let entwurf = gesperrt ? null : laden();
 if (entwurf && entwurf.am < ERKANNT) { speicher.removeItem(SCHLUESSEL); entwurf = null; }  // recognized again since then
+// a web search after the draft: its price wins over the one in the draft
+const PREISFELDER = ["basis_z1", "preisquelle", "treffer", "katalog_z1", "katalog_z2", "katalog_z3"];
+const neuerPreis = entwurf && entwurf.am < Date.parse("{{ side.get('preis_suche') or '' }}");
 const fehlerSeite = {{ 'true' if fehler else 'false' }};
 if (entwurf && entwurf.gesendet && !fehlerSeite) {
   speicher.removeItem(SCHLUESSEL);  // confirmed earlier: the server's data wins
 } else if (entwurf) {
   for (const [name, wert] of Object.entries(entwurf.felder)) {
     const els = form.elements.namedItem(name);
-    if (!els || GLOBAL.includes(name)) continue;
+    if (!els || GLOBAL.includes(name) || (neuerPreis && PREISFELDER.includes(name))) continue;
     if (els instanceof RadioNodeList && ["radio", "checkbox"].includes(els[0]?.type)) {
       const werte = [wert].flat();  // older drafts stored one condition as string
       for (const r of els) r.checked = werte.includes(r.value);
@@ -507,13 +519,39 @@ multi.addEventListener("input", () => { if (multiplikator() !== null) try { spei
 
 form.addEventListener("input", () => { update(); speichern(); });
 document.getElementById("quelle").addEventListener("change", update);
-for (const t of treffer) t.addEventListener("input", () => {  // runs before the form's own "input" (update, draft)
+function trefferNehmen(t) {
   document.getElementById("quelle").value = "katalog";
   for (const z of [1, 2, 3]) document.getElementById("katalog-z" + z).value = t.dataset["k" + z];
   document.getElementById("basis").value = t.dataset.z1;
+}
+trefferBox.addEventListener("input", e => trefferNehmen(e.target));  // runs before the form's own "input" (update, draft)
+// First edition or not: the server sorts the catalog hits again; the form takes them over with its input kept.
+// A price from another source stays. inert: no confirming with the price of the other edition meanwhile.
+const erst = document.getElementById("erstausgabe");
+erst.addEventListener("change", async () => {
+  form.inert = true;
+  document.getElementById("preis-hinweis").textContent = "Preis wird gesucht …";
+  try {
+    const r = await fetch("/review/{{ id }}/erstausgabe", { method: "POST", body: new URLSearchParams({ erstausgabe: erst.value }) });
+    if (!r.ok) throw new Error(r.status);
+    const neu = new DOMParser().parseFromString(await r.text(), "text/html");
+    trefferBox.innerHTML = neu.getElementById("treffer").innerHTML;
+    const notiz = form.elements.notiz, neueNotiz = neu.querySelector("[name=notiz]").defaultValue;
+    if (notiz.value === notiz.defaultValue) notiz.value = notiz.defaultValue = neueNotiz;
+    const bester = alleTreffer()[0];
+    if (bester && (document.getElementById("quelle").value === "katalog" || !document.getElementById("basis").value)) {
+      for (const t of alleTreffer()) t.checked = t === bester;
+      trefferNehmen(bester);
+    }
+  } catch (err) { alert("Die Preissuche hat nicht geklappt (" + err.message + "). Bitte den Preis selbst prüfen."); }
+  form.inert = false;
+  erst.focus();
+  update(); speichern();
 });
 const bildFenster = document.getElementById("katalogbild");
-for (const b of document.querySelectorAll(".ansehen")) b.addEventListener("click", () => {
+trefferBox.addEventListener("click", e => {
+  const b = e.target.closest(".ansehen");
+  if (!b) return;
   bildFenster.querySelector("img").src = b.dataset.bild;
   bildFenster.showModal();
 });
