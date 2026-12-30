@@ -213,7 +213,7 @@ H = {"X-Helper-Token": TOKEN}
 def review_form(**over):
     form = dict(titel="Asterix", untertitel="Asterix bei den Olympischen Spielen", ausgabe="12", verlag="Ehapa",
                 jahr="2025", sprache="de", ean_isbn="9783770400123", format="Softcover", zustand="2",
-                basis_z1="10,00", preisquelle="comicguide", preis_override="", notiz="", lagerposition="Regal1/Fach2")
+                basis_z1="10,00", preis_override="", notiz="", lagerposition="Regal1/Fach2")
     form.update(over)
     return form
 
@@ -320,7 +320,7 @@ def test_full_lifecycle(env):
     head = env.s3.head_object(Bucket=BUCKET, Key=f"aktiv/{cid}.pdf")
     meta = storage.decode_metadata(head["Metadata"])
     assert meta["titel"] == "Asterix" and meta["zustand"] == "2" and meta["preis-final"] == "7.50"
-    assert meta["preis-quelle"] == "comicguide" and meta["sku"] == sku and meta["shopify-variant-id"]
+    assert meta["preis-quelle"] == "manuell" and meta["sku"] == sku and meta["shopify-variant-id"]
     assert meta["exemplar-id"] == cid and meta["ki-konfidenz"] == "0.95"
     assert meta["kurz-id"] == storage.short_id(cid) and meta["lagerposition"] == "Regal1/Fach2"
     assert c.post(f"/api/scans/{cid}/finalize", headers=H).json()["bereits_erledigt"] is True
@@ -694,7 +694,7 @@ def test_review_reopen_confirmed_copy(env):
     c.post("/api/scans/claim", headers=H)
     c.post(f"/api/scans/{cid}/recognize", headers=H)
     assert c.post(f"/review/{cid}/zurueckholen", follow_redirects=False).status_code == 409  # not confirmed yet
-    c.post(f"/review/{cid}", data=review_form(titel="Asterix Mega", preisquelle="booklooker"),
+    c.post(f"/review/{cid}", data=review_form(titel="Asterix Mega"),
            follow_redirects=False)
     assert f'href="/review/{cid}"' in c.get("/review/").text  # confirmed card links to the detail view
     page = c.get(f"/review/{cid}").text
@@ -810,20 +810,45 @@ def test_scan_time_in_local_time():
     assert _local_time("") == ""
 
 
-def test_booklooker_price_needs_no_evidence_link(env):
-    c, cid = env.client, str(uuid.uuid4())
-    upload_scan(env.s3, cid)
-    c.post("/api/scans/claim", headers=H)
-    c.post(f"/api/scans/{cid}/recognize", headers=H)
+def test_the_price_source_is_found_without_asking(env):
+    env.claude.offers = [(10.0, "https://www.booklooker.de/a"), (12.0, "https://www.zvab.com/b")]
+    c = env.client
+
+    def quelle(cid, basis):
+        r = c.post(f"/review/{cid}", data=review_form(basis_z1=basis, zustand="1", preis_multiplikator="2"), follow_redirects=False)
+        assert "fehler=" not in r.headers["location"]
+        p = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
+        c.post(f"/review/{cid}/zurueckholen")
+        return p["quelle"], p["multiplikator"]
+
+    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8), e("ASTERIX", 12, z1=30, titel="VC")))
     page = c.get(f"/review/{cid}").text
-    assert "<option selected>booklooker</option>" in page and "Beleg" not in page
-    # cover price proposal is shown but does not prefill a booklooker base
-    assert 'id="basis" inputmode="decimal"\n            value=""' in page
-    form = review_form(basis_z1="4,50", zustand="1", preisquelle="booklooker")
-    r = c.post(f"/review/{cid}", data=form, follow_redirects=False)
-    assert r.status_code == 303 and "fehler=" not in r.headers["location"]
-    p = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
-    assert (p["quelle"], p["final"]) == ("booklooker", 4.5)
+    assert "preisquelle" not in page and ">Quelle<" not in page
+    assert [quelle(cid, b) for b in ("8,00", "30", "9")] == [("katalog", 2.0), ("katalog", 2.0), ("manuell", 2.0)]
+    c.post(f"/review/{cid}/preis-suchen")   # offers are retail prices already: no multiplier
+    assert [quelle(cid, b) for b in ("11", "8")] == [("booklooker", 1.0), ("manuell", 2.0)]
+
+
+def test_the_cover_price_suggestion_fills_the_price(env):
+    cid, side = _recognize_with_catalog(env, None)
+    assert side["preis_vorschlag"]["quelle"] == "coverpreis"
+    page = env.client.get(f"/review/{cid}").text
+    assert 'value="4.66"' in page.split('id="basis"')[1].split(">")[0] and "Beleg" not in page
+
+
+def test_an_own_price_is_enough(env):
+    c = env.client
+    cid, _ = _recognize_with_catalog(env, None)
+    r = c.post(f"/review/{cid}", data=review_form(basis_z1="", preis_override=""), follow_redirects=False)
+    assert "eigenen Endpreis" in unquote_plus(r.headers["location"])
+    r = c.post(f"/review/{cid}", data=review_form(basis_z1="", preis_override="18"), follow_redirects=False)
+    assert "fehler=" not in r.headers["location"]
+    page = c.get(f"/review/{cid}").text
+    assert 'value="17.99"' in page.split('id="override"')[1].split(">")[0] and 'value=""' in page.split('id="basis"')[1].split(">")[0]
+    c.post(f"/api/scans/{cid}/shopify", headers=H)
+    assert env.shop.products["asterix-12-ehapa-z2"]["variants"][0]["price"] == "17.99"
+    meta = app_module.final_metadata(cid, env.store.read_json(f"eingang/{cid}.json"))
+    assert (meta["preis-basis-z1"], meta["preis-faktor"], meta["preis-final"], meta["preis-quelle"]) == ("", "", "17.99", "manuell")
 
 
 def _photo(color: str, size=(3000, 4000), fmt="JPEG") -> bytes:
@@ -1340,7 +1365,7 @@ def test_catalog_hit_prefills_price_and_skips_web_search(env):
     assert side["preis_vorschlag"]["quelle"] == "katalog" and side["preis_vorschlag"]["basis_z1"] == 8.0
     assert side["preis_suche"] is None
     page = env.client.get(f"/review/{cid}").text
-    assert 'value="8.00"' in page and "<option selected>katalog</option>" in page and "S. 123" in page
+    assert 'value="8.00"' in page and "S. 123" in page
     assert "keine passenden Angebote" not in page
 
 
@@ -1413,7 +1438,7 @@ def test_catalog_error_keeps_recognition(env):            # Review Focus 4
 
 def test_the_catalogs_own_prices_for_conditions_2_and_3_do_not_count(env):
     cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=18, z2=6, z3=3, seite=123)))
-    env.client.post(f"/review/{cid}", data=review_form(basis_z1="18,00", zustand="2", preisquelle="katalog"))
+    env.client.post(f"/review/{cid}", data=review_form(basis_z1="18,00", zustand="2"))
     assert env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]["final"] == 13.5  # 18 x 75 %
 
 
@@ -1438,13 +1463,13 @@ def test_a_first_edition_as_cheapest_hit_leaves_the_price_empty(env, others):
     cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 12, z1=35, titel="1. Aufl."), *others))
     page = env.client.get(f"/review/{cid}").text
     assert 'value=""' in page.split('id="basis"')[1].split(">")[0]
-    assert "<option selected>katalog</option>" not in page and "nur anklicken, wenn" in page
+    assert "nur anklicken, wenn" in page
 
 
 def test_the_checkbox_makes_it_a_first_edition_with_its_own_article(env):
     c = env.client
     cid = _asterix_with_first_edition(env)
-    c.post(f"/review/{cid}", data=review_form(basis_z1="35.00", preisquelle="katalog", erstauflage="1"))
+    c.post(f"/review/{cid}", data=review_form(basis_z1="35.00", erstauflage="1"))
     assert env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["erstauflage"] is True
     assert " checked" in c.get(f"/review/{cid}").text.split('name="erstauflage"')[1].split(">")[0]
     c.post(f"/api/scans/{cid}/shopify", headers=H)
@@ -1452,7 +1477,7 @@ def test_the_checkbox_makes_it_a_first_edition_with_its_own_article(env):
     assert first["title"].endswith(" – Erstauflage") and first["descriptionHtml"].startswith(f"<p>{ERST_SATZ}</p>")
 
     normal = _asterix_with_first_edition(env)   # the price of a first edition alone changes nothing
-    c.post(f"/review/{normal}", data=review_form(basis_z1="35.00", preisquelle="katalog", treffer="1"))
+    c.post(f"/review/{normal}", data=review_form(basis_z1="35.00", treffer="1"))
     c.post(f"/api/scans/{normal}/shopify", headers=H)
     product = env.shop.products["asterix-12-ehapa-z2"]["input"]
     assert "rstauflage" not in product["title"] + product["descriptionHtml"] and len(env.shop.products) == 2
@@ -1537,7 +1562,7 @@ def test_fremdsprachiges_heft_bekommt_kein_ursprungsland(env):
 
 
 # --- price multiplier (ADR-0011) ----------------------------------------------
-KATALOG_FORM = dict(basis_z1="18,00", preisquelle="katalog")
+KATALOG_FORM = dict(basis_z1="18,00")
 
 
 @pytest.mark.parametrize("eingabe,final,gespeichert", [
@@ -1568,7 +1593,7 @@ def test_ueberschriebener_preis_bleibt_trotz_multiplikator(env):
 def test_multiplikator_bleibt_bei_manuellem_preis_im_formular(env):
     cid = erkannt(env)
     env.client.post(f"/review/{cid}", follow_redirects=False,
-                    data=review_form(basis_z1="10", zustand="1", preisquelle="manuell", preis_multiplikator="1,5"))
+                    data=review_form(basis_z1="10", zustand="1", preis_multiplikator="1,5"))
     assert side_of(env, cid)["entscheidung"]["preis"]["final"] == 14.99
     assert 'value="1,5"' in env.client.get(f"/review/{cid}").text.split('id="multiplikator"')[1].split(">")[0]
 

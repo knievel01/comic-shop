@@ -37,11 +37,10 @@ die Trefferquote später auswerten lässt.
 
 ## Ablauf im Formular
 
-> **Preisquelle (ADR-0011):** Vorausgewählt ist die Quelle `booklooker`. Die Fachkraft öffnet den
-> Booklooker-Link, wählt ein vergleichbares Angebot (gleiche Ausgabe, Zustand 1) und trägt dessen
-> Preis als Z1 ein. Einen Beleg-Link gibt es seit dem 23.12.2026 nicht mehr. Angebote sind
-> schon Endkundenpreise. Kein automatischer Abruf:
-> Booklooker sperrt Programme per `robots.txt`. Mit einer Comicguide-Lizenz wird per Folge-ADR auf `comicguide` umgestellt.
+> **Preisquelle (ADR-0011):** Ein Auswahlfeld gibt es seit dem 30.12.2026 nicht mehr (Roman). Der Dienst erkennt die Quelle: Ist
+> der Preis für Zustand 1 der eines Vorschlags, gilt dessen Quelle (`katalog`, `booklooker` = automatische Suche, `coverpreis`),
+> sonst `manuell`. Ohne passenden Vorschlag schlägt die Fachkraft über die Links nach und trägt den Preis für Zustand 1 oder
+> nur einen eigenen Endpreis ein. Kein automatischer Abruf: Booklooker sperrt Programme per `robots.txt`.
 >
 > **Preiskatalog (ADR-0011, ADR-0004):** Zuerst sucht der Dienst im gedruckten Comic-Preiskatalog 2027 (Aurora DSQL,
 > Laden mit `scripts/katalog/laden.py`, siehe `docs/BETRIEB.md`). Ein Treffer füllt Z1 vor (Quelle `katalog`, Seite im Hinweis und in
@@ -63,11 +62,11 @@ die Trefferquote später auswerten lässt.
 >
 > **Preis-Multiplikator** (Roman, 23./24.12.2026): Ein Teil der Preise ist zu niedrig. Im Review steht deshalb ein
 > Faktor, den Sepp einstellt (Vorgabe 1,0; Grenzen und Quellen in `multiplikator`). Er bleibt im Browser gespeichert und gilt
-> für die Quellen `katalog`, `comicguide`, `coverpreis` und `manuell`, nicht für `booklooker`: Preis × Multiplikator, danach die Rundung. Beispiel: 6 € × 1,5 = 9 €, im Shop
+> für die Quellen `katalog`, `coverpreis` und `manuell` (jeder von Hand eingetragene Preis), nicht für `booklooker`: Preis × Multiplikator, danach die Rundung. Beispiel: 6 € × 1,5 = 9 €, im Shop
 > 8,99 €. Zustand 4 berührt er nicht. Artikel im Shop ändern ihren Preis nicht.
 >
 > **Eigener Endpreis** (Roman, 30.12.2026): Ein glatter Betrag ab 2 € wird um einen Cent gesenkt (18 → 17,99 €), alles andere
-> bleibt wie eingegeben (18,50 €, 1 €).
+> bleibt wie eingegeben (18,50 €, 1 €). Er genügt allein, der Preis für Zustand 1 darf dann leer bleiben.
 >
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte
 > Angebote bei Booklooker und ZVAB (der Dienst ruft die Seiten nicht selbst ab). Der **Median** der
@@ -88,8 +87,7 @@ die Trefferquote später auswerten lässt.
   Quelle `coverpreis`. Alte DM-Preise werden nie verwendet.
 - **Immer:** Direktlinks zu Comicguide, ZVAB, Booklooker und GCD mit Titel und Untertitel,
   auch bei Coverpreis-Vorschlag zur Kontrolle.
-- **Alle anderen:** Die Fachkraft trägt nur den Comicguide-Preis für Zustand 1 ein.
-- **Kein Comicguide-Eintrag:** gedruckten Katalog prüfen, Quelle `katalog` (wo die Katalog-DB läuft, kommt der Vorschlag automatisch).
+- **Alle anderen:** Die Fachkraft trägt den Preis für Zustand 1 oder nur einen eigenen Endpreis ein.
 - ZVAB und Booklooker dienen nur der Plausibilitätsprüfung (Angebots-, keine Verkaufspreise).
 - Der Endpreis wird live angezeigt und kann überschrieben werden (wird als `preis-ueberschrieben=ja` gespeichert).
 

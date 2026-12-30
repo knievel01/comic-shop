@@ -561,9 +561,9 @@ def final_metadata(copy_id: str, side: dict) -> dict:
         "ki-zustand": (side.get("vorschlag") or {}).get("zustand_ki", ""),
         "zustand": pricing.condition_key(conditions_of(d)),
         "anzahl": d.get("anzahl", 1),
-        "preis-basis-z1": f"{p['basis_z1']:.2f}",
+        "preis-basis-z1": "" if p["basis_z1"] is None else f"{p['basis_z1']:.2f}",
         "preis-quelle": p["quelle"],
-        "preis-faktor": p["faktor"],
+        "preis-faktor": "" if p["faktor"] is None else p["faktor"],
         "preis-multiplikator": p.get("multiplikator", 1.0),
         "preis-final": f"{p['final']:.2f}",
         "preis-ueberschrieben": "ja" if p.get("ueberschrieben") else "",
@@ -869,6 +869,13 @@ def _catalog_hits(side: dict) -> list[dict]:
     return [hint, *(hint.get("alternativen") or [])] if hint.get("quelle") == "katalog" else []
 
 
+def _price_source(side: dict, basis: float) -> str:
+    """Source of the price for condition 1: that of the suggestion it equals, otherwise typed by hand."""
+    hint = side.get("preis_vorschlag") or {}
+    prices = [t["basis_z1"] for t in (_catalog_hits(side) or [hint]) if t]
+    return hint["quelle"] if any(abs(p - basis) < 0.005 for p in prices) else "manuell"
+
+
 @app.get("/review/{copy_id}/katalog/{nr}", dependencies=[Depends(require_reviewer)])
 def review_catalog_passage(copy_id: str, nr: int, store: Store = Depends(get_store)):
     """Picture of the catalog passage behind price suggestion `nr` (ADR-0011), never leaves the review."""
@@ -909,6 +916,7 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
         "zustaende": {str(z): {k: d[k] for k in ("faktor", "festpreis") if k in d} for z, d in cfg["zustaende"].items()},
         "rundung": cfg["rundung"],
         "multiplikator": cfg["multiplikator"],
+        "vorschlag": side["preis_vorschlag"] and {"quelle": side["preis_vorschlag"]["quelle"], "z1": side["preis_vorschlag"]["basis_z1"]},
         "preisregel": (cfg.get("sammelposten") or {}).get("preisregel", "mittelwert"),
     }
     anzahl = v.get("anzahl") or int(tags.get("anzahl", "1") or 1)
@@ -1062,7 +1070,6 @@ def review_submit(
     zustand: list[int] = Form([]),
     anzahl: int = Form(1),
     basis_z1: str = Form(""),
-    preisquelle: str = Form(...),
     preis_override: str = Form(""),
     preis_multiplikator: str = Form(""),
     erstauflage: bool = Form(False),
@@ -1117,17 +1124,22 @@ def review_submit(
         return back("Lagerposition ist zu ungenau: bitte den Platz mit Nummer eintragen, z. B. Regal1/Fach2")
     if len(lagerposition) > 60:
         return back("Lagerposition ist zu lang (max. 60 Zeichen)")
-    if basis is None:
-        return back("Zustand-1-Preis fehlt (Booklooker, Comicguide, Katalog oder Coverpreis)")
+    if basis is None and override is None:
+        return back("Preis fehlt: Preis für Zustand 1 oder eigenen Endpreis eintragen")
     if not zustand:
         return back("Zustand fehlt")
     if not 1 <= anzahl <= max_lot_size(cfg):
         return back(f"Anzahl bitte zwischen 1 und {max_lot_size(cfg)}")
     if anzahl == 1 and len(set(zustand)) > 1:
         return back("Mehrere Zustände nur bei einem Sammelposten (Anzahl größer 1)")
+    side_key = store.sidecar_key(EINGANG, copy_id)
+    side = store.read_json(side_key) if store.exists(side_key) else {"id": copy_id}
     try:
         zustaende = pricing.condition_range(zustand, cfg)
-        price = pricing.calculate(basis, zustaende, preisquelle, cfg, multiplikator=multiplikator).as_dict()
+        if basis is None:  # only an own price
+            price = {"basis_z1": None, "quelle": "manuell", "faktor": None, "multiplikator": 1.0}
+        else:
+            price = pricing.calculate(basis, zustaende, _price_source(side, basis), cfg, multiplikator=multiplikator).as_dict()
     except ValueError as e:
         return back(str(e))
     zustand_wert = zustaende[0] if len(zustaende) == 1 else pricing.condition_key(zustaende)
@@ -1136,8 +1148,6 @@ def review_submit(
             return back("Überschriebener Preis muss größer 0 sein")
         price.update(final=pricing.own_price(override, cfg), ueberschrieben=True)
 
-    side_key = store.sidecar_key(EINGANG, copy_id)
-    side = store.read_json(side_key) if store.exists(side_key) else {"id": copy_id}
     side.setdefault("vorschlag", EMPTY_PROPOSAL)
     try:
         content = _checked_inhalt(inhalt_text, side["vorschlag"].get("inhalt"), bool(inhalt_geprueft), cfg)

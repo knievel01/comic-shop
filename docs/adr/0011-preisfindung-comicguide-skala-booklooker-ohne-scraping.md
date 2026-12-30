@@ -17,10 +17,10 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   `config/pricing.yaml`, nirgends hart codiert. Gespeichert werden Quelle, Basis, Faktor, Endpreis, „überschrieben“.
 - **Kein Aufschlag** (Roman, 23.12.2026): Der frühere Aufschlag je Quelle (1,5 für Comicguide, Coverpreis und `manuell`) ist
   entfallen, an seine Stelle tritt der Multiplikator. Metadatum `preis-aufschlag` gibt es nur bei älteren Heften.
-- **Quelle (Standard `booklooker`):** Basis Z1 ist ein vergleichbares Booklooker-Angebot. Einen
-  Beleg-Link verlangt das Review nicht mehr (Roman, 23.12.2026), die Direktlinks zum Nachschlagen genügen. Angebote sind Endkundenpreise. Coverpreis × 2/3 (nur aktuelle Euro-Titel,
-  nie DM) und Comicguide-Handwert bleiben wählbar. Wird eine Comicguide-Lizenz oder offizielle API verfügbar, wird
-  dieses ADR angepasst.
+- **Quelle ohne Auswahlfeld** (Roman, 30.12.2026): Der Dienst erkennt sie am Preis für Zustand 1. Entspricht er einem Vorschlag, gilt
+  dessen Quelle (`katalog`, `booklooker` = automatische Suche, `coverpreis` = Coverpreis × 2/3, nur aktuelle Euro-Titel, nie DM),
+  sonst `manuell`. Zum Nachschlagen genügen die Direktlinks, ein Beleg-Link ist nicht nötig. Ein eigener Endpreis genügt allein.
+  Wird eine Comicguide-Lizenz oder offizielle API verfügbar, wird dieses ADR angepasst.
 - **Preiskatalog zuerst:** Vor der Websuche sucht der comic-helper im gedruckten Comic-Preiskatalog (Ausgabe 2027,
   SR Verlag; Nutzung am 29.11.2026 geklärt), der als Referenzdaten in einer Datenbank liegt (ADR-0004). Ein Treffer
   füllt Z1 vor, Quelle `katalog`, Seitenangabe im Hinweis und in der Notiz; bis zu vier weitere

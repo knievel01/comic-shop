@@ -94,7 +94,6 @@ def test_condition_label(cfg):
 
 
 def test_no_source_has_a_markup(cfg):
-    assert cfg["standard_preisquelle"] == "booklooker"
     assert {q: pricing.calculate(4.50, 1, q, cfg).final for q in cfg["preisquellen"]} == dict.fromkeys(cfg["preisquellen"], 4.50)
 
 

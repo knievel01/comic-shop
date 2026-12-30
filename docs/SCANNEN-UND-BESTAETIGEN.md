@@ -88,11 +88,10 @@ Pro Comic:
      dann einen eigenen Artikel. Ist kein Treffer blau, nennt der Katalog die Auflage nicht. **Ansehen** zeigt die Stelle im gedruckten Katalog; findet der Dienst die Zeile nicht, die ganze Seite.
    - Sonst auf **Comicguide** klicken, den Preis für **Zustand 1** ablesen und eintragen.
      ZVAB/Booklooker nur zum Vergleichen.
-   - Nicht bei Comicguide? Im gedruckten Katalog nachsehen, Quelle **„katalog“** wählen.
-   - Sind die Preise zu niedrig, den **Multiplikator** erhöhen, z. B. 1,5. Er wirkt bei allen
-     Quellen außer „booklooker“ und bleibt in diesem Browser für alle weiteren Comics gespeichert, bis du ihn änderst.
-4. Der Endpreis wird groß angezeigt. Nur einen **eigenen Endpreis** eintragen, wenn Sepp es so will. Aus glatten Beträgen wird
-   automatisch ein Preis mit ,99 (18 → 17,99 €).
+   - Sind die Preise zu niedrig, den **Multiplikator** erhöhen, z. B. 1,5. Er wirkt immer, außer beim
+     Preis der automatischen Suche, und bleibt in diesem Browser für alle weiteren Comics gespeichert, bis du ihn änderst.
+4. Der Endpreis wird groß angezeigt. Nur einen **eigenen Endpreis** eintragen, wenn Sepp es so will. Er genügt
+   allein, der Preis für Zustand 1 darf dann leer bleiben. Aus glatten Beträgen wird automatisch ein Preis mit ,99 (18 → 17,99 €).
 5. **Inhaltstext prüfen** (Abschnitt „Inhalt“, nur wenn eingeschaltet): Passt der Text zum Heft? Er soll kurz sein und nichts
    verraten. Steht dort „aus Modellwissen, bitte prüfen“, muss **„Text geprüft“** angekreuzt werden, sonst lässt sich das
    Formular nicht bestätigen. Im Zweifel den Text löschen: leer ist erlaubt und besser als falsch. Mit **„Inhalt neu

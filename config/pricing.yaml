@@ -57,10 +57,9 @@ rundung:
 # KI-Erkennung: ab dieser Gesamtsicherheit "sicher", darunter "Nachkontrolle"
 konfidenz_schwelle: 0.80
 
-# Erlaubte Preisquellen (werden als S3-Metadatum gespeichert)
+# Preisquellen (S3-Metadatum). Der Dienst erkennt sie selbst: Preis eines Vorschlags = dessen Quelle, sonst manuell.
+# comicguide steht nur noch an älteren Heften.
 preisquellen: [booklooker, comicguide, coverpreis, katalog, manuell]
-# Im Formular vorausgewählt: booklooker, bis eine Comicguide-Lizenz vorliegt (ADR-0011)
-standard_preisquelle: booklooker
 
 # Feld „Multiplikator“ im Review (Roman, 23./24.12.2026): hebt die Preise dieser Quellen an, nicht booklooker (schon
 # Endkundenpreise). Den Wert stellt Sepp im Browser ein, hier stehen Vorgabe und Grenzen.

@@ -61,7 +61,7 @@
   .row { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; }
   .row3 { display:grid; grid-template-columns:2fr 1fr 1fr; gap:.8rem; }
   .abschnitt > h2 + div > div > label { margin-top:0; }
-  .preiszeile { display:grid; grid-template-columns:repeat(3, 1fr); gap:.8rem; align-items:end; }
+  .preiszeile { display:grid; grid-template-columns:repeat(2, 1fr); gap:.8rem; align-items:end; }
   .preiszeile input:disabled { opacity:.45; }
 
   /* condition: compact rows, the help text of the chosen level shows below */
@@ -282,9 +282,8 @@
 
     <section{{ sperre }} class="abschnitt raster preis">
       <h2>Preis</h2>
-      {% set standard = cfg.get('standard_preisquelle', 'comicguide') %}
       {# a first edition is never taken without a click #}
-      {% set prefill = preis_vorschlag and preis_vorschlag.quelle in (standard, 'katalog') and not preis_vorschlag.erstauflage %}
+      {% set prefill = preis_vorschlag and not preis_vorschlag.erstauflage %}
       {% if treffer %}<div class="stufen treffer" role="radiogroup" aria-label="Treffer im Preiskatalog, Preis für Zustand 1">
         {% for t in treffer %}
         <label class="stufe{{ ' erst' if t.erstauflage }}"><input type="radio" name="treffer" value="{{ loop.index0 }}" data-z1="{{ '%.2f' % t.basis_z1 }}">
@@ -295,18 +294,13 @@
       <div class="preiszeile">
         <div><label for="basis">Preis Zustand 1 (€)</label>
           <input name="basis_z1" id="basis" inputmode="decimal"
-            value="{% if v.preis is defined %}{{ '%.2f' % v.preis.basis_z1 }}{% elif prefill %}{{ '%.2f' % preis_vorschlag.basis_z1 }}{% endif %}"></div>
+            value="{% if v.preis is defined %}{{ '%.2f' % v.preis.basis_z1 if v.preis.basis_z1 else '' }}{% elif prefill %}{{ '%.2f' % preis_vorschlag.basis_z1 }}{% endif %}"></div>
         {# a comic priced with a multiplier keeps the value it was priced with; otherwise the browser fills the field #}
         <div><label for="multiplikator">× Multiplikator</label>
-          <input name="preis_multiplikator" id="multiplikator" value="{{ ('%g' % (v.preis.multiplikator or 1))|replace('.', ',') if v.preis is defined and v.preis.quelle in cfg.multiplikator.quellen else '' }}" inputmode="decimal" autocomplete="off"
-                 title="Gilt für alle Quellen außer booklooker. Der Wert bleibt in diesem Browser gespeichert."></div>
-        <div><label for="quelle">Quelle</label>
-          <select name="preisquelle" id="quelle" title="Kein Comicguide-Eintrag? Gedruckten Katalog prüfen, Quelle „katalog“.">
-            {% set q = v.preis.quelle if v.preis is defined else (preis_vorschlag.quelle if prefill else standard) %}
-            {% for p in cfg.preisquellen %}<option {% if p == q %}selected{% endif %}>{{ p }}</option>{% endfor %}
-          </select></div>
+          <input name="preis_multiplikator" id="multiplikator" value="{{ ('%g' % (v.preis.multiplikator or 1))|replace('.', ',') if v.preis is defined and v.preis.basis_z1 and v.preis.quelle in cfg.multiplikator.quellen else '' }}" inputmode="decimal" autocomplete="off"
+                 title="Gilt nicht für den Preis der automatischen Suche, das ist schon ein Verkaufspreis. Der Wert bleibt in diesem Browser gespeichert."></div>
       </div>
-      {% if preis_vorschlag and preis_vorschlag.quelle == 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag aus Coverpreis: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong><br>{{ '%.2f' % v.coverpreis if v.coverpreis else '' }} {{ v.waehrung }} × {{ cfg.coverpreis.faktor }}, noch lieferbar{% if not prefill %}; Quelle „coverpreis“ wählen, um ihn zu übernehmen{% endif %}.</p>
+      {% if preis_vorschlag and preis_vorschlag.quelle == 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag aus Coverpreis: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong><br>{{ '%.2f' % v.coverpreis if v.coverpreis else '' }} {{ v.waehrung }} × {{ cfg.coverpreis.faktor }}, noch lieferbar.</p>
       {% elif preis_vorschlag and not treffer %}<p class="vorschlag"><strong>Vorschlag {{ preis_vorschlag.quelle }}: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong>{% if preis_vorschlag.hinweis %}<br>{{ preis_vorschlag.hinweis }}{% endif %}</p>{% endif %}
       {% if side.get('preis_suche') and not (preis_vorschlag and preis_vorschlag.quelle == 'booklooker') %}<p class="vorschlag">Automatische Preissuche: keine passenden Angebote bei Booklooker/ZVAB gefunden. Bitte über die Links suchen.</p>{% endif %}
       <label class="pruef erstauflage"><input type="checkbox" name="erstauflage" value="1"{{ ' checked' if v.erstauflage }}>
@@ -315,7 +309,7 @@
         <span class="je-heft" id="je-heft" hidden>je Heft</span>
         <div class="calc" id="preis-hinweis"></div>
         <div class="eigen"><label for="override">Eigener Endpreis (€)</label>
-          <input name="preis_override" id="override" inputmode="decimal" placeholder="optional"></div></div>
+          <input name="preis_override" id="override" inputmode="decimal" placeholder="optional" value="{{ '%.2f' % v.preis.final if v.preis is defined and v.preis.ueberschrieben else '' }}"></div></div>
       <p class="links">Nachschlagen: {% for name, url in links.items() %}<a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>{% endfor %}{% if not gesperrt %}<button type="submit" form="preissuche" class="link-knopf" title="Dauert etwa eine halbe Minute">Preis automatisch neu suchen</button>{% endif %}</p>
     </section>
 
@@ -350,9 +344,8 @@ function roundShop(value) {
 }
 const eur = x => x.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 function update() {
-  const q = document.getElementById("quelle").value;
-  document.getElementById("multiplikator").disabled = !CFG.multiplikator.quellen.includes(q);
-  trefferMarkieren(q);
+  document.getElementById("multiplikator").disabled = !CFG.multiplikator.quellen.includes(quelle());
+  trefferMarkieren();
   show();
   document.getElementById("preis-mini").textContent = document.getElementById("preis").textContent
     + (document.getElementById("je-heft").hidden ? "" : " je Heft");
@@ -370,11 +363,16 @@ function multiplikator() {  // null = not usable; the server refuses it as well
   const m = num(document.getElementById("multiplikator").value) ?? CFG.multiplikator.standard;
   return m >= CFG.multiplikator.min && m <= CFG.multiplikator.max ? m : null;
 }
-// the chosen catalog entry stays marked as long as source and price are still its own
+// the chosen catalog entry stays marked as long as the price is still its own
 const treffer = [...document.querySelectorAll("input[name=treffer]")];
-function trefferMarkieren(q) {
+// Source of the price, like app._price_source: that of the suggestion it equals, otherwise typed by hand
+function quelle() {
   const basis = num(document.getElementById("basis").value);
-  const passt = t => q === "katalog" && Number(t.dataset.z1) === basis;
+  return treffer.some(t => Number(t.dataset.z1) === basis) || CFG.vorschlag?.z1 === basis ? CFG.vorschlag.quelle : "manuell";
+}
+function trefferMarkieren() {
+  const basis = num(document.getElementById("basis").value);
+  const passt = t => Number(t.dataset.z1) === basis;
   const wahl = treffer.find(t => t.checked && passt(t)) ?? treffer.find(passt);
   for (const t of treffer) t.checked = t === wahl;
 }
@@ -389,9 +387,8 @@ function show() {
     : n > 1 ? `${n} Hefte in Zustand ${bereich}: Im Shop gibt es einen Artikel dafür, seine Menge steigt um ${n}.`
     : document.querySelector("input[name=zustand]:checked").dataset.hilfe;
   if (ov) { out.textContent = eur(Number.isInteger(ov) && ov >= CFG.rundung.mindestpreis ? ov - 0.01 : ov); calc.textContent = ""; return; }
-  if (!zs.length || !basis) { out.textContent = "?"; calc.textContent = "Zustand und Preis Z1 eingeben"; return; }
-  const q = document.getElementById("quelle").value;
-  const m = CFG.multiplikator.quellen.includes(q) ? multiplikator() : 1;
+  if (!zs.length || !basis) { out.textContent = "?"; calc.textContent = "Zustand und Preis eingeben"; return; }
+  const m = CFG.multiplikator.quellen.includes(quelle()) ? multiplikator() : 1;
   if (m === null) { out.textContent = "?"; calc.textContent = `Multiplikator: Zahl von ${CFG.multiplikator.min.toLocaleString("de-DE")} bis ${CFG.multiplikator.max} eingeben`; return; }
   const stufen = zs.map(z => CFG.zustaende[z]);
   const roh = kombiniert(stufen.map(s => s.festpreis ?? basis * m * s.faktor));
@@ -468,7 +465,7 @@ const ERKANNT = Date.parse("{{ side.get('erkannt_am', '') }}");
 let entwurf = gesperrt ? null : laden();
 if (entwurf && entwurf.am < ERKANNT) { speicher.removeItem(SCHLUESSEL); entwurf = null; }  // recognized again since then
 // a web search after the draft: its price wins over the one in the draft
-const PREISFELDER = ["basis_z1", "preisquelle", "treffer"];
+const PREISFELDER = ["basis_z1", "treffer"];
 const neuerPreis = entwurf && entwurf.am < Date.parse("{{ side.get('preis_suche') or '' }}");
 const fehlerSeite = {{ 'true' if fehler else 'false' }};
 if (entwurf && entwurf.gesendet && !fehlerSeite) {
@@ -504,9 +501,7 @@ if (!multi.value) {
 multi.addEventListener("input", () => { if (multiplikator() !== null) try { speicher?.setItem(MULTI, multi.value.trim()); } catch {} });
 
 form.addEventListener("input", () => { update(); speichern(); });
-document.getElementById("quelle").addEventListener("change", update);
 for (const t of treffer) t.addEventListener("input", () => {  // runs before the form's own "input" (update, draft)
-  document.getElementById("quelle").value = "katalog";
   document.getElementById("basis").value = t.dataset.z1;
 });
 const bildFenster = document.getElementById("katalogbild");
