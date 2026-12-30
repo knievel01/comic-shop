@@ -2,7 +2,8 @@
 # Änderung: Datei anpassen, committen, auf dem Rechner `sudo comics-update --tags apps`.
 # Herleitung und Quellen: docs/PREISFINDUNG.md
 
-# Comicguide-Zustandsskala 0–4. Faktor bezogen auf den Preis für Zustand 1.
+# Comicguide-Zustandsskala 0–4 (Werte von Roman, 30.12.2026). faktor: Anteil am Preis für Zustand 1, bei jeder Quelle.
+# festpreis: immer genau dieser Preis in Euro, ohne Multiplikator, Rundung und Mindestpreis.
 # Beschreibungen in eigenen Worten (nicht von Comicguide übernommen), werden im Review-Formular
 # und im Shop angezeigt.
 # bezeichnung und ebay_id: Zustandsname und Condition-ID von eBay (Sebastian, 23.12.2026), auch im Review und im Shop.
@@ -21,21 +22,21 @@ zustaende:
   2:
     bezeichnung: Sehr gut
     ebay_id: 4000
-    faktor: 0.4
+    faktor: 0.75
     hilfe: Deutliche Lesespuren, leichte Knicke oder Rückenbruch, kleine Flecken. Vollständig.
   3:
     bezeichnung: Gut
     ebay_id: 5000
-    faktor: 0.2
+    faktor: 0.5
     hilfe: Stärkere Mängel wie Risse, Stempel, Verfärbung, lose Klammern. Vollständig.
   4:
     bezeichnung: Akzeptabel
     ebay_id: 6000
-    faktor: 0.1
+    festpreis: 1.00
     hilfe: Starke Schäden, aber noch lesbar und vollständig. Unvollständige Hefte nicht über den Shop.
 
 # Sammelposten (ADR-0012): mehrere gleiche Hefte als ein Artikel mit Menge > 1 und Zustandsbereich (z. B. 1–3).
-# Preisfaktor aus den Faktoren aller Zustände im Bereich: mittelwert | schlechtester | bester
+# Preis je Heft aus den Preisen aller Zustände im Bereich: mittelwert | schlechtester | bester
 sammelposten:
   preisregel: mittelwert
   max_anzahl: 999
@@ -51,7 +52,7 @@ coverpreis:
 rundung:
   endungen: [0.50, 0.99]
   modus: naechste        # naechste | aufrunden
-  mindestpreis: 2.00
+  mindestpreis: 2.00     # ab hier wird auch ein glatter eigener Endpreis um einen Cent gesenkt (18 -> 17,99)
 
 # KI-Erkennung: ab dieser Gesamtsicherheit "sicher", darunter "Nachkontrolle"
 konfidenz_schwelle: 0.80

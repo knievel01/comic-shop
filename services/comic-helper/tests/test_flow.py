@@ -286,7 +286,7 @@ def test_full_lifecycle(env):
     r = c.post(f"/review/{cid}", data=review_form(), follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/review/?fertig=1"
     side = env.store.read_json(f"eingang/{cid}.json")
-    assert side["entscheidung"]["preis"]["final"] == 3.99   # 10 x 0.4 = 4.00 -> 3.99
+    assert side["entscheidung"]["preis"]["final"] == 7.5   # 10 x 0.75
     assert side["entscheidung"]["korrigiert"] is False
     # the webhook takes a fresh confirmation to Shopify; the 15-minute poll must not run it a second time
     assert c.get("/api/scans/confirmed", headers=H).json()["ids"] == []
@@ -310,7 +310,7 @@ def test_full_lifecycle(env):
     assert sku == "cmx-11000" and r["created"] and not r["zusammengefuehrt"]   # the shop's running number, ADR-0012
     assert c.post(f"/api/scans/{cid}/shopify", headers=H).json()["created"] is False
     product = env.shop.products["asterix-12-ehapa-z2"]
-    assert [(v["sku"], v["price"], v["qty"]) for v in product["variants"]] == [(sku, "3.99", 1)]
+    assert [(v["sku"], v["price"], v["qty"]) for v in product["variants"]] == [(sku, "7.50", 1)]
     assert [o["name"] for o in product["variants"][0]["selectedOptions"]] == ["Zustand"]      # no Exemplar option any more
     assert list(env.shop.lagerpositionen.values()) == ["Regal1/Fach2"] and env.shop.calls.count("lagerpositionSet") == 1
 
@@ -319,7 +319,7 @@ def test_full_lifecycle(env):
     assert r["status"] == "aktiv"
     head = env.s3.head_object(Bucket=BUCKET, Key=f"aktiv/{cid}.pdf")
     meta = storage.decode_metadata(head["Metadata"])
-    assert meta["titel"] == "Asterix" and meta["zustand"] == "2" and meta["preis-final"] == "3.99"
+    assert meta["titel"] == "Asterix" and meta["zustand"] == "2" and meta["preis-final"] == "7.50"
     assert meta["preis-quelle"] == "comicguide" and meta["sku"] == sku and meta["shopify-variant-id"]
     assert meta["exemplar-id"] == cid and meta["ki-konfidenz"] == "0.95"
     assert meta["kurz-id"] == storage.short_id(cid) and meta["lagerposition"] == "Regal1/Fach2"
@@ -328,7 +328,7 @@ def test_full_lifecycle(env):
     page = c.get("/review/").text
     assert 'id="status-aktiv"' in page and "Zuletzt in den Shop" in page and 'class="fall panel im-shop"' in page
     assert f'/review/bild/{cid}/1' in page and f'href="/review/{cid}"' not in page
-    assert "Zustand 2 · 3,99 €" in page and "Offene Comics (0)" in page
+    assert "Zustand 2 · 7,50 €" in page and "Offene Comics (0)" in page
     assert f'href="https://test.myshopify.com/admin/products/{product["id"].rsplit("/", 1)[1]}" target="_blank"' in page
 
 
@@ -363,10 +363,10 @@ def test_same_condition_adds_to_the_quantity_of_one_variant(env):
 
 def test_merging_keeps_the_price_and_notes_a_different_one(env):
     _confirm_and_shop(env)
-    cid, second = _confirm_and_shop(env, basis_z1="20,00")             # would be 11.99
-    assert env.shop.products["asterix-12-ehapa-z2"]["variants"][0]["price"] == "3.99"
-    assert second["preis_abweichend"] == "3.99"
-    assert env.store.read_json(f"eingang/{cid}.json")["shopify"]["preis_abweichend"] == "3.99"
+    cid, second = _confirm_and_shop(env, basis_z1="20,00")             # would be 14.99
+    assert env.shop.products["asterix-12-ehapa-z2"]["variants"][0]["price"] == "7.50"
+    assert second["preis_abweichend"] == "7.50"
+    assert env.store.read_json(f"eingang/{cid}.json")["shopify"]["preis_abweichend"] == "7.50"
 
 
 def test_each_condition_is_its_own_product(env):
@@ -415,7 +415,7 @@ def test_product_left_unfinished_by_a_crash_is_completed(env):
     assert "Shopify" in r["detail"] and env.shop.products["asterix-12-ehapa-z2"]["variants"][0]["sku"] is None
     r = env.client.post(f"/api/scans/{cid}/shopify", headers=H).json()
     (variant,) = env.shop.products["asterix-12-ehapa-z2"]["variants"]
-    assert (variant["sku"], variant["price"], variant["qty"]) == (r["sku"], "3.99", 3) and r["created"]
+    assert (variant["sku"], variant["price"], variant["qty"]) == (r["sku"], "7.50", 3) and r["created"]
     assert env.shop.calls.count("productCreate") == 1
 
 
@@ -472,6 +472,8 @@ def test_long_title_loses_the_publisher_first(env):
     assert titel("Bei den Olympischen Spielen") == "Asterix 12 – Bei den Olympischen Spielen (Ehapa)"
     assert titel("Wort " * 12 + "Ende") == "Asterix 12 – " + "Wort " * 12 + "Ende"      # 77 characters without "(Ehapa)"
     assert titel("Wort " * 30) == ("Asterix 12 – " + "Wort " * 13).strip()
+    lang = artikel_felder(ASTERIX | {"untertitel": "Wort " * 30, "erstauflage": True}, [2], env.cfg)["title"]
+    assert lang.endswith("Wort – Erstauflage") and len(lang) <= 80   # the note is never cut off
     assert artikel_handle(ASTERIX | {"titel": "Wort " * 20}, [1, 2, 3]) == "wort-" * 20 + "12-ehapa-z1-3"
 
 
@@ -637,6 +639,17 @@ def test_review_validation_and_override(env):
     assert r.status_code == 303
     d = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]
     assert d["preis"]["final"] == 7.5 and d["preis"]["ueberschrieben"] and d["korrigiert"] is True
+
+
+def test_a_whole_own_price_becomes_x_99(env):
+    c, cid = env.client, str(uuid.uuid4())
+    upload_scan(env.s3, cid)
+    c.post("/api/scans/claim", headers=H)
+    c.post(f"/api/scans/{cid}/recognize", headers=H)
+    for unsinn in ("nan", "inf"):
+        assert "Preis+bitte" in c.post(f"/review/{cid}", data=review_form(preis_override=unsinn), follow_redirects=False).headers["location"]
+    c.post(f"/review/{cid}", data=review_form(preis_override="18"))
+    assert env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]["final"] == 17.99
 
 
 def test_wrong_page_count_goes_to_error_path(env):
@@ -917,18 +930,18 @@ def test_lot_from_upload_to_shopify(env, monkeypatch):
     assert env.store.get_tags(f"eingang/{cid}.pdf")["anzahl"] == "20"   # survives the status change
     assert 'name="anzahl" id="anzahl" min="1" max="999" value="20"' in c.get(f"/review/{cid}").text
 
-    # 1 and 3 chosen: the range is filled in, price factor = mean of 1.0, 0.4, 0.2
+    # 1 and 3 chosen: the range is filled in, price factor = mean of 1.0, 0.75, 0.5
     r = c.post(f"/review/{cid}", data=review_form(zustand=["1", "3"], anzahl="20"), follow_redirects=False)
     assert r.status_code == 303 and "fehler" not in r.headers["location"]
     d = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]
     assert (d["zustand"], d["zustaende"], d["anzahl"]) == ("1-3", [1, 2, 3], 20)
-    assert d["preis"]["faktor"] == 0.5333 and d["preis"]["final"] == 5.5   # 10 x 0.5333 = 5.33
+    assert d["preis"]["faktor"] == 0.75 and d["preis"]["final"] == 7.5
 
     sku = c.post(f"/api/scans/{cid}/shopify", headers=H).json()["sku"]
     assert sku == "cmx-11000"
     product = env.shop.products["asterix-12-ehapa-z1-3"]
     variant = product["variants"][0]
-    assert variant["qty"] == 20 and variant["price"] == "5.50"
+    assert variant["qty"] == 20 and variant["price"] == "7.50"
     assert {"name": "Zustand", "value": "Sammelposten · Zustand 1–3"} in variant["selectedOptions"]
     desc = product["input"]["descriptionHtml"]
     assert "Sammelposten:</strong> Von diesem Heft haben wir mehrere Exemplare." in desc
@@ -936,7 +949,7 @@ def test_lot_from_upload_to_shopify(env, monkeypatch):
 
     meta = c.post(f"/api/scans/{cid}/finalize", headers=H).json()["metadata"]
     assert (meta["zustand"], meta["anzahl"]) == ("1-3", 20)
-    assert "20× · Zustand 1–3 · 5,50 €" in c.get("/review/").text
+    assert "20× · Zustand 1–3 · 7,50 €" in c.get("/review/").text
 
 
 def test_several_conditions_need_a_lot(env):
@@ -1339,37 +1352,6 @@ def test_all_catalog_hits_are_offered_as_a_choice(env):
     assert 'data-z1="8.00"' in page and 'data-z1="30.00"' in page and "S. 124" in page
 
 
-def test_first_edition_changes_the_catalog_suggestion(env):
-    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8, titel="2. Aufl."),
-                                               e("ASTERIX", 12, 12, z1=30, titel="1. Aufl.")))
-    c = env.client
-    page = c.get(f"/review/{cid}").text
-    assert '<option value="" selected>unklar</option>' in page and page.index('data-z1="8.00"') < page.index('data-z1="30.00"')
-    r = c.post(f"/review/{cid}/erstausgabe", data={"erstausgabe": "ja"})  # the page itself comes back, the form takes the hits from it
-    assert r.status_code == 200 and '<option value="ja" selected>Ja</option>' in r.text
-    assert r.text.index('data-z1="30.00"') < r.text.index('data-z1="8.00"')
-    assert env.store.read_json(f"eingang/{cid}.json")["preis_vorschlag"]["basis_z1"] == 30.0
-    assert 'data-z1="8.00"' in c.post(f"/review/{cid}/erstausgabe", data={"erstausgabe": "nein"}).text
-    assert env.store.read_json(f"eingang/{cid}.json")["preis_vorschlag"]["basis_z1"] == 8.0
-    assert c.post(f"/review/{cid}/erstausgabe", data={"erstausgabe": "vielleicht"}).status_code == 422
-    # the decision keeps the answer, and a confirmed comic cannot be changed any more
-    assert c.post(f"/review/{cid}", data=review_form(erstausgabe="ja"), follow_redirects=False).status_code == 303
-    assert env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["erstausgabe"] == "ja"
-    assert '<option value="ja" selected>Ja</option>' in c.get(f"/review/{cid}").text
-    assert c.post(f"/review/{cid}/erstausgabe", data={"erstausgabe": "nein"}).status_code == 409
-
-
-def test_first_edition_keeps_a_web_search_result_and_goes_into_the_next_search(env):
-    env.claude.offers = [(10.0, "https://www.booklooker.de/a"), (12.0, "https://www.zvab.com/b")]
-    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8)))
-    c = env.client
-    c.post(f"/review/{cid}/preis-suchen")
-    c.post(f"/review/{cid}/erstausgabe", data={"erstausgabe": "ja"})
-    assert env.store.read_json(f"eingang/{cid}.json")["preis_vorschlag"]["quelle"] == "booklooker"
-    c.post(f"/review/{cid}/preis-suchen")
-    assert "nennt ausdrücklich die Erstausgabe" in env.claude.search_calls[-1]["messages"][0]["content"]
-
-
 def test_catalog_passage_as_picture(env):
     cid, side = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8, seite=123),
                                                   e("ASTERIX", 12, 12, z1=30, z2=9, seite=124, titel="VC")))
@@ -1429,24 +1411,66 @@ def test_catalog_error_keeps_recognition(env):            # Review Focus 4
     assert side["preis_vorschlag"] is None or side["preis_vorschlag"]["quelle"] != "katalog"
 
 
-def test_confirming_a_catalog_price_takes_the_catalog_price_of_the_condition(env):
+def test_the_catalogs_own_prices_for_conditions_2_and_3_do_not_count(env):
     cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=18, z2=6, z3=3, seite=123)))
+    env.client.post(f"/review/{cid}", data=review_form(basis_z1="18,00", zustand="2", preisquelle="katalog"))
+    assert env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]["final"] == 13.5  # 18 x 75 %
+
+
+ERST_SATZ = "Bei dem Angebot handelt es sich um eine Erstauflage."
+
+
+def _asterix_with_first_edition(env):
+    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8), e("ASTERIX", 12, z1=35, titel="1. Aufl., 3,80 DM")))
+    return cid
+
+
+def test_a_first_edition_is_marked_in_the_form(env):
+    page = env.client.get(f"/review/{_asterix_with_first_edition(env)}").text
+    assert page.count('class="stufe erst"') == 1 and "erstausgabe" not in page
+    assert page.index('data-z1="8.00"') < page.index('class="stufe erst"') < page.index('data-z1="35.00"')
+    assert ERST_SATZ in page.split('id="erst-satz"')[1].split("</p>")[0]
+
+
+@pytest.mark.parametrize("others", [(), (e("ASTERIX", 12, z1=60, titel="VC"),)])
+def test_a_first_edition_as_cheapest_hit_leaves_the_price_empty(env, others):
+    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 12, z1=35, titel="1. Aufl."), *others))
     page = env.client.get(f"/review/{cid}").text
-    assert 'name="katalog_z2" id="katalog-z2" value="6.00"' in page
-    form = review_form(basis_z1="18,00", zustand="2", preisquelle="katalog", katalog_z1="18.00", katalog_z2="6.00",
-                       katalog_z3="3.00")
-    assert env.client.post(f"/review/{cid}", data=form, follow_redirects=False).status_code == 303
-    price = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
-    assert (price["final"], price["katalog"]) == (5.99, {"1": 18.0, "2": 6.0, "3": 3.0})
+    assert 'value=""' in page.split('id="basis"')[1].split(">")[0]
+    assert "<option selected>katalog</option>" not in page and "nur anklicken, wenn" in page
 
 
-def test_a_hand_changed_z1_drops_the_catalog_condition_prices(env):
-    cid, _ = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=18, z2=6, z3=3, seite=123)))
-    form = review_form(basis_z1="20,00", zustand="2", preisquelle="katalog", katalog_z1="18.00", katalog_z2="6.00",
-                       katalog_z3="3.00")
-    env.client.post(f"/review/{cid}", data=form)
-    price = env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["preis"]
-    assert price["final"] == 7.99 and "katalog" not in price  # 20 x 0.4 = 8.00
+def test_choosing_a_first_edition_makes_its_own_article(env):
+    c, wahl = env.client, dict(basis_z1="35.00", preisquelle="katalog", treffer="1")
+    cid = _asterix_with_first_edition(env)
+    c.post(f"/review/{cid}", data=review_form(**wahl))
+    assert env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["erstauflage"] is True
+    assert " checked" in c.get(f"/review/{cid}").text.split('class="stufe erst"')[1].split(">")[1]
+    c.post(f"/api/scans/{cid}/shopify", headers=H)
+    first = env.shop.products["asterix-12-ehapa-erstauflage-z2"]["input"]
+    assert first["title"].endswith(" – Erstauflage") and first["descriptionHtml"].startswith(f"<p>{ERST_SATZ}</p>")
+
+    normal = _asterix_with_first_edition(env)
+    c.post(f"/review/{normal}", data=review_form(basis_z1="8.00", preisquelle="katalog", treffer="0"))
+    c.post(f"/api/scans/{normal}/shopify", headers=H)
+    product = env.shop.products["asterix-12-ehapa-z2"]["input"]
+    assert "rstauflage" not in product["title"] + product["descriptionHtml"] and len(env.shop.products) == 2
+
+
+@pytest.mark.parametrize("wahl", [dict(basis_z1="36", preisquelle="katalog", treffer="1"),   # price changed by hand
+                                  dict(basis_z1="35", preisquelle="booklooker", treffer="1"),
+                                  dict(basis_z1="35", preisquelle="katalog"),                 # typed, not chosen
+                                  dict(basis_z1="35", preisquelle="katalog", treffer="9"),
+                                  dict(basis_z1="35", preisquelle="katalog", treffer="x")])
+def test_only_the_chosen_catalog_entry_makes_it_a_first_edition(env, wahl):
+    cid = _asterix_with_first_edition(env)
+    env.client.post(f"/review/{cid}", data=review_form(**wahl))
+    assert env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["erstauflage"] is False
+
+
+def test_condition_tiles_show_their_percentage(env):
+    page = env.client.get(f"/review/{_asterix_with_first_edition(env)}").text
+    assert re.findall(r'class="prozent">([^<]+)<', page) == ["150 %", "100 %", "75 %", "50 %", "1 €"]
 
 
 # --- eBay details in recognition and review (ADR-0010, ADR-0012) ---------------------------------
@@ -1523,11 +1547,11 @@ def test_fremdsprachiges_heft_bekommt_kein_ursprungsland(env):
 
 
 # --- price multiplier (ADR-0011) ----------------------------------------------
-KATALOG_FORM = dict(basis_z1="18,00", preisquelle="katalog", katalog_z1="18.00", katalog_z2="6.00", katalog_z3="3.00")
+KATALOG_FORM = dict(basis_z1="18,00", preisquelle="katalog")
 
 
 @pytest.mark.parametrize("eingabe,final,gespeichert", [
-    (None, 5.99, 1.0), ("", 5.99, 1.0), ("1,5", 8.99, 1.5), ("1.5", 8.99, 1.5), ("10", 59.99, 10.0)])
+    (None, 13.5, 1.0), ("", 13.5, 1.0), ("1,5", 20.5, 1.5), ("1.5", 20.5, 1.5), ("10", 134.99, 10.0)])
 def test_multiplikator_im_review(env, eingabe, final, gespeichert):
     cid = erkannt(env)
     felder = {} if eingabe is None else {"preis_multiplikator": eingabe}

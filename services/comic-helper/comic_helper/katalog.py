@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 ARTICLE = re.compile(r"^(der|die|das|ein|eine|the|le|la|les|el|il) ")
 SERIES_TTL_S = 24 * 3600
 MAX_RANGE = 2000  # longer printed ranges are treated as misread
-COLUMNS = "ausgabe, seite, abschnitt, serie, serie_key, reihe, verlag, jahrgang, nr, nr_text, titel, z1, z2, z3, pruefung"
+COLUMNS = "ausgabe, seite, abschnitt, serie, serie_key, reihe, verlag, format, jahrgang, nr, nr_text, titel, z1, z2, z3, pruefung"
 
 
 def series_key(text: str) -> str:
@@ -147,11 +147,11 @@ def expand_issues(nr_text: str | None, nr_von: int | None, nr_bis: int | None,
 FIRST = re.compile(r"\b1\.(?:\s*(?:[/+–-]|und)\s*\d+\.)?\s*Aufl|\bErst(?:aufl|ausg)", re.I)
 LATER = re.compile(r"\b(?:[2-9]|\d{2,})\.,?\s*(?:[^\W\d]+\.?\s+)?Aufl|\bh(?:ö|oe)h(?:\.|ere)\s*Aufl|\bspätere\s+Aufl"
                    r"|\b(?:Zweit|Neu|Nach)(?:aufl|ausg)|\bNachdr|\bNd\b|Reprint|Faksimile", re.I)
-FROM_TO = re.compile(r"Aufl\w*\.?\s+(ab|bis)\s+Bd\.\s*(\d+)", re.I)
 
 
-def is_first_edition(x: dict) -> bool | None:
-    """What the printed line says about issue `nr`: first edition, later printing, or None (nothing, or both)."""
+def is_first_edition(x: dict) -> bool:
+    """The printed line calls issue `nr` a first edition. The heading above it counts too, it is in `format`:
+    "Hardcover (1. Auflage)" is "HC, 1. Aufl."."""
     nr, nr_text, titel = x["nr"], x["nr_text"] or "", x["titel"] or ""
     parts = re.split(r",\s*(?![^()]*\))", nr_text)
     if nr is not None and len(parts) > 1:  # "1-4 (2. Aufl.), 5-88": the note belongs to the numbers in front of it
@@ -160,16 +160,8 @@ def is_first_edition(x: dict) -> bool | None:
         # the only note at the end of an ascending list covers all of it: "31, 33, 36 (1. Aufl.)"
         if [p for p in parts if COMMENT.search(p)] != parts[-1:] or flat != sorted(flat):
             nr_text = " ".join(p for p, ns in zip(parts, numbers) if nr in ns)
-    if nr is not None and (m := FROM_TO.search(titel)) and (nr < int(m[2]) if m[1].lower() == "ab" else nr > int(m[2])):
-        titel = ""
-    text = " | ".join((nr_text, titel, x["reihe"] or ""))
-    first, later = bool(FIRST.search(text)), bool(LATER.search(text))
-    return None if first == later else first
-
-
-def _wanted_edition(proposal: dict) -> bool | None:
-    """The reviewer's answer to "Erstausgabe"; None = not answered."""
-    return {"ja": True, "nein": False}.get(proposal.get("erstausgabe"))
+    text = " | ".join((nr_text, titel, x["reihe"] or "", x.get("format") or ""))
+    return bool(FIRST.search(text)) and not LATER.search(text)
 
 
 def _numbered(entry: dict) -> bool:
@@ -249,12 +241,6 @@ def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
             return 0.5
         return 1.0 if sub and _ratio(sub, series_key(x["reihe"])) >= SUB_SERIES_MIN else 0.0
 
-    wanted = _wanted_edition(proposal)
-
-    def edition(x: dict) -> int:  # the wanted edition, then lines that name none, then the other edition
-        found = is_first_edition(x) if wanted is not None else None
-        return 1 if found is None else 0 if found is wanted else 2
-
     def publisher(x: dict) -> float:  # the publisher may also be the note of the series: "SIGURD (Hethke)"
         texts = [series_key(t) for t in (x["verlag"], " ".join(NOTE.findall(x["serie"] or ""))) if t]
         names = {verlag, " ".join(PUBLISHER_WORDS.sub(" ", verlag).split())} - {""}
@@ -266,8 +252,8 @@ def matches(proposal: dict, catalog, cfg: dict) -> list[dict]:
                                 -sub_series(x),
                                 not (x["jahrgang"] is not None and x["jahrgang"] == jahr),
                                 -publisher(x) if verlag else 0,
-                                edition(x),
                                 float(x["z1"]),  # several printings/variants: the cheapest, the range goes into the hint
+                                is_first_edition(x),
                                 x["seite"]))
     return entries
 
@@ -299,13 +285,7 @@ def suggest(proposal: dict, cfg: dict, catalog) -> dict | None:
     hint = _describe(best)
     variant = lambda x: (x["serie_key"], x["nr"], x["reihe"], x["jahrgang"])  # noqa: E731
     same = [x for x in found if variant(x) == variant(best)]
-    if (wanted := _wanted_edition(proposal)) is not None:
-        edition = is_first_edition(best)
-        same = [x for x in same if is_first_edition(x) is edition]
-        if edition is None:
-            hint += " – die Auflage nennt der Katalog hier nicht, bitte prüfen"
-        elif edition is not wanted:
-            hint += " – im Katalog steht nur die andere Auflage, bitte prüfen"
+    rest += [x for x in same if is_first_edition(x) and all(x is not y for y in found[:SHOWN])][:SHOWN]  # behind many reprints
     if best["nr"] is not None and len({float(x["z1"]) for x in same}) > 1:
         hint += (f" – {len(same)} Einträge für Nr. {best['nr']}: {_euro(min(x['z1'] for x in same))}–"
                  f"{_euro(max(x['z1'] for x in same))} €, bitte Auflage/Variante prüfen")
@@ -313,18 +293,13 @@ def suggest(proposal: dict, cfg: dict, catalog) -> dict | None:
     if rest:
         notiz += "\nWeitere Treffer: " + "; ".join(f"{_describe(x)} = {float(x['z1']):.2f} €" for x in rest)
     return {"basis_z1": float(best["z1"]), "quelle": "katalog", "hinweis": hint, "notiz": notiz,
-            "zustandspreise": _condition_prices(best), "fundstelle": _place(best),
-            "alternativen": [{"basis_z1": float(x["z1"]), "hinweis": _describe(x), "zustandspreise": _condition_prices(x),
+            "erstauflage": is_first_edition(best), "fundstelle": _place(best),
+            "alternativen": [{"basis_z1": float(x["z1"]), "hinweis": _describe(x), "erstauflage": is_first_edition(x),
                               "fundstelle": _place(x)}
                              for x in rest]}
-
-
-def _condition_prices(x: dict) -> dict[str, float]:
-    """The catalog's own prices per condition; they are final prices."""
-    return {str(z): float(x[f"z{z}"]) for z in (1, 2, 3) if x.get(f"z{z}") is not None}
 
 
 def _place(x: dict) -> dict:
     """Where the entry is printed, for its picture in the review (katalogbild)."""
     return {"ausgabe": x["ausgabe"], "seite": x["seite"], "serie": x["serie"], "nr_text": x["nr_text"], "titel": x["titel"],
-            "preise": list(_condition_prices(x).values())}
+            "preise": [float(x[z]) for z in ("z1", "z2", "z3") if x.get(z) is not None]}

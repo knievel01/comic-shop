@@ -66,6 +66,8 @@ def product_title(titel: str, ausgabe: str, untertitel: str, verlag: str) -> str
 def artikel_handle(d: dict, zustaende: Sequence[int]) -> str:
     """Handle of the product for this comic in this condition; it is what finds the product again."""
     base = product_handle(d["titel"], d.get("ausgabe", ""), d.get("verlag", ""))
+    if d.get("erstauflage"):  # never counted into the article of the normal edition, nor the other way round
+        base += "-erstauflage"
     return f"{base}-z{pricing.condition_key(zustaende)}"
 
 
@@ -73,9 +75,10 @@ def artikel_felder(d: dict, zustaende: Sequence[int], cfg: dict) -> dict:
     """Title (within eBay's limit: the publisher goes first) and ebay.* metafields of a product."""
     limit = cfg["ebay"]["max_zeichen"]["titel"]
     parts = (d["titel"], d.get("ausgabe", ""), d.get("untertitel", ""))
-    title = product_title(*parts, d.get("verlag", ""))
+    end = " – Erstauflage" if d.get("erstauflage") else ""
+    title = product_title(*parts, d.get("verlag", "")) + end
     if len(title) > limit:
-        title = ebay.kuerzen(product_title(*parts, ""), limit)
+        title = ebay.kuerzen(product_title(*parts, ""), limit - len(end)) + end
     try:
         return {"title": title, "metafields": ebay.metafelder(d, zustaende, cfg)}
     except ValueError as e:
@@ -124,6 +127,9 @@ BILDER_TEXT = ("Die Bilder sind eigene Fotos eines Hefts aus unserem Bestand, ke
                "Haben wir davon mehrere Exemplare, kann Ihres leicht abweichen.")
 
 
+ERSTAUFLAGE_TEXT = "Bei dem Angebot handelt es sich um eine Erstauflage."
+
+
 def description_html(proposal: dict, cfg: dict) -> str:
     rows = [
         ("Verlag", proposal.get("verlag")),
@@ -138,7 +144,8 @@ def description_html(proposal: dict, cfg: dict) -> str:
         for z, v in sorted(cfg["zustaende"].items())
     )
     return (
-        f"<ul>{info}</ul>"
+        (f"<p>{ERSTAUFLAGE_TEXT}</p>" if proposal.get("erstauflage") else "")
+        + f"<ul>{info}</ul>"
         f"<p>{BILDER_TEXT}</p>"
         f"<p><strong>Unsere Zustandsstufen</strong></p><ul>{zust}</ul>"
     )

@@ -2,12 +2,11 @@
 
     base (condition 1) = Comicguide price Z1, Booklooker offer (PoC, ADR-0011),
                          or cover price x 2/3 for titles still in print
-    price              = base x condition factor, rounded to shop price endings
-    catalog hit        = the printed catalog's own price for the condition (Z1-Z3); conditions it does not print via the factor ratio
+    price              = base x condition factor, rounded to shop price endings; condition 4 has a fixed price
     multiplier         = set by the reviewer, raises prices of the sources in config multiplikator.quellen, before rounding
 
 Lots (ADR-0012): several identical copies sold as one variant with a condition range, e.g. 1-3. The
-factor is combined from the factors of all conditions in the range (config sammelposten.preisregel).
+price is combined from the prices of all conditions in the range (config sammelposten.preisregel).
 
 The review UI repeats this formula in JavaScript for the live preview; this module is
 authoritative and recalculates on submit. Keep both in sync (tests/test_pricing.py).
@@ -57,6 +56,12 @@ def round_shop_price(value: float, cfg: dict) -> float:
     return _money(best)
 
 
+def own_price(value: float, cfg: dict) -> float:
+    """The reviewer's own price; a whole amount loses a cent (18 -> 17.99), anything else stays as typed."""
+    whole = value % 1 == 0 and value >= float(cfg["rundung"]["mindestpreis"])
+    return _money(value - 0.01 if whole else value)
+
+
 def base_from_cover_price(cover_price: float, cfg: dict) -> float:
     return _money(cover_price * float(cfg["coverpreis"]["faktor"]))
 
@@ -92,47 +97,25 @@ def _combine(values: list[float], cfg: dict) -> float:
     raise ValueError(f"unknown sammelposten.preisregel {rule!r}")
 
 
-def combined_factor(zustaende: Sequence[int], cfg: dict) -> float:
-    return _combine([float(cfg["zustaende"][z]["faktor"]) for z in zustaende], cfg)
-
-
-def catalog_price(zustand: int, katalog: dict[int, float], cfg: dict) -> float:
-    """Price of a condition from the printed catalog (columns Z1-Z3). A condition it does not print (0, 4, an empty
-    column) comes from the nearest printed one via the ratio of the condition factors."""
-    if zustand in katalog:
-        return katalog[zustand]
-    nearest = min(katalog, key=lambda c: (abs(c - zustand), c))
-    f = lambda z: float(cfg["zustaende"][z]["faktor"])  # noqa: E731
-    return katalog[nearest] * f(zustand) / f(nearest)
-
-
-def calculate(basis_z1: float, zustand: int | Sequence[int], quelle: str, cfg: dict,
-              katalog: dict[int, float] | None = None, multiplikator: float = 1.0) -> PriceResult:
-    """katalog: the catalog's own prices per condition ({1: z1, 2: z2, 3: z3}); with them the price of the chosen
-    condition is taken from the catalog instead of Z1 x condition factor.
-    multiplikator: only for the sources in multiplikator.quellen, otherwise ignored and returned as 1.0."""
+def calculate(basis_z1: float, zustand: int | Sequence[int], quelle: str, cfg: dict, multiplikator: float = 1.0) -> PriceResult:
+    """multiplikator: only for the sources in multiplikator.quellen, otherwise ignored and returned as 1.0."""
     if quelle not in cfg["preisquellen"]:
         raise ValueError(f"unknown price source {quelle!r}")
     zustaende = condition_range([zustand] if isinstance(zustand, int) else zustand, cfg)
     if basis_z1 <= 0:
         raise ValueError("base price must be positive")
-    katalog = {z: float(p) for z, p in (katalog or {}).items() if p} if quelle == "katalog" else {}
-    if katalog:
-        price = _combine([catalog_price(z, katalog, cfg) for z in zustaende], cfg)
-        faktor = round(price / basis_z1, 4)
-    else:
-        price = basis_z1 * combined_factor(zustaende, cfg)
-        faktor = combined_factor(zustaende, cfg)
     if quelle not in cfg["multiplikator"]["quellen"]:
         multiplikator = 1.0
-    roh = price * multiplikator
+    stufen = [cfg["zustaende"][z] for z in zustaende]
+    basis = basis_z1 * multiplikator
+    roh = _combine([float(s["festpreis"]) if "festpreis" in s else basis * float(s["faktor"]) for s in stufen], cfg)
     return PriceResult(
         basis_z1=_money(basis_z1),
         quelle=quelle,
         zustand=zustaende[0] if len(zustaende) == 1 else zustaende,
-        faktor=faktor,
+        faktor=round(roh / basis, 4),
         roh=_money(roh),
-        final=round_shop_price(roh, cfg),
+        final=_money(roh) if all("festpreis" in s for s in stufen) else round_shop_price(roh, cfg),
         multiplikator=multiplikator,
     )
 

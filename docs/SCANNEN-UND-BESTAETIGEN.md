@@ -78,20 +78,20 @@ Pro Comic:
    wird eins gescannt und die Stückzahl eingetragen (falls sie beim Hochladen noch nicht angegeben wurde). Gibt es das Heft
    in diesem Zustand im Shop schon, wird dessen Menge hochgezählt; Preis und Bilder des Artikels bleiben, eine andere
    Lagerposition wird angehängt.
-   **Erstausgabe**: Ja oder Nein wählen, wenn du es am Heft erkennst (meist im Impressum). Der Preiskatalog wird sofort neu
-   durchsucht und der passende Treffer gewählt. „Unklar“ schlägt wie bisher den günstigsten Eintrag vor.
-   **Zustand** 0–4 wählen. Die Beschreibung steht unter jeder Stufe. Im Zweifel die schlechtere Stufe.
+   **Zustand** 0–4 wählen. Auf jeder Kachel steht klein, wie viel vom Preis für Zustand 1 gilt; Zustand 4 kostet immer 1 €. Im Zweifel die schlechtere Stufe.
    Nur wenn ein Stapel **mehrere Zustände** hat (Sammelposten), den besten und den schlechtesten anklicken, z. B. 1 und 3:
    Im Shop steht dann „Sammelposten · Zustand 1–3“. Kein Heft darf schlechter sein als die schlechteste Stufe.
 3. **Preis Zustand 1**:
    - Oben stehen die Treffer aus dem Preiskatalog, der gelbe ist gewählt. Passt eine andere Auflage besser, die Zeile
-     anklicken. **Ansehen** zeigt die Stelle im gedruckten Katalog; findet der Dienst die Zeile nicht, die ganze Seite.
+     anklicken. **Rot mit „1. Auflage“** nur wählen, wenn das Heft wirklich eine ist (meist im Impressum): Dann steht es in der
+     Beschreibung, und das Heft bekommt einen eigenen Artikel. Ist kein Treffer rot, nennt der Katalog die Auflage nicht. **Ansehen** zeigt die Stelle im gedruckten Katalog; findet der Dienst die Zeile nicht, die ganze Seite.
    - Sonst auf **Comicguide** klicken, den Preis für **Zustand 1** ablesen und eintragen.
      ZVAB/Booklooker nur zum Vergleichen.
    - Nicht bei Comicguide? Im gedruckten Katalog nachsehen, Quelle **„katalog“** wählen.
    - Sind die Preise zu niedrig, den **Multiplikator** erhöhen, z. B. 1,5. Er wirkt bei allen
      Quellen außer „booklooker“ und bleibt in diesem Browser für alle weiteren Comics gespeichert, bis du ihn änderst.
-4. Der Endpreis wird groß angezeigt. Nur einen **eigenen Endpreis** eintragen, wenn Sepp es so will.
+4. Der Endpreis wird groß angezeigt. Nur einen **eigenen Endpreis** eintragen, wenn Sepp es so will. Aus glatten Beträgen wird
+   automatisch ein Preis mit ,99 (18 → 17,99 €).
 5. **Inhaltstext prüfen** (Abschnitt „Inhalt“, nur wenn eingeschaltet): Passt der Text zum Heft? Er soll kurz sein und nichts
    verraten. Steht dort „aus Modellwissen, bitte prüfen“, muss **„Text geprüft“** angekreuzt werden, sonst lässt sich das
    Formular nicht bestätigen. Im Zweifel den Text löschen: leer ist erlaubt und besser als falsch. Mit **„Inhalt neu

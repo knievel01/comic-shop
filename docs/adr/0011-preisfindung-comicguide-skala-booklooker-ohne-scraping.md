@@ -9,7 +9,8 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
 `robots.txt` sperrt Programme. Ohne automatische Quelle bliebe pro Comic Handarbeit.
 
 ## Entscheidung
-- **Skala:** Comicguide-Zustand 0–4 (ganze Stufen), Faktoren 1,5 / 1,0 / 0,4 / 0,2 / 0,1 zu Zustand 1.
+- **Skala:** Comicguide-Zustand 0–4 (ganze Stufen), 150 % / 100 % / 75 % / 50 % vom Preis für Zustand 1, Zustand 4
+  immer 1 € (Roman, 30.12.2026; vorher 40 / 20 / 10 % und eigene Katalogpreise je Zustand). Das gilt für jede Quelle.
   Die Namen der Stufen sind die von eBay (Neu, Neuwertig, Sehr gut, Gut, Akzeptabel; Roman, 23.12.2026), damit Shop und
   eBay gleich heißen. Die KI benotet nur nach Ziffer und Beschreibung, ohne diese Namen.
   Preis = Basis Z1 × Zustandsfaktor, gerundet auf ,50/,99, Mindestpreis. Alle Werte nur in
@@ -28,9 +29,9 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   Anmeldung, nie im Shop, nie im Repo. Der Abgleich läuft unscharf über den Titel, dann Nummer, Unterreihe, Jahrgang,
   Verlag (`comic_helper/katalog.py`, Schwelle `katalog.mindest_aehnlichkeit`). Ohne `KATALOG_DSN` ist die Katalogsuche aus; in Produktion
   und Sandbox zeigt sie seit dem 30.11.2026 auf Aurora DSQL (ADR-0004).
-- **Erstausgabe** (Roman, 29.12.2026): Die Fachkraft gibt im Review neben der Anzahl an, ob das Heft eine Erstausgabe ist (Ja,
-  Nein, unklar). Katalog- und Websuche richten sich danach, bei „unklar“ gilt der günstigste Eintrag. Die KI rät die
-  Auflage nicht: Cover und Rückseite zeigen sie selten, und der Preis kann sich um ein Vielfaches unterscheiden.
+- **1. Auflage** (Roman, 30.12.2026): Einträge, die der Katalog als 1. Auflage nennt, sind im Review rot markiert und nie
+  vorausgewählt, weil ihr Preis ein Vielfaches betragen kann. Erst der Klick der Fachkraft macht das Heft zur Erstauflage
+  (eigener Artikel, ADR-0012). Eine eigene Angabe „Erstausgabe“ gibt es nicht, die KI rät die Auflage nicht.
 - **Multiplikator:** Preise aus Katalog, Comicguide, Coverpreis und `manuell` liegen teils zu niedrig. Die Fachkraft kann sie
   im Review mit einem Faktor anheben (Vorgabe 1,0). Ausnahme von „alle Werte nur in `pricing.yaml`“: Dort stehen Vorgabe
   und Grenzen (`multiplikator`), der aktuelle Wert liegt im Browser. Gespeichert wird er mit jedem Preis

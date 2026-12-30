@@ -6,7 +6,7 @@ from comic_helper import marktpreis
 from comic_helper.config import pricing_config
 
 from .conftest import upload_scan
-from .test_flow import FakeClaude, H, env  # noqa: F401  (fixture)
+from .test_flow import H, env  # noqa: F401  (fixture)
 
 BL = "https://www.booklooker.de/B%C3%BCcher/Angebote/titel=Asterix"
 ZV = "https://www.zvab.com/buch-suchen/titel/asterix/"
@@ -87,22 +87,3 @@ def test_parse_offers_takes_last_json_after_prose():
     )
     offers = marktpreis.parse_offers(text)
     assert [o.preis for o in offers] == [7.5]
-
-
-def test_the_web_search_looks_for_the_chosen_edition():
-    def prompt(value):
-        claude = FakeClaude()
-        marktpreis.suggest(claude, {"titel": "Asterix", "ausgabe": "5", "erstausgabe": value}, pricing_config(), "m")
-        return claude.search_calls[0]["messages"][0]["content"]
-    assert "nennt ausdrücklich die Erstausgabe" in prompt("ja") and "Spätere Auflage oder Nachdruck" in prompt("nein")
-    assert prompt("") == prompt(None) and "rstausgabe" not in prompt("")
-
-
-def test_the_suggestion_names_the_edition_it_looked_for():
-    def hint(value):
-        claude = FakeClaude()
-        claude.offers = [(10.0, BL), (12.0, ZV)]
-        return marktpreis.suggest(claude, {"titel": "Asterix", "ausgabe": "5", "erstausgabe": value}, pricing_config(), "m")
-    assert hint("ja")["hinweis"].endswith("Gesucht: nur Erstausgaben.")
-    assert hint("nein")["hinweis"].endswith("Gesucht: keine Erstausgaben.")
-    assert "Gesucht:" not in hint("")["hinweis"]

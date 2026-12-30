@@ -18,6 +18,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import math
 import re
 import secrets
 import threading
@@ -26,7 +27,6 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
 from urllib.parse import quote_plus
 
 import anthropic
@@ -43,7 +43,7 @@ from PIL import Image
 
 from . import ebay, inhalt, katalog, katalogbild, marktpreis, pdf, pricing, recognition, report, statistik, storage
 from .config import Settings, pricing_config, settings
-from .shopify import Shopify, ShopifyError, product_handle
+from .shopify import ERSTAUFLAGE_TEXT, Shopify, ShopifyError, product_handle
 from .storage import AKTIV, EINGANG, Store
 
 log = logging.getLogger("comic_helper")
@@ -906,7 +906,7 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
     q = quote_plus(" ".join(x for x in (v.get("titel", ""), v.get("untertitel", "")) if x and x != "-"))
     links = {name: url.replace("{q}", q) for name, url in cfg["suchlinks"].items()}
     js_cfg = {
-        "faktoren": {str(z): d["faktor"] for z, d in cfg["zustaende"].items()},
+        "zustaende": {str(z): {k: d[k] for k in ("faktor", "festpreis") if k in d} for z, d in cfg["zustaende"].items()},
         "rundung": cfg["rundung"],
         "multiplikator": cfg["multiplikator"],
         "preisregel": (cfg.get("sammelposten") or {}).get("preisregel", "mittelwert"),
@@ -922,41 +922,24 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
         "id": copy_id, "side": side, "v": v, "anzahl": anzahl, "max_anzahl": max_lot_size(cfg),
         "zustaende": conditions_of(v) if v.get("zustaende") or v.get("zustand") is not None else [], "tags": tags, "cfg": cfg, "links": links, "labels": STATUS_LABELS,
         "js_cfg": json.dumps(js_cfg), "fehler": fehler, "preis_vorschlag": side.get("preis_vorschlag"),
-        "inhalt_cfg": cfg.get("inhalt") or {},
+        "inhalt_cfg": cfg.get("inhalt") or {}, "erstauflage_text": ERSTAUFLAGE_TEXT,
         "bilder_text": ", ".join(dict.fromkeys(BILD_TEXT.get(b, b) for b in side.get("bilder_verfahren") or [])),
         "bild_v": [_image_version(store, copy_id, page) for page in (1, 2)],
     })
-
-
-def _reviewable_side(store: Store, copy_id: str) -> tuple[str, dict]:
-    """(key, content) of the sidecar of a copy that is still open for the review."""
-    _check_id(copy_id)
-    key, side_key = store.pdf_key(EINGANG, copy_id), store.sidecar_key(EINGANG, copy_id)
-    if not store.exists(key) or not store.exists(side_key):
-        raise HTTPException(404)
-    if store.get_tags(key).get("status") not in REVIEWABLE:
-        raise HTTPException(409, "Nur offene oder fehlerhafte Exemplare")
-    return side_key, store.read_json(side_key)
-
-
-@app.post("/review/{copy_id}/erstausgabe", dependencies=[Depends(require_reviewer)])
-def review_first_edition(copy_id: str, erstausgabe: Literal["", "ja", "nein"] = Form(""), store: Store = Depends(get_store),
-                         cfg: dict = Depends(get_cfg), kat: katalog.Catalog | None = Depends(get_katalog)):
-    """Keeps the answer for the price search and looks the comic up in the catalog again (ADR-0011). The result of a
-    paid web search stays; the next one takes the answer into account."""
-    side_key, side = _reviewable_side(store, copy_id)
-    side["vorschlag"] = {**(side.get("vorschlag") or EMPTY_PROPOSAL), "erstausgabe": erstausgabe}
-    if (side.get("preis_vorschlag") or {}).get("quelle") != "booklooker":
-        side["preis_vorschlag"] = katalog.suggest(side["vorschlag"], cfg, kat) or side.get("preis_vorschlag")
-    store.write_json(side_key, side)
-    return RedirectResponse(f"/review/{copy_id}", status_code=303)
 
 
 @app.post("/review/{copy_id}/preis-suchen", dependencies=[Depends(require_reviewer)])
 def review_search_price(copy_id: str, store: Store = Depends(get_store), cfg: dict = Depends(get_cfg),
                         s: Settings = Depends(get_settings), claude: anthropic.Anthropic = Depends(get_claude)):
     """Runs the automatic price search again for an open copy (ADR-0011)."""
-    side_key, side = _reviewable_side(store, copy_id)
+    _check_id(copy_id)
+    key = store.pdf_key(EINGANG, copy_id)
+    side_key = store.sidecar_key(EINGANG, copy_id)
+    if not store.exists(key) or not store.exists(side_key):
+        raise HTTPException(404)
+    if store.get_tags(key).get("status") not in REVIEWABLE:
+        raise HTTPException(409, "Nur offene oder fehlerhafte Exemplare")
+    side = store.read_json(side_key)
     started, usage = _utc(), {}
     hint = marktpreis.suggest(claude, side["vorschlag"], cfg, s.anthropic_model, usage_out=usage)
     side["laeufe"] = statistik.entries_of(side) + [{
@@ -1078,14 +1061,11 @@ def review_submit(
     format: str = Form(""),
     zustand: list[int] = Form([]),
     anzahl: int = Form(1),
-    erstausgabe: Literal["", "ja", "nein"] = Form(""),
     basis_z1: str = Form(""),
     preisquelle: str = Form(...),
     preis_override: str = Form(""),
     preis_multiplikator: str = Form(""),
-    katalog_z1: str = Form(""),
-    katalog_z2: str = Form(""),
-    katalog_z3: str = Form(""),
+    treffer: str = Form(""),
     notiz: str = Form(""),
     lagerposition: str = Form(""),
     herkunft: str = Form(""),
@@ -1109,12 +1089,13 @@ def review_submit(
 
     def money(x: str) -> float | None:
         x = x.strip().replace("€", "").replace(",", ".")
+        if x and not math.isfinite(float(x)):  # "nan", "inf"
+            raise ValueError(x)
         return float(x) if x else None
 
     try:
         basis = money(basis_z1)
         override = money(preis_override)
-        katalog = {z: money(v) for z, v in ((1, katalog_z1), (2, katalog_z2), (3, katalog_z3))}
     except ValueError:
         return back("Preis bitte als Zahl eingeben, z. B. 12,50")
     grenzen = cfg["multiplikator"]
@@ -1124,9 +1105,6 @@ def review_submit(
         multiplikator = 0.0
     if not grenzen["min"] <= multiplikator <= grenzen["max"]:
         return back(f"Preis-Multiplikator bitte als Zahl von {grenzen['min']} bis {grenzen['max']} eingeben, z. B. 1,5")
-    katalog = {z: p for z, p in katalog.items() if p and p > 0}
-    if preisquelle != "katalog" or basis is None or not katalog.get(1) or abs(katalog[1] - basis) >= 0.005:
-        katalog = {}  # the catalog's condition prices only while Z1 is still the catalog's Z1
     if not titel.strip():
         return back("Titel fehlt")
     herkunft = herkunft or cfg["ebay"]["herkunft_standard"]
@@ -1149,21 +1127,21 @@ def review_submit(
         return back("Mehrere Zustände nur bei einem Sammelposten (Anzahl größer 1)")
     try:
         zustaende = pricing.condition_range(zustand, cfg)
-        price = pricing.calculate(basis, zustaende, preisquelle, cfg, katalog=katalog,
-                                  multiplikator=multiplikator).as_dict()
+        price = pricing.calculate(basis, zustaende, preisquelle, cfg, multiplikator=multiplikator).as_dict()
     except ValueError as e:
         return back(str(e))
-    if katalog:
-        price["katalog"] = {str(z): p for z, p in sorted(katalog.items())}
     zustand_wert = zustaende[0] if len(zustaende) == 1 else pricing.condition_key(zustaende)
     if override is not None:
         if override <= 0:
             return back("Überschriebener Preis muss größer 0 sein")
-        price.update(final=round(override, 2), ueberschrieben=True)
+        price.update(final=pricing.own_price(override, cfg), ueberschrieben=True)
 
     side_key = store.sidecar_key(EINGANG, copy_id)
     side = store.read_json(side_key) if store.exists(side_key) else {"id": copy_id}
     side.setdefault("vorschlag", EMPTY_PROPOSAL)
+    # the chosen catalog entry, as long as source and price are still its own
+    gewaehlt = next((t for i, t in enumerate(_catalog_hits(side)) if str(i) == treffer), {}) if preisquelle == "katalog" else {}
+    erstauflage = bool(gewaehlt.get("erstauflage")) and abs(gewaehlt["basis_z1"] - basis) < 0.005
     try:
         content = _checked_inhalt(inhalt_text, side["vorschlag"].get("inhalt"), bool(inhalt_geprueft), cfg)
     except ValueError as e:
@@ -1175,7 +1153,7 @@ def review_submit(
         "titel": titel.strip(), "untertitel": untertitel.strip(), "ausgabe": ausgabe.strip() or "-",
         "verlag": verlag.strip(), "jahr": int(jahr) if jahr.strip().isdigit() else None,
         "sprache": sprache.strip().lower(), "ean_isbn": ean_isbn.strip(), "format": format.strip(),
-        "zustand": zustand_wert, "zustaende": zustaende, "anzahl": anzahl, "erstausgabe": erstausgabe,
+        "zustand": zustand_wert, "zustaende": zustaende, "anzahl": anzahl, "erstauflage": erstauflage,
         "preis": price, "notiz": notiz.strip()[:2000], "am": _utc(), "inhalt": content,
         "korrigiert": any(
             (str(side["vorschlag"].get(f) or "") != str(val).strip())

@@ -9,24 +9,26 @@ Basis (Zustand 1) = Comicguide-Preis Z1
                     oder bei noch lieferbaren Titeln: Coverpreis × 0,6667
 Preis             = Basis × Zustandsfaktor × Multiplikator (Vorgabe 1,0, nicht bei booklooker)
                     gerundet auf den nächstgelegenen Preis mit ,50 oder ,99 (mindestens 2,00 €)
+Zustand 4         = immer 1,00 €
 ```
 
 | Zustand | Bezeichnung | Faktor |
 | --- | --- | --- |
 | 0 | Neu | 1,5 |
 | 1 | Neuwertig | 1,0 |
-| 2 | Sehr gut | 0,4 |
-| 3 | Gut | 0,2 |
-| 4 | Akzeptabel | 0,1 |
+| 2 | Sehr gut | 0,75 |
+| 3 | Gut | 0,5 |
+| 4 | Akzeptabel | fest 1,00 € (ohne Multiplikator, Rundung und Mindestpreis) |
 
-Beispiel: Comicguide Z1 = 10,00 €, Zustand 2 → 10 × 0,4 = 4,00 € → **3,99 €**. Einen Aufschlag
+Die Werte gelten seit dem 30.12.2026 (Roman) bei jeder Quelle, auch beim Preiskatalog. Sie stehen klein auf den
+Zustandskacheln. Beispiel: Z1 = 25,00 €, Zustand 2 → 25 × 0,75 = 18,75 € → **18,99 €**. Einen Aufschlag
 je Quelle gibt es seit dem 23.12.2026 nicht mehr (vorher × 1,5 bei Comicguide, Coverpreis und `manuell`).
 
 Nur ganze Stufen. Unvollständige Hefte („Zustand 5“) gehen nicht über den Shop.
 
-**Sammelposten** (ADR-0012, mehrere gleiche Hefte mit Zustandsbereich): Der Faktor ist der Mittelwert der
-Faktoren aller Zustände im Bereich (`sammelposten.preisregel`, alternativ `schlechtester` oder `bester`).
-Beispiel: Z1 = 10,00 €, Zustand 1–3 → 10 × (1,0 + 0,4 + 0,2) / 3 = 5,33 € → **5,50 €** je Heft.
+**Sammelposten** (ADR-0012, mehrere gleiche Hefte mit Zustandsbereich): Der Preis je Heft ist der Mittelwert der
+Preise aller Zustände im Bereich (`sammelposten.preisregel`, alternativ `schlechtester` oder `bester`).
+Beispiel: Z1 = 10,00 €, Zustand 1–3 → (10 + 7,50 + 5) / 3 = 7,50 € → **7,50 €** je Heft.
 
 **KI-Zustandsempfehlung:** Claude schlägt anhand der Bilder eine Stufe 0–4 mit kurzer Begründung vor
 (Skala aus `pricing.yaml`). Das Formular zeigt sie an und markiert die Stufe, wählt sie aber nicht vor:
@@ -53,19 +55,19 @@ die Trefferquote später auswerten lässt.
 > - Den Ausschlag geben dann: Unterreihe gegen den Untertitel, Jahrgang (aus „1987/23“ oder dem Jahr), Verlag (auch aus dem Klammerzusatz, „SIGURD (Hethke)“).
 > - Sekundärliteratur und Sammelmappen kommen erst nach den Comics.
 > - Hat eine Nummer mehrere Einträge (Auflagen, VC, Luxus), wird der günstigste vorgeschlagen. Der Hinweis nennt dann die Spanne („13 Einträge für Nr. 5: 8–400 €, bitte Auflage/Variante prüfen“), die Alternativen stehen darunter zur Auswahl.
-> - Beantwortet die Fachkraft „Erstausgabe“ mit Ja oder Nein, sucht der Dienst sofort neu: zuerst Einträge dieser Auflage („1. Aufl.“, „Erstauflage“ gegen „2. Aufl.“, „höhere Aufl.“, „Nd.“ …), dann solche ohne Angabe, zuletzt die andere Auflage, jeweils der günstigste zuerst. Nennt der Katalog die Auflage nicht, steht das im Hinweis. Die Websuche bekommt die Angabe mit; ihr Ergebnis bleibt stehen, bis der Knopf erneut gedrückt wird (kostet Geld).
+> - **1. Auflage** (Roman, 30.12.2026): Nennt der Katalog einen Eintrag „1. Aufl.“ oder „Erstauflage“ (in der Zeile oder in der Überschrift darüber, Spalte `format`), ist er im Review rot mit dem Schild „1. Auflage“. Er wird nie vorausgewählt: Ist er der günstigste, bleibt der Preis leer. Klickt die Fachkraft ihn an, bekommt das Heft einen eigenen Artikel mit dem Satz „Bei dem Angebot handelt es sich um eine Erstauflage.“ (ADR-0012).
 > - „Bitte im Katalog prüfen“ erscheint nur bei echten Zweifeln aus der Einlesung: unbestätigter Preis, unlesbar, Nummer unlesbar, Serie prüfen.
 >
-> **Katalogpreise sind gesetzt** (Roman, 29.11.2026): Bei Quelle `katalog` ist der Katalogpreis des gewählten Zustands der
-> Endpreis, ohne Comicguide-Faktor. Rex Danny 29 (Katalog
-> 18 / 6 / 3 €) in Zustand 2 kostet 5,99 €. Zustände, die der Katalog nicht druckt (0, 4, leere Spalte), kommen vom
-> nächsten gedruckten Zustand über das Verhältnis der Faktoren, also Zustand 4 = Z3 × 0,5. Ein Sammelposten nimmt den
-> Mittelwert der Katalogpreise. Wird Z1 von Hand geändert, gilt wieder Z1 × Faktor.
+> **Vom Katalog zählt nur Zustand 1** (Roman, 30.12.2026): Zustand 2 und 3 kommen wie bei jeder Quelle aus dem Prozentwert,
+> nicht aus den eigenen Katalogspalten. Diese liegen meist tiefer (im Mittel 38 % und 19 % von Zustand 1).
 >
 > **Preis-Multiplikator** (Roman, 23./24.12.2026): Ein Teil der Preise ist zu niedrig. Im Review steht deshalb ein
 > Faktor, den Sepp einstellt (Vorgabe 1,0; Grenzen und Quellen in `multiplikator`). Er bleibt im Browser gespeichert und gilt
 > für die Quellen `katalog`, `comicguide`, `coverpreis` und `manuell`, nicht für `booklooker`: Preis × Multiplikator, danach die Rundung. Beispiel: 6 € × 1,5 = 9 €, im Shop
-> 8,99 €. Ein überschriebener Endpreis bleibt, wie er ist, und Artikel im Shop ändern ihren Preis nicht.
+> 8,99 €. Zustand 4 berührt er nicht. Artikel im Shop ändern ihren Preis nicht.
+>
+> **Eigener Endpreis** (Roman, 30.12.2026): Ein glatter Betrag ab 2 € wird um einen Cent gesenkt (18 → 17,99 €), alles andere
+> bleibt wie eingegeben (18,50 €, 1 €).
 >
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte
 > Angebote bei Booklooker und ZVAB (der Dienst ruft die Seiten nicht selbst ab). Der **Median** der

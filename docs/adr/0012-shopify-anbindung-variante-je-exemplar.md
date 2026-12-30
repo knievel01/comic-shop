@@ -30,6 +30,10 @@ Produkt und fassen nur einen Wert. Mehrere Zustände in einem Produkt passen daz
   Varianten bleiben mit Bestand 0 stehen. Bilder sind die des ersten Scans. Die Beschreibung
   nennt sie eigene Fotos eines Hefts aus dem Bestand, nicht „Beispielexemplar“: eBay erlaubt bei gebrauchten Artikeln keine
   Standardbilder (Micha, 28.12.2026). Der Bildtext nennt Heft und Zustand („Asterix 12, Zustand 2 – Sehr gut“).
+- **Erstauflage** (Roman, 30.12.2026): Wählt die Fachkraft im Review einen Katalogeintrag der 1. Auflage (ADR-0011), entsteht ein
+  eigener Artikel: Handle `asterix-12-ehapa-erstauflage-z2`, Titel mit „– Erstauflage“ am Ende, Beschreibung beginnt mit „Bei
+  dem Angebot handelt es sich um eine Erstauflage.“ Sonst würde das Heft zum Preis der normalen Ausgabe mitgezählt, oder ein
+  normales Heft liefe unter der Erstauflage. Der Tag `comic-key` ist derselbe. Bestehende Artikel ändern sich nicht.
 - **Barcode:** EAN/ISBN steht im Barcodefeld der Variante (dazu weiter in der Beschreibung), eine alte ISBN-10 als ISBN-13.
   Stimmt die Prüfziffer nicht, bleibt das Feld leer. Beim Hochzählen bleibt es unverändert.
 - **eBay-Felder:** Die Metafelder `ebay.category_id/_name`, `ebay.condition_id/_name/_description` und `ebay.item_specifics`
@@ -52,7 +56,7 @@ Produkt und fassen nur einen Wert. Mehrere Zustände in einem Produkt passen daz
   einem anderen Ort, wird die Position mit „; “ angehängt (nicht doppelt); über 60 Zeichen bricht der Dienst mit einem
   Hinweis ab, das Heft lässt sich mit „Zurückholen“ korrigieren.
 - **Sammelposten:** nur noch für **mehrere Zustände** in einem Posten: Anzahl > 1, fotografiert wird ein Beispielheft.
-  Gewählt wird ein lückenloser Zustandsbereich (1 und 3 → 1–3). Eine Anzahl mit einem Zustand ist ein normaler Bestand. Ein Preis je Heft aus dem **Mittelwert** der Zustandsfaktoren (`sammelposten.preisregel`,
+  Gewählt wird ein lückenloser Zustandsbereich (1 und 3 → 1–3). Eine Anzahl mit einem Zustand ist ein normaler Bestand. Ein Preis je Heft aus dem **Mittelwert** der Zustandspreise (`sammelposten.preisregel`,
   überschreibbar). In Shopify ein eigener Artikel mit Bestand = Anzahl und Optionswert „Sammelposten · Zustand 1–3“;
   die Produktbeschreibung erklärt das („nie schlechter“).
   SKU mit Bereich: `asterix-12-z1-3-…`. S3: ein Scan, ein Objekt in `aktiv/`, Metadatum `anzahl`.

@@ -75,7 +75,8 @@
   .stufe .ziffer { flex:none; display:grid; place-items:center; width:2.2rem; height:2.2rem; border:var(--strich); background:var(--paper);
                    font:1.5rem/1 var(--display); padding-top:.1rem; }
   .stufe:has(input:checked) .ziffer { background:var(--umriss); color:var(--akzent-text); }
-  .stufe .badge { margin-left:auto; }
+  .stufe .badge, .stufe .prozent { margin-left:auto; } .stufe .badge + .prozent { margin-left:0; }
+  .stufe .prozent { flex:none; min-width:3rem; text-align:right; font-size:.88rem; font-weight:500; }
   .pruef { display:flex; align-items:center; gap:.6rem; margin:.8rem 0 0; padding:.5rem .7rem; border:var(--strich);
            background:var(--feld); font-weight:700; cursor:pointer; }
   .pruef input { flex:none; width:1.4rem; height:1.4rem; margin:0; accent-color:var(--ok); }
@@ -83,9 +84,7 @@
   .stufe-hilfe { margin:.7rem 0 0; min-height:2.6em; color:var(--muted); line-height:1.3; }
   .anzahl { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; margin:0 0 .8rem; }
   .anzahl label { margin:0; font-weight:800; }
-  .anzahl input { width:4.5rem; font-weight:800; font-size:1.1rem; }
-  .anzahl select { width:auto; font-weight:800; }
-  .anzahl span { display:flex; align-items:center; gap:.7rem; }
+  .anzahl input { width:6rem; font-weight:800; font-size:1.1rem; }
   .anzahl small { color:var(--muted); flex-basis:100%; }
 
   .vorschlag { margin:.9rem 0 0; padding:.55rem .75rem; background:var(--gelb-sanft); border:var(--strich); border-left:6px solid var(--red); font-size:.98rem; line-height:1.35; }
@@ -98,6 +97,12 @@
   .treffer { margin-bottom:1rem; }
   .treffer .stufe { font-size:1rem; line-height:1.3; font-weight:500; }
   .treffer .betrag { flex:none; min-width:4.6rem; font:1.4rem/1 var(--display); letter-spacing:.03em; }
+  /* first edition: red also when chosen, so that nobody takes its price by accident */
+  .stufe.erst { background:color-mix(in srgb, var(--red) 16%, var(--feld)); }
+  .stufe.erst:hover { background:color-mix(in srgb, var(--red) 28%, var(--feld)); }
+  .stufe.erst:has(input:checked) { background:var(--red); color:var(--licht); }
+  .stufe.erst .badge { margin:0 .4rem 0 0; background:var(--red); color:var(--licht); }
+  .stufe.erst:has(input:checked) .badge { background:var(--licht); color:var(--red); }
   .treffer .link-knopf { flex:none; margin-left:auto; font-size:.92rem; }
   .katalogbild { max-width:min(96vw, 46rem); max-height:94vh; padding:0; border:var(--strich); background:var(--paper); }
   .katalogbild::backdrop { background:rgba(0,0,0,.6); }
@@ -266,15 +271,11 @@
       <h2>Zustand</h2>
       <div class="anzahl"><label for="anzahl">Anzahl</label>
         <input type="number" name="anzahl" id="anzahl" min="1" max="{{ max_anzahl }}" value="{{ anzahl }}" inputmode="numeric">
-        <span><label for="erstausgabe">Erstausgabe</label>
-        <select name="erstausgabe" id="erstausgabe" title="Ja oder Nein sucht im Preiskatalog sofort die passende Auflage">
-          {% for w, text in (('', 'unklar'), ('ja', 'Ja'), ('nein', 'Nein')) %}<option value="{{ w }}"{{ ' selected' if w == (v.erstausgabe or '') }}>{{ text }}</option>{% endfor %}
-        </select></span>
         <small>Gleiche Hefte im selben Zustand: Anzahl eintragen, die Bilder zeigen ein Beispiel. Gibt es das Heft in diesem Zustand im Shop schon, wird dessen Menge hochgezählt. Mehrere Zustände (Sammelposten) gehen nur bei mehr als 1.</small></div>
       <div class="stufen" role="group" aria-label="Zustand (Comicguide-Skala)">
         {% for z, d in cfg.zustaende|dictsort %}
         <label class="stufe"><input type="checkbox" name="zustand" value="{{ z }}" {% if z in zustaende %}checked{% endif %} data-hilfe="{{ d.hilfe }}">
-          <span class="ziffer">{{ z }}</span><span>{{ d.bezeichnung }}</span>{% if zki == z %}<span class="badge zki">KI-Empfehlung</span>{% endif %}</label>
+          <span class="ziffer">{{ z }}</span><span>{{ d.bezeichnung }}</span>{% if zki == z %}<span class="badge zki">KI-Empfehlung</span>{% endif %}<span class="prozent">{% if d.festpreis is defined %}{{ '%g' % d.festpreis }} €{% else %}{{ (d.faktor * 100)|round|int }} %{% endif %}</span></label>
         {% endfor %}
       </div>
       <p class="stufe-hilfe" id="stufe-hilfe" aria-live="polite">Stufe nach Comicguide-Skala wählen.</p>
@@ -283,13 +284,15 @@
     <section{{ sperre }} class="abschnitt raster preis">
       <h2>Preis</h2>
       {% set standard = cfg.get('standard_preisquelle', 'comicguide') %}
-      {% set prefill = preis_vorschlag and preis_vorschlag.quelle in (standard, 'katalog') %}
-      <div id="treffer">{% if treffer %}<div class="stufen treffer" role="radiogroup" aria-label="Treffer im Preiskatalog, Preis für Zustand 1">
+      {# a first edition is never taken without a click #}
+      {% set prefill = preis_vorschlag and preis_vorschlag.quelle in (standard, 'katalog') and not preis_vorschlag.erstauflage %}
+      {% if treffer %}<div class="stufen treffer" role="radiogroup" aria-label="Treffer im Preiskatalog, Preis für Zustand 1">
         {% for t in treffer %}
-        <label class="stufe"><input type="radio" name="treffer" value="{{ loop.index0 }}" data-z1="{{ '%.2f' % t.basis_z1 }}"{% for z in ('1', '2', '3') %} data-k{{ z }}="{{ '%.2f' % t.zustandspreise[z] if t.zustandspreise and t.zustandspreise.get(z) is not none else '' }}"{% endfor %}>
-          <span class="betrag">{{ ('%.2f' % t.basis_z1)|replace('.', ',') }} €</span><span>{{ t.hinweis.split(", ", 1)[-1] }}</span>{% if t.bild %}<button type="button" class="link-knopf ansehen" data-bild="/review/{{ id }}/katalog/{{ loop.index0 }}">Ansehen</button>{% endif %}</label>
+        <label class="stufe{{ ' erst' if t.erstauflage }}"><input type="radio" name="treffer" value="{{ loop.index0 }}" data-z1="{{ '%.2f' % t.basis_z1 }}"{% if t.erstauflage and v.erstauflage and t.basis_z1 == v.preis.basis_z1 %} checked{% endif %}>
+          <span class="betrag">{{ ('%.2f' % t.basis_z1)|replace('.', ',') }} €</span><span>{% if t.erstauflage %}<span class="badge">1. Auflage</span>{% endif %}{{ t.hinweis.split(", ", 1)[-1] }}</span>{% if t.bild %}<button type="button" class="link-knopf ansehen" data-bild="/review/{{ id }}/katalog/{{ loop.index0 }}">Ansehen</button>{% endif %}</label>
         {% endfor %}
-      </div>{% endif %}</div>
+      </div>{% endif %}
+      {% if preis_vorschlag and preis_vorschlag.erstauflage and v.preis is not defined %}<p class="vorschlag"><strong>Nichts vorausgewählt:</strong> Der günstigste Treffer ist eine 1. Auflage. Bitte nur anklicken, wenn das Heft wirklich eine ist, sonst einen anderen Treffer oder Preis nehmen.</p>{% endif %}
       <div class="preiszeile">
         <div><label for="basis">Preis Zustand 1 (€)</label>
           <input name="basis_z1" id="basis" inputmode="decimal"
@@ -304,12 +307,10 @@
             {% for p in cfg.preisquellen %}<option {% if p == q %}selected{% endif %}>{{ p }}</option>{% endfor %}
           </select></div>
       </div>
-      {# the catalog's own prices per condition: final prices for source "katalog" (pricing.catalog_price) #}
-      {% set kz = v.preis.katalog if v.preis is defined and v.preis.katalog else (preis_vorschlag.zustandspreise if prefill and preis_vorschlag.quelle == 'katalog' and preis_vorschlag.zustandspreise else {}) %}
-      {% for z in ('1', '2', '3') %}<input type="hidden" name="katalog_z{{ z }}" id="katalog-z{{ z }}" value="{{ '%.2f' % kz[z] if kz.get(z) is not none else '' }}">{% endfor %}
       {% if preis_vorschlag and preis_vorschlag.quelle == 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag aus Coverpreis: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong><br>{{ '%.2f' % v.coverpreis if v.coverpreis else '' }} {{ v.waehrung }} × {{ cfg.coverpreis.faktor }}, noch lieferbar{% if not prefill %}; Quelle „coverpreis“ wählen, um ihn zu übernehmen{% endif %}.</p>
       {% elif preis_vorschlag and not treffer %}<p class="vorschlag"><strong>Vorschlag {{ preis_vorschlag.quelle }}: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong>{% if preis_vorschlag.hinweis %}<br>{{ preis_vorschlag.hinweis }}{% endif %}</p>{% endif %}
       {% if side.get('preis_suche') and not (preis_vorschlag and preis_vorschlag.quelle == 'booklooker') %}<p class="vorschlag">Automatische Preissuche: keine passenden Angebote bei Booklooker/ZVAB gefunden. Bitte über die Links suchen.</p>{% endif %}
+      <p class="vorschlag" id="erst-satz" hidden>In die Beschreibung kommt: „{{ erstauflage_text }}“ Das Heft bekommt einen eigenen Artikel.</p>
       <div class="ergebnis"><div class="price burst" aria-live="polite"><span id="preis">?</span></div>
         <span class="je-heft" id="je-heft" hidden>je Heft</span>
         <div class="calc" id="preis-hinweis"></div>
@@ -358,40 +359,26 @@ function update() {
 }
 const zustaende = () => [...document.querySelectorAll("input[name=zustand]:checked")].map(i => i.value);
 const anzahl = () => Math.max(1, parseInt(document.getElementById("anzahl").value, 10) || 1);
-// Factor of a lot = rule over the factors of all conditions in the range (pricing.combined_factor, ADR-0012)
+// Price of a lot = rule over the prices of all conditions in the range (pricing._combine, ADR-0012)
 function kombiniert(f) {
   if (f.length === 1) return f[0];
   if (CFG.preisregel === "schlechtester") return Math.min(...f);
   if (CFG.preisregel === "bester") return Math.max(...f);
   return Math.round(f.reduce((a, b) => a + b, 0) / f.length * 10000) / 10000;
 }
-const faktor = zs => kombiniert(zs.map(z => Number(CFG.faktoren[z])));
-// Catalog prices per condition are final prices (pricing.catalog_price), as long as Z1 is still the catalog's Z1
-function katalogPreise(basis, q) {
-  if (q !== "katalog") return null;
-  const k = {};
-  for (const z of [1, 2, 3]) { const p = num(document.getElementById("katalog-z" + z).value); if (p) k[z] = p; }
-  return k[1] && Math.abs(k[1] - basis) < 0.005 ? k : null;
-}
-function katalogPreis(z, k) {  // a condition the catalog does not print: nearest printed one x factor ratio
-  if (k[z]) return k[z];
-  const c = Object.keys(k).map(Number).sort((a, b) => Math.abs(a - z) - Math.abs(b - z) || a - b)[0];
-  return k[c] * Number(CFG.faktoren[z]) / Number(CFG.faktoren[c]);
-}
 function multiplikator() {  // null = not usable; the server refuses it as well
   const m = num(document.getElementById("multiplikator").value) ?? CFG.multiplikator.standard;
   return m >= CFG.multiplikator.min && m <= CFG.multiplikator.max ? m : null;
 }
 // the chosen catalog entry stays marked as long as source and price are still its own
-const trefferBox = document.getElementById("treffer");
-const alleTreffer = () => [...trefferBox.querySelectorAll("input[name=treffer]")];
+const treffer = [...document.querySelectorAll("input[name=treffer]")];
 function trefferMarkieren(q) {
-  const treffer = alleTreffer();
   const basis = num(document.getElementById("basis").value);
-  const passt = t => q === "katalog" && Number(t.dataset.z1) === basis
-    && [1, 2, 3].every(z => t.dataset["k" + z] === document.getElementById("katalog-z" + z).value);
-  const wahl = treffer.find(t => t.checked && passt(t)) ?? treffer.find(passt);
+  const passt = t => q === "katalog" && Number(t.dataset.z1) === basis;
+  const erst = t => t.closest(".erst") !== null;  // only ever chosen by a click, not by its price
+  const wahl = treffer.find(t => t.checked && passt(t)) ?? treffer.find(t => passt(t) && !erst(t));
   for (const t of treffer) t.checked = t === wahl;
+  document.getElementById("erst-satz").hidden = !(wahl && erst(wahl));
 }
 function show() {
   const zs = zustaende(), n = anzahl();
@@ -403,14 +390,14 @@ function show() {
     : n > 1 && zs.length > 1 ? `Sammelposten: ${n} Hefte in Zustand ${bereich}. Im Shop: „Sammelposten · Zustand ${bereich}“, ${n} Stück.`
     : n > 1 ? `${n} Hefte in Zustand ${bereich}: Im Shop gibt es einen Artikel dafür, seine Menge steigt um ${n}.`
     : document.querySelector("input[name=zustand]:checked").dataset.hilfe;
-  if (ov) { out.textContent = eur(ov); calc.textContent = ""; return; }
+  if (ov) { out.textContent = eur(Number.isInteger(ov) && ov >= CFG.rundung.mindestpreis ? ov - 0.01 : ov); calc.textContent = ""; return; }
   if (!zs.length || !basis) { out.textContent = "?"; calc.textContent = "Zustand und Preis Z1 eingeben"; return; }
   const q = document.getElementById("quelle").value;
   const m = CFG.multiplikator.quellen.includes(q) ? multiplikator() : 1;
   if (m === null) { out.textContent = "?"; calc.textContent = `Multiplikator: Zahl von ${CFG.multiplikator.min.toLocaleString("de-DE")} bis ${CFG.multiplikator.max} eingeben`; return; }
-  const kat = katalogPreise(basis, q);
-  const roh = kat ? kombiniert(zs.map(z => katalogPreis(Number(z), kat))) : basis * faktor(zs);
-  out.textContent = eur(roundShop(roh * m));
+  const stufen = zs.map(z => CFG.zustaende[z]);
+  const roh = kombiniert(stufen.map(s => s.festpreis ?? basis * m * s.faktor));
+  out.textContent = eur(stufen.every(s => s.festpreis) ? roh : roundShop(roh));
   calc.textContent = "";
 }
 const form = document.getElementById("f");
@@ -483,7 +470,7 @@ const ERKANNT = Date.parse("{{ side.get('erkannt_am', '') }}");
 let entwurf = gesperrt ? null : laden();
 if (entwurf && entwurf.am < ERKANNT) { speicher.removeItem(SCHLUESSEL); entwurf = null; }  // recognized again since then
 // a web search after the draft: its price wins over the one in the draft
-const PREISFELDER = ["basis_z1", "preisquelle", "treffer", "katalog_z1", "katalog_z2", "katalog_z3"];
+const PREISFELDER = ["basis_z1", "preisquelle", "treffer"];
 const neuerPreis = entwurf && entwurf.am < Date.parse("{{ side.get('preis_suche') or '' }}");
 const fehlerSeite = {{ 'true' if fehler else 'false' }};
 if (entwurf && entwurf.gesendet && !fehlerSeite) {
@@ -492,9 +479,10 @@ if (entwurf && entwurf.gesendet && !fehlerSeite) {
   for (const [name, wert] of Object.entries(entwurf.felder)) {
     const els = form.elements.namedItem(name);
     if (!els || GLOBAL.includes(name) || (neuerPreis && PREISFELDER.includes(name))) continue;
-    if (els instanceof RadioNodeList && ["radio", "checkbox"].includes(els[0]?.type)) {
+    const gruppe = els instanceof RadioNodeList ? [...els] : [els];  // a single radio or checkbox is no list
+    if (["radio", "checkbox"].includes(gruppe[0].type)) {
       const werte = [wert].flat();  // older drafts stored one condition as string
-      for (const r of els) r.checked = werte.includes(r.value);
+      for (const r of gruppe) r.checked = werte.includes(r.value);
     }
     else els.value = wert ?? "";
   }
@@ -519,39 +507,12 @@ multi.addEventListener("input", () => { if (multiplikator() !== null) try { spei
 
 form.addEventListener("input", () => { update(); speichern(); });
 document.getElementById("quelle").addEventListener("change", update);
-function trefferNehmen(t) {
+for (const t of treffer) t.addEventListener("input", () => {  // runs before the form's own "input" (update, draft)
   document.getElementById("quelle").value = "katalog";
-  for (const z of [1, 2, 3]) document.getElementById("katalog-z" + z).value = t.dataset["k" + z];
   document.getElementById("basis").value = t.dataset.z1;
-}
-trefferBox.addEventListener("input", e => trefferNehmen(e.target));  // runs before the form's own "input" (update, draft)
-// First edition or not: the server sorts the catalog hits again; the form takes them over with its input kept.
-// A price from another source stays. inert: no confirming with the price of the other edition meanwhile.
-const erst = document.getElementById("erstausgabe");
-erst.addEventListener("change", async () => {
-  form.inert = true;
-  document.getElementById("preis-hinweis").textContent = "Preis wird gesucht …";
-  try {
-    const r = await fetch("/review/{{ id }}/erstausgabe", { method: "POST", body: new URLSearchParams({ erstausgabe: erst.value }) });
-    if (!r.ok) throw new Error(r.status);
-    const neu = new DOMParser().parseFromString(await r.text(), "text/html");
-    trefferBox.innerHTML = neu.getElementById("treffer").innerHTML;
-    const notiz = form.elements.notiz, neueNotiz = neu.querySelector("[name=notiz]").defaultValue;
-    if (notiz.value === notiz.defaultValue) notiz.value = notiz.defaultValue = neueNotiz;
-    const bester = alleTreffer()[0];
-    if (bester && (document.getElementById("quelle").value === "katalog" || !document.getElementById("basis").value)) {
-      for (const t of alleTreffer()) t.checked = t === bester;
-      trefferNehmen(bester);
-    }
-  } catch (err) { alert("Die Preissuche hat nicht geklappt (" + err.message + "). Bitte den Preis selbst prüfen."); }
-  form.inert = false;
-  erst.focus();
-  update(); speichern();
 });
 const bildFenster = document.getElementById("katalogbild");
-trefferBox.addEventListener("click", e => {
-  const b = e.target.closest(".ansehen");
-  if (!b) return;
+for (const b of document.querySelectorAll(".ansehen")) b.addEventListener("click", () => {
   bildFenster.querySelector("img").src = b.dataset.bild;
   bildFenster.showModal();
 });

@@ -12,7 +12,8 @@ def cfg():
 
 
 def test_condition_factors_match_plan(cfg):
-    assert {z: v["faktor"] for z, v in cfg["zustaende"].items()} == {0: 1.5, 1: 1.0, 2: 0.4, 3: 0.2, 4: 0.1}
+    assert {z: v.get("faktor") for z, v in cfg["zustaende"].items()} == {0: 1.5, 1: 1.0, 2: 0.75, 3: 0.5, 4: None}
+    assert cfg["zustaende"][4]["festpreis"] == 1.0
 
 
 @pytest.mark.parametrize(
@@ -41,34 +42,33 @@ def test_round_up_mode(cfg):
 
 
 def test_calculate_example(cfg):
-    # Comicguide Z1 = 10 EUR, condition 2 (40 %) -> 4.00 -> 3.99
+    # Comicguide Z1 = 10 EUR, condition 2 (75 %) -> 7.50
     r = pricing.calculate(10.0, 2, "comicguide", cfg)
-    assert (r.roh, r.final, r.faktor) == (4.0, 3.99, 0.4)
+    assert (r.roh, r.final, r.faktor) == (7.5, 7.5, 0.75)
 
 
 def test_condition_zero_is_premium(cfg):
     assert pricing.calculate(20.0, 0, "comicguide", cfg).roh == 30.0
 
 
-KAT = {1: 18.0, 2: 6.0, 3: 3.0}  # catalog prices for conditions 1-3 (Rex Danny 29, Katalog 2027 S. 481)
+@pytest.mark.parametrize("zustand,final", [(0, 37.50), (1, 24.99), (2, 18.99), (3, 12.50), (4, 1.0)])
+def test_every_source_uses_the_same_percentages(cfg, zustand, final):
+    assert {pricing.calculate(25.0, zustand, q, cfg).final for q in cfg["preisquellen"]} == {final}
 
 
-@pytest.mark.parametrize("zustand,roh,final", [(1, 18.0, 17.99), (2, 6.0, 5.99), (3, 3.0, 2.99),
-                                                (0, 27.0, 26.99),  # Z1 x 1.5/1.0
-                                                (4, 1.5, 2.50)])   # Z3 x 0.1/0.2, minimum price
-def test_catalog_price_of_the_chosen_condition(cfg, zustand, roh, final):
-    r = pricing.calculate(18.0, zustand, "katalog", cfg, katalog=KAT)
-    assert (r.roh, r.final) == (roh, final)
+def test_condition_4_always_costs_one_euro(cfg):
+    for basis in (0.5, 25.0, 400.0):
+        assert pricing.calculate(basis, 4, "katalog", cfg, multiplikator=3.0).final == 1.0  # no rounding, minimum or multiplier
 
 
-def test_catalog_lot_takes_the_mean_of_the_catalog_prices(cfg):
-    r = pricing.calculate(18.0, [1, 3], "katalog", cfg, katalog=KAT)  # (18 + 6 + 3) / 3
-    assert (r.roh, r.final) == (9.0, 8.99)
+def test_a_lot_down_to_condition_4_takes_the_mean_of_the_prices(cfg):
+    r = pricing.calculate(20.0, [3, 4], "katalog", cfg, multiplikator=2.0)  # (20 x 0.5 x 2 + 1) / 2
+    assert (r.roh, r.final) == (10.5, 10.5)
 
 
-def test_a_missing_catalog_column_is_derived_from_the_nearest_one(cfg):
-    assert pricing.calculate(18.0, 3, "katalog", cfg, katalog={1: 18.0, 2: 6.0}).roh == 3.0  # Z2 x 0.2/0.4
-    assert pricing.calculate(18.0, 2, "katalog", cfg).roh == 7.2  # no catalog prices: Z1 x factor
+@pytest.mark.parametrize("typed,shop", [(18, 17.99), (2, 1.99), (100, 99.99), (18.5, 18.5), (7.77, 7.77), (17.99, 17.99), (1, 1.0)])
+def test_own_price_loses_a_cent_when_it_is_a_whole_amount(cfg, typed, shop):
+    assert pricing.own_price(typed, cfg) == shop
 
 
 def test_cover_price_rule(cfg):
@@ -100,14 +100,14 @@ def test_no_source_has_a_markup(cfg):
 
 def test_lot_range_is_filled_and_priced_by_mean(cfg):
     r = pricing.calculate(10.0, [3, 1], "comicguide", cfg)
-    assert r.zustand == [1, 2, 3] and r.faktor == 0.5333
-    assert r.roh == 5.33 and r.final == 5.50
+    assert r.zustand == [1, 2, 3] and r.faktor == 0.75
+    assert r.roh == 7.5 and r.final == 7.50
     assert pricing.calculate(10.0, [2], "comicguide", cfg).zustand == 2   # one condition stays a number
 
 
-@pytest.mark.parametrize("rule,factor", [("schlechtester", 0.2), ("bester", 1.0), ("mittelwert", 0.5333)])
+@pytest.mark.parametrize("rule,factor", [("schlechtester", 0.5), ("bester", 1.0), ("mittelwert", 0.75)])
 def test_lot_price_rule(cfg, rule, factor):
-    assert pricing.combined_factor([1, 2, 3], {**cfg, "sammelposten": {"preisregel": rule}}) == factor
+    assert pricing.calculate(10.0, [1, 2, 3], "katalog", {**cfg, "sammelposten": {"preisregel": rule}}).faktor == factor
 
 
 def test_lot_texts(cfg):
@@ -139,9 +139,9 @@ def test_product_status_override_rejects_typos(monkeypatch):
         load_pricing()
 
 
-@pytest.mark.parametrize("m,final", [(1.0, 5.99), (1.5, 8.99), (2.0, 11.99)])
+@pytest.mark.parametrize("m,final", [(1.0, 13.50), (1.5, 20.50), (2.0, 26.99)])
 def test_multiplikator_hebt_katalogpreise(cfg, m, final):
-    r = pricing.calculate(18.0, 2, "katalog", cfg, katalog=KAT, multiplikator=m)
+    r = pricing.calculate(18.0, 2, "katalog", cfg, multiplikator=m)
     assert (r.final, r.multiplikator) == (final, m)
 
 
@@ -150,8 +150,8 @@ def test_multiplikator_gilt_auch_fuer_von_hand_geaenderten_katalogpreis(cfg):
 
 
 @pytest.mark.parametrize("quelle,final,m", [
-    ("comicguide", 7.99, 2.0), ("coverpreis", 7.99, 2.0), ("manuell", 7.99, 2.0),
-    ("booklooker", 3.99, 1.0)])   # offers are already retail prices
+    ("comicguide", 14.99, 2.0), ("coverpreis", 14.99, 2.0), ("manuell", 14.99, 2.0),
+    ("booklooker", 7.5, 1.0)])   # offers are already retail prices
 def test_multiplikator_wirkt_auf_alle_quellen_ausser_booklooker(cfg, quelle, final, m):
     r = pricing.calculate(10.0, 2, quelle, cfg, multiplikator=2.0)
     assert (r.final, r.multiplikator) == (final, m)
