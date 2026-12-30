@@ -1429,7 +1429,8 @@ def test_a_first_edition_is_marked_in_the_form(env):
     page = env.client.get(f"/review/{_asterix_with_first_edition(env)}").text
     assert page.count('class="stufe erst"') == 1 and "erstausgabe" not in page
     assert page.index('data-z1="8.00"') < page.index('class="stufe erst"') < page.index('data-z1="35.00"')
-    assert ERST_SATZ in page.split('id="erst-satz"')[1].split("</p>")[0]
+    box = page.split('name="erstauflage"')[1].split("</label>")[0]
+    assert ERST_SATZ in box and "checked" not in box.split(">")[0]   # never ticked by itself
 
 
 @pytest.mark.parametrize("others", [(), (e("ASTERIX", 12, z1=60, titel="VC"),)])
@@ -1440,32 +1441,21 @@ def test_a_first_edition_as_cheapest_hit_leaves_the_price_empty(env, others):
     assert "<option selected>katalog</option>" not in page and "nur anklicken, wenn" in page
 
 
-def test_choosing_a_first_edition_makes_its_own_article(env):
-    c, wahl = env.client, dict(basis_z1="35.00", preisquelle="katalog", treffer="1")
+def test_the_checkbox_makes_it_a_first_edition_with_its_own_article(env):
+    c = env.client
     cid = _asterix_with_first_edition(env)
-    c.post(f"/review/{cid}", data=review_form(**wahl))
+    c.post(f"/review/{cid}", data=review_form(basis_z1="35.00", preisquelle="katalog", erstauflage="1"))
     assert env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["erstauflage"] is True
-    assert " checked" in c.get(f"/review/{cid}").text.split('class="stufe erst"')[1].split(">")[1]
+    assert " checked" in c.get(f"/review/{cid}").text.split('name="erstauflage"')[1].split(">")[0]
     c.post(f"/api/scans/{cid}/shopify", headers=H)
     first = env.shop.products["asterix-12-ehapa-erstauflage-z2"]["input"]
     assert first["title"].endswith(" – Erstauflage") and first["descriptionHtml"].startswith(f"<p>{ERST_SATZ}</p>")
 
-    normal = _asterix_with_first_edition(env)
-    c.post(f"/review/{normal}", data=review_form(basis_z1="8.00", preisquelle="katalog", treffer="0"))
+    normal = _asterix_with_first_edition(env)   # the price of a first edition alone changes nothing
+    c.post(f"/review/{normal}", data=review_form(basis_z1="35.00", preisquelle="katalog", treffer="1"))
     c.post(f"/api/scans/{normal}/shopify", headers=H)
     product = env.shop.products["asterix-12-ehapa-z2"]["input"]
     assert "rstauflage" not in product["title"] + product["descriptionHtml"] and len(env.shop.products) == 2
-
-
-@pytest.mark.parametrize("wahl", [dict(basis_z1="36", preisquelle="katalog", treffer="1"),   # price changed by hand
-                                  dict(basis_z1="35", preisquelle="booklooker", treffer="1"),
-                                  dict(basis_z1="35", preisquelle="katalog"),                 # typed, not chosen
-                                  dict(basis_z1="35", preisquelle="katalog", treffer="9"),
-                                  dict(basis_z1="35", preisquelle="katalog", treffer="x")])
-def test_only_the_chosen_catalog_entry_makes_it_a_first_edition(env, wahl):
-    cid = _asterix_with_first_edition(env)
-    env.client.post(f"/review/{cid}", data=review_form(**wahl))
-    assert env.store.read_json(f"eingang/{cid}.json")["entscheidung"]["erstauflage"] is False
 
 
 def test_condition_tiles_show_their_percentage(env):

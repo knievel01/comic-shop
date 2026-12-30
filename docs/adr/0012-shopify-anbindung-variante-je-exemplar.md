@@ -30,8 +30,8 @@ Produkt und fassen nur einen Wert. Mehrere Zustände in einem Produkt passen daz
   Varianten bleiben mit Bestand 0 stehen. Bilder sind die des ersten Scans. Die Beschreibung
   nennt sie eigene Fotos eines Hefts aus dem Bestand, nicht „Beispielexemplar“: eBay erlaubt bei gebrauchten Artikeln keine
   Standardbilder (Micha, 28.12.2026). Der Bildtext nennt Heft und Zustand („Asterix 12, Zustand 2 – Sehr gut“).
-- **Erstauflage** (Roman, 30.12.2026): Wählt die Fachkraft im Review einen Katalogeintrag der 1. Auflage (ADR-0011), entsteht ein
-  eigener Artikel: Handle `asterix-12-ehapa-erstauflage-z2`, Titel mit „– Erstauflage“ am Ende, Beschreibung beginnt mit „Bei
+- **Erstauflage** (Roman, 30.12.2026): Hakt die Fachkraft im Review „Als 1. Auflage kennzeichnen“ an (ADR-0011), entsteht ein eigener
+  Artikel: Handle `asterix-12-ehapa-erstauflage-z2`, Titel mit „– Erstauflage“ am Ende, Beschreibung beginnt mit „Bei
   dem Angebot handelt es sich um eine Erstauflage.“ Sonst würde das Heft zum Preis der normalen Ausgabe mitgezählt, oder ein
   normales Heft liefe unter der Erstauflage. Der Tag `comic-key` ist derselbe. Bestehende Artikel ändern sich nicht.
 - **Barcode:** EAN/ISBN steht im Barcodefeld der Variante (dazu weiter in der Beschreibung), eine alte ISBN-10 als ISBN-13.

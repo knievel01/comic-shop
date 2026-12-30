@@ -81,6 +81,7 @@
            background:var(--feld); font-weight:700; cursor:pointer; }
   .pruef input { flex:none; width:1.4rem; height:1.4rem; margin:0; accent-color:var(--ok); }
   .pruef:has(input:checked) { background:var(--gelb-sanft); }
+  .erstauflage { margin-bottom:1rem; } .erstauflage small { display:block; font-weight:500; }
   .stufe-hilfe { margin:.7rem 0 0; min-height:2.6em; color:var(--muted); line-height:1.3; }
   .anzahl { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; margin:0 0 .8rem; }
   .anzahl label { margin:0; font-weight:800; }
@@ -288,7 +289,7 @@
       {% set prefill = preis_vorschlag and preis_vorschlag.quelle in (standard, 'katalog') and not preis_vorschlag.erstauflage %}
       {% if treffer %}<div class="stufen treffer" role="radiogroup" aria-label="Treffer im Preiskatalog, Preis für Zustand 1">
         {% for t in treffer %}
-        <label class="stufe{{ ' erst' if t.erstauflage }}"><input type="radio" name="treffer" value="{{ loop.index0 }}" data-z1="{{ '%.2f' % t.basis_z1 }}"{% if t.erstauflage and v.erstauflage and t.basis_z1 == v.preis.basis_z1 %} checked{% endif %}>
+        <label class="stufe{{ ' erst' if t.erstauflage }}"><input type="radio" name="treffer" value="{{ loop.index0 }}" data-z1="{{ '%.2f' % t.basis_z1 }}">
           <span class="betrag">{{ ('%.2f' % t.basis_z1)|replace('.', ',') }} €</span><span>{% if t.erstauflage %}<span class="badge">1. Auflage</span>{% endif %}{{ t.hinweis.split(", ", 1)[-1] }}</span>{% if t.bild %}<button type="button" class="link-knopf ansehen" data-bild="/review/{{ id }}/katalog/{{ loop.index0 }}">Ansehen</button>{% endif %}</label>
         {% endfor %}
       </div>{% endif %}
@@ -310,7 +311,8 @@
       {% if preis_vorschlag and preis_vorschlag.quelle == 'coverpreis' %}<p class="vorschlag"><strong>Vorschlag aus Coverpreis: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong><br>{{ '%.2f' % v.coverpreis if v.coverpreis else '' }} {{ v.waehrung }} × {{ cfg.coverpreis.faktor }}, noch lieferbar{% if not prefill %}; Quelle „coverpreis“ wählen, um ihn zu übernehmen{% endif %}.</p>
       {% elif preis_vorschlag and not treffer %}<p class="vorschlag"><strong>Vorschlag {{ preis_vorschlag.quelle }}: {{ '%.2f' % preis_vorschlag.basis_z1 }} €</strong>{% if preis_vorschlag.hinweis %}<br>{{ preis_vorschlag.hinweis }}{% endif %}</p>{% endif %}
       {% if side.get('preis_suche') and not (preis_vorschlag and preis_vorschlag.quelle == 'booklooker') %}<p class="vorschlag">Automatische Preissuche: keine passenden Angebote bei Booklooker/ZVAB gefunden. Bitte über die Links suchen.</p>{% endif %}
-      <p class="vorschlag" id="erst-satz" hidden>In die Beschreibung kommt: „{{ erstauflage_text }}“ Das Heft bekommt einen eigenen Artikel.</p>
+      <label class="pruef erstauflage"><input type="checkbox" name="erstauflage" value="1"{{ ' checked' if v.erstauflage }}>
+        <span>Als 1. Auflage kennzeichnen<small>Titel endet mit „– Erstauflage“, Beschreibung beginnt mit „{{ erstauflage_text }}“ Eigener Artikel im Shop.</small></span></label>
       <div class="ergebnis"><div class="price burst" aria-live="polite"><span id="preis">?</span></div>
         <span class="je-heft" id="je-heft" hidden>je Heft</span>
         <div class="calc" id="preis-hinweis"></div>
@@ -375,10 +377,8 @@ const treffer = [...document.querySelectorAll("input[name=treffer]")];
 function trefferMarkieren(q) {
   const basis = num(document.getElementById("basis").value);
   const passt = t => q === "katalog" && Number(t.dataset.z1) === basis;
-  const erst = t => t.closest(".erst") !== null;  // only ever chosen by a click, not by its price
-  const wahl = treffer.find(t => t.checked && passt(t)) ?? treffer.find(t => passt(t) && !erst(t));
+  const wahl = treffer.find(t => t.checked && passt(t)) ?? treffer.find(passt);
   for (const t of treffer) t.checked = t === wahl;
-  document.getElementById("erst-satz").hidden = !(wahl && erst(wahl));
 }
 function show() {
   const zs = zustaende(), n = anzahl();

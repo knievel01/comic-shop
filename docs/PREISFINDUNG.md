@@ -55,7 +55,7 @@ die Trefferquote später auswerten lässt.
 > - Den Ausschlag geben dann: Unterreihe gegen den Untertitel, Jahrgang (aus „1987/23“ oder dem Jahr), Verlag (auch aus dem Klammerzusatz, „SIGURD (Hethke)“).
 > - Sekundärliteratur und Sammelmappen kommen erst nach den Comics.
 > - Hat eine Nummer mehrere Einträge (Auflagen, VC, Luxus), wird der günstigste vorgeschlagen. Der Hinweis nennt dann die Spanne („13 Einträge für Nr. 5: 8–400 €, bitte Auflage/Variante prüfen“), die Alternativen stehen darunter zur Auswahl.
-> - **1. Auflage** (Roman, 30.12.2026): Nennt der Katalog einen Eintrag „1. Aufl.“ oder „Erstauflage“ (in der Zeile oder in der Überschrift darüber, Spalte `format`), ist er im Review rot mit dem Schild „1. Auflage“. Er wird nie vorausgewählt: Ist er der günstigste, bleibt der Preis leer. Klickt die Fachkraft ihn an, bekommt das Heft einen eigenen Artikel mit dem Satz „Bei dem Angebot handelt es sich um eine Erstauflage.“ (ADR-0012).
+> - **1. Auflage** (Roman, 30.12.2026): Nennt der Katalog einen Eintrag „1. Aufl.“ oder „Erstauflage“ (in der Zeile oder in der Überschrift darüber, Spalte `format`), ist er im Review rot mit dem Schild „1. Auflage“. Er wird nie vorausgewählt: Ist er der günstigste, bleibt der Preis leer. Der Klick darauf übernimmt nur den Preis. Titel und Beschreibung ändert allein die Checkbox „Als 1. Auflage kennzeichnen“ (nie automatisch angehakt, bei jeder Quelle möglich, ADR-0012).
 > - „Bitte im Katalog prüfen“ erscheint nur bei echten Zweifeln aus der Einlesung: unbestätigter Preis, unlesbar, Nummer unlesbar, Serie prüfen.
 >
 > **Vom Katalog zählt nur Zustand 1** (Roman, 30.12.2026): Zustand 2 und 3 kommen wie bei jeder Quelle aus dem Prozentwert,

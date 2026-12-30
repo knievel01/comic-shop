@@ -1065,7 +1065,7 @@ def review_submit(
     preisquelle: str = Form(...),
     preis_override: str = Form(""),
     preis_multiplikator: str = Form(""),
-    treffer: str = Form(""),
+    erstauflage: bool = Form(False),
     notiz: str = Form(""),
     lagerposition: str = Form(""),
     herkunft: str = Form(""),
@@ -1139,9 +1139,6 @@ def review_submit(
     side_key = store.sidecar_key(EINGANG, copy_id)
     side = store.read_json(side_key) if store.exists(side_key) else {"id": copy_id}
     side.setdefault("vorschlag", EMPTY_PROPOSAL)
-    # the chosen catalog entry, as long as source and price are still its own
-    gewaehlt = next((t for i, t in enumerate(_catalog_hits(side)) if str(i) == treffer), {}) if preisquelle == "katalog" else {}
-    erstauflage = bool(gewaehlt.get("erstauflage")) and abs(gewaehlt["basis_z1"] - basis) < 0.005
     try:
         content = _checked_inhalt(inhalt_text, side["vorschlag"].get("inhalt"), bool(inhalt_geprueft), cfg)
     except ValueError as e:
