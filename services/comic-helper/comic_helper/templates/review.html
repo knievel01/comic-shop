@@ -105,15 +105,10 @@
   .treffer .link-knopf { flex:none; margin-left:auto; font-size:.92rem; }
   .katalogbild { width:min(96vw, 1100px); max-width:none; max-height:none; padding:0; border:var(--strich); background:var(--paper); }
   .katalogbild::backdrop { background:rgba(0,0,0,.6); }
-  .katalogbild .knoepfe { position:absolute; z-index:1; right:1.4rem; top:.6rem; display:flex; gap:.5rem; }
-  .katalogbild [aria-pressed=true] { background:var(--yellow); color:var(--schrift-hell); }
-  .katalogbild:has([aria-pressed=true]) .seite { cursor:crosshair; }
-  .lupe { position:fixed; z-index:99; width:16rem; height:16rem; border-radius:50%; overflow:hidden; pointer-events:none;
-    border:3px solid var(--ink); background:#fff; box-shadow:0 .3rem 1.2rem rgba(0,0,0,.5); }
-  .katalogbild .lupe { width:min(26rem, 80vw); height:11rem; border-radius:.6rem; }  /* wide: a whole catalog line */
-  .lupe > * { position:absolute !important; max-width:none; }
+  .katalogbild .link-knopf { position:absolute; z-index:1; right:1.4rem; top:.6rem; }
   .katalogbild .blatt { max-height:94vh; overflow:auto; }
-  .katalogbild .seite { position:relative; width:max(100%, 800px); min-height:8rem; }  /* small screens: readable, scroll sideways */
+  .katalogbild .seite { position:relative; width:max(100%, 800px); min-height:8rem; cursor:zoom-in; }  /* small screens: readable, scroll sideways */
+  .katalogbild .seite.gross { width:max(200%, 1600px); cursor:zoom-out; }
   .katalogbild img { display:block; width:100%; height:auto; }
   .katalogbild mark { position:absolute; background:#d3e4ff; mix-blend-mode:multiply; }
   .katalogbild mark.hier { background:#ffe14a; outline:3px solid #e0a800; }
@@ -327,7 +322,7 @@
       {% if not gesperrt %}<button type="submit" form="loeschen" class="loeschen">Löschen</button><button type="submit">Bestätigen und in den Shop</button>
       {% elif not side.get('shopify') %}<button type="submit" form="zurueckholen">Zurückholen und ändern</button>{% endif %}</div>
   </form>
-  <dialog class="katalogbild" id="katalogbild" aria-label="Seite aus dem Preiskatalog"><div class="knoepfe"><button type="button" class="link-knopf" id="lupe-an" aria-pressed="false">Lupe</button><button type="button" class="link-knopf" id="katalog-zu">Schließen</button></div>
+  <dialog class="katalogbild" id="katalogbild" aria-label="Seite aus dem Preiskatalog"><button type="button" class="link-knopf">Schließen</button>
     <div class="blatt" tabindex="0"><div class="seite"><img alt="Seite aus dem Preiskatalog, der Eintrag ist gelb markiert, weitere Treffer hellblau"></div></div></dialog>
   <form method="post" action="/review/{{ id }}/loeschen" id="loeschen" hidden></form>
   <form method="post" action="/review/{{ id }}/inhalt-neu" id="inhaltneu" hidden></form>
@@ -517,6 +512,7 @@ let gezeigt;  // the button whose entry is shown
 for (const b of ansehen) b.addEventListener("click", () => {
   gezeigt = b;
   bildFenster.querySelectorAll("mark").forEach(m => m.remove());
+  katalogseite.parentElement.classList.remove("gross");
   katalogseite.src = b.dataset.bild;
   bildFenster.showModal();
 });
@@ -530,45 +526,13 @@ katalogseite.addEventListener("load", () => {  // marks in percent of the page: 
     if (b === gezeigt) m.scrollIntoView({ block: "center", inline: "center" });
   }
 });
-bildFenster.addEventListener("click", e => { if (e.target === bildFenster || e.target.id === "katalog-zu") bildFenster.close(); });
-
-// Magnifier: a scaled copy of the picture (with its marks) under the pointer
-const lupe = document.createElement("div");
-lupe.className = "lupe"; lupe.hidden = true;
-const lupeWeg = () => { lupe.hidden = true; };
-function lupeFuer(el, img, an) {
-  const zeigen = e => {
-    if (!an(e) || !img.naturalWidth) return lupeWeg();
-    const r = el.getBoundingClientRect(), b = Math.min(r.width, r.height * img.naturalWidth / img.naturalHeight);  // object-fit: contain
-    const h = b * img.naturalHeight / img.naturalWidth, x = e.clientX - r.left - (r.width - b) / 2, y = e.clientY - r.top - (r.height - h) / 2;
-    if (x < 0 || y < 0 || x > b || y > h) return lupeWeg();
-    const faktor = Math.min(4, Math.max(2, img.naturalWidth / b)), stand = img.src + "|" + b;
-    if (lupe.dataset.stand !== stand) {
-      const kopie = el.cloneNode(true);
-      kopie.classList.remove("zoom");
-      kopie.style.width = b * faktor + "px";
-      lupe.replaceChildren(kopie);
-      lupe.dataset.stand = stand;
-    }
-    (el.closest("dialog") ?? document.body).append(lupe);
-    lupe.hidden = false;
-    lupe.style.left = e.clientX - lupe.offsetWidth / 2 + "px";
-    lupe.style.top = e.clientY - lupe.offsetHeight / 2 + "px";
-    lupe.firstChild.style.left = lupe.clientWidth / 2 - x * faktor + "px";
-    lupe.firstChild.style.top = lupe.clientHeight / 2 - y * faktor + "px";
-  };
-  el.addEventListener("pointermove", zeigen);
-  el.addEventListener("pointerdown", zeigen);
-  el.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") lupeWeg(); });  // a tap leaves it in place
-  el.addEventListener("pointercancel", lupeWeg);
-  el.addEventListener("click", () => { if (el === img) lupeWeg(); });  // opened large or closed again
-}
-const lupeAn = document.getElementById("lupe-an");
-lupeAn.addEventListener("click", () => { lupeAn.setAttribute("aria-pressed", lupeAn.ariaPressed !== "true"); lupeWeg(); });
-lupeFuer(katalogseite.parentElement, katalogseite, () => lupeAn.ariaPressed === "true");
-for (const i of document.querySelectorAll(".pics img")) lupeFuer(i, i, e => e.pointerType === "mouse");  // touch: pinch to zoom
-bildFenster.addEventListener("close", lupeWeg);
-document.addEventListener("scroll", lupeWeg, true);
+katalogseite.parentElement.addEventListener("click", e => {  // zoom in and out, the clicked spot stays under the pointer
+  const s = e.currentTarget, r = s.getBoundingClientRect();
+  s.classList.toggle("gross");
+  const n = s.getBoundingClientRect();
+  s.parentElement.scrollBy(n.left - e.clientX + (e.clientX - r.left) / r.width * n.width, n.top - e.clientY + (e.clientY - r.top) / r.height * n.height);
+});
+bildFenster.addEventListener("click", e => { if (e.target === bildFenster || e.target.closest("button")) bildFenster.close(); });
 form.addEventListener("submit", e => {
   if (!zustaende().length) { e.preventDefault(); alert("Bitte einen Zustand wählen."); return; }
   speichern(true);

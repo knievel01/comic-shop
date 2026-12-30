@@ -66,7 +66,7 @@ Pro Comic:
 1. **Titel, Ausgabe, Verlag** mit dem Bild vergleichen und bei Bedarf korrigieren. **Format** ist eine Auswahl
    (Hardcover oder Softcover, `formate` in `config/pricing.yaml`). Vorausgewählt ist Softcover (`format_standard`);
    Hardcover setzt die KI nur, wenn sie den festen Einband erkennt.
-   Auf ein Bild klicken = groß anzeigen, mit der Maus darüberfahren = Lupe.
+   Auf ein Bild klicken = groß anzeigen.
    Die **Herkunft** prüfen: Sie bestimmt die eBay-Kategorie. Gemeint ist, woher die Serie stammt,
    nicht wo das Heft gedruckt wurde (Asterix ist frankobelgisch, Disney und LTB immer „Disney“, Manga immer „Manga“). Steht
    dort „Nicht sicher erkannt, Vorgabe Deutsch“, bitte selbst wählen. Figuren, Zeichner/Autor, Genre und
@@ -85,7 +85,7 @@ Pro Comic:
    - Oben stehen die Treffer aus dem Preiskatalog, der gelbe ist gewählt. Passt eine andere Auflage besser, die Zeile
      anklicken. **Blau mit „1. Auflage“** nur wählen, wenn das Heft wirklich eine ist (meist im Impressum). Soll
      „Erstauflage“ auch in Titel und Beschreibung stehen, zusätzlich **„Als 1. Auflage kennzeichnen“** anhaken: Das Heft bekommt
-     dann einen eigenen Artikel. Ist kein Treffer blau, nennt der Katalog die Auflage nicht. **Ansehen** zeigt die ganze Katalogseite: der Eintrag ist gelb, weitere Treffer darauf sind hellblau; findet der Dienst die Zeile nicht, fehlt die Markierung. Der Knopf **Lupe** vergrößert die Stelle unter der Maus (am Handy: antippen).
+     dann einen eigenen Artikel. Ist kein Treffer blau, nennt der Katalog die Auflage nicht. **Ansehen** zeigt die ganze Katalogseite: der Eintrag ist gelb, weitere Treffer darauf sind hellblau; findet der Dienst die Zeile nicht, fehlt die Markierung. Ein Klick auf die Seite vergrößert die Stelle, der nächste verkleinert wieder.
    - Sonst auf **Comicguide** klicken, den Preis für **Zustand 1** ablesen und eintragen.
      ZVAB/Booklooker nur zum Vergleichen.
    - Sind die Preise zu niedrig, den **Multiplikator** erhöhen, z. B. 1,5. Er wirkt immer, außer beim
