@@ -24,8 +24,8 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
 - **Preiskatalog zuerst:** Vor der Websuche sucht der comic-helper im gedruckten Comic-Preiskatalog (Ausgabe 2027,
   SR Verlag; Nutzung am 29.11.2026 geklärt), der als Referenzdaten in einer Datenbank liegt (ADR-0004). Ein Treffer
   füllt Z1 vor, Quelle `katalog`, Seitenangabe im Hinweis und in der Notiz; bis zu vier weitere
-  Treffer sind im Formular anklickbar. Zum Nachsehen zeigt das Review den Ausschnitt der gescannten Katalogseite (Roman,
-  23.12.2026): Die Seiten liegen nur im privaten S3-Bucket (`katalog/<jahr>/`), sichtbar nur im Review hinter der
+  Treffer sind im Formular anklickbar. Zum Nachsehen zeigt das Review die ganze gescannte Katalogseite mit markierten
+  Treffern (Roman, 30.12.2026; vorher nur einen Ausschnitt): Die Seiten liegen nur im privaten S3-Bucket (`katalog/<jahr>/`), sichtbar nur im Review hinter der
   Anmeldung, nie im Shop, nie im Repo. Der Abgleich läuft unscharf über den Titel, dann Nummer, Unterreihe, Jahrgang,
   Verlag (`comic_helper/katalog.py`, Schwelle `katalog.mindest_aehnlichkeit`). Ohne `KATALOG_DSN` ist die Katalogsuche aus; in Produktion
   und Sandbox zeigt sie seit dem 30.11.2026 auf Aurora DSQL (ADR-0004).
@@ -39,7 +39,7 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   (`preis-multiplikator`), damit die Rechnung nachvollziehbar bleibt. Booklooker berührt er
   nicht, das sind schon Endkundenpreise (Roman, 24.12.2026).
 - **Websuche nur ohne Katalogtreffer:** `marktpreis.automatisch` in `pricing.yaml`: `true` = automatisch, wenn der
-  Katalog nichts liefert; `false` = nur per Knopf „Preis automatisch neu suchen“. Seit dem 30.11.2026 `false`, weil der
+  Katalog nichts liefert; `false` = keine Websuche (der Knopf dafür ist seit dem 30.12.2026 weg, Roman). Seit dem 30.11.2026 `false`, weil der
   Katalog in Produktion läuft.
 - **Automatischer Vorschlag:** Die Anthropic-Websuche (auf `booklooker.de` und `zvab.com` beschränkt) liefert
   Fundstellen; der Dienst bildet den **Median** (mind. 2 Angebote) und schreibt alle Fundstellen mit Link in die Notiz. Claude

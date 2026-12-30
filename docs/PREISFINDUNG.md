@@ -44,8 +44,8 @@ die Trefferquote später auswerten lässt.
 >
 > **Preiskatalog (ADR-0011, ADR-0004):** Zuerst sucht der Dienst im gedruckten Comic-Preiskatalog 2027 (Aurora DSQL,
 > Laden mit `scripts/katalog/laden.py`, siehe `docs/BETRIEB.md`). Ein Treffer füllt Z1 vor (Quelle `katalog`, Seite im Hinweis und in
-> der Notiz); alle Treffer stehen zur Auswahl in der Preisbox, „Ansehen“ zeigt die gedruckte Katalogstelle als
-> Bild (`comic_helper/katalogbild.py`, Seiten hochladen: `scripts/katalog/seiten_hochladen.py`, siehe `docs/BETRIEB.md`). Erst ohne Treffer läuft die Websuche, und auch nur bei
+> der Notiz); alle Treffer stehen zur Auswahl in der Preisbox, „Ansehen“ zeigt die ganze gedruckte Seite, der Eintrag
+> gelb, weitere Treffer darauf hellblau markiert (`comic_helper/katalogbild.py`, Seiten hochladen: `scripts/katalog/seiten_hochladen.py`, siehe `docs/BETRIEB.md`). Erst ohne Treffer läuft die Websuche, und auch nur bei
 > `marktpreis.automatisch: true`; seit dem 30.11.2026 steht er auf `false`: die Websuche läuft nur noch per Knopf.
 > Der Katalog läuft in Produktion und in der Sandbox.
 >
@@ -71,8 +71,8 @@ die Trefferquote später auswerten lässt.
 > **Automatischer Vorschlag (ADR-0011):** Bei der Erkennung sucht die Anthropic-Websuche gebrauchte
 > Angebote bei Booklooker und ZVAB (der Dienst ruft die Seiten nicht selbst ab). Der **Median** der
 > gefundenen Preise (ohne Versand, mindestens 2 Angebote) füllt Preis und Notiz vor.
-> Die Notiz nennt Datum, alle Preise, Vorgehen und Links. Ändern geht jederzeit, der Knopf „Preis
-> automatisch neu suchen“ wiederholt die Suche. Schalter und Grenzen: `marktpreis` in `pricing.yaml`.
+> Die Notiz nennt Datum, alle Preise, Vorgehen und Links. Ändern geht jederzeit. Einen Knopf
+> für die Suche gibt es seit dem 30.12.2026 nicht mehr (Roman). Schalter und Grenzen: `marktpreis` in `pricing.yaml`.
 >
 > **Suchprompt (`marktpreis.py`):** Er ist so gebaut, dass auch kleinere Modelle brauchbar liefern. Gemessen
 > an acht Comics mit je einem Lauf: Mediane von Sonnet 5.5 weichen im Schnitt etwa 7 %, die von Haiku

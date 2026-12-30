@@ -38,15 +38,15 @@ def test_recognition_records_run_and_page_shows_it(env):  # noqa: F811
     assert c.get("/review/statistik/sonstwas").status_code == 404
 
 
-def test_manual_price_search_adds_entry_without_n8n_id(env):  # noqa: F811
-    env.claude.offers = [(4.0, BL), (6.0, ZV)]
+def test_run_without_n8n_id_counts_as_started_in_the_review(env):  # noqa: F811
     c, cid = env.client, str(uuid.uuid4())
     upload_scan(env.s3, cid)
     c.post("/api/scans/claim", headers=H)
     c.post(f"/api/scans/{cid}/recognize", headers=H)
-    assert c.post(f"/review/{cid}/preis-suchen", follow_redirects=False).status_code == 303
-    side = env.store.read_json(env.store.sidecar_key("eingang", cid))
-    assert [e["art"] for e in side["laeufe"]] == ["erkennung", "preissuche"]
+    key = env.store.sidecar_key("eingang", cid)
+    side = env.store.read_json(key)   # price searches by hand existed until 30.12.2026
+    side["laeufe"].append({**side["laeufe"][0], "art": "preissuche", "n8n": "", "erkennung": None})
+    env.store.write_json(key, side)
     assert "Review (manuell)" in c.get("/review/statistik/kosten").text
 
 

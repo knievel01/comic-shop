@@ -877,16 +877,15 @@ def _price_source(side: dict, basis: float) -> str:
 
 
 @app.get("/review/{copy_id}/katalog/{nr}", dependencies=[Depends(require_reviewer)])
-def review_catalog_passage(copy_id: str, nr: int, store: Store = Depends(get_store)):
-    """Picture of the catalog passage behind price suggestion `nr` (ADR-0011), never leaves the review."""
+def review_catalog_page(copy_id: str, nr: int, store: Store = Depends(get_store)):
+    """Catalog page behind price suggestion `nr` (ADR-0011), never leaves the review."""
     _check_id(copy_id)
     try:
         treffer = _catalog_hits(store.read_json(store.sidecar_key(EINGANG, copy_id)))
         stelle = treffer[nr].get("fundstelle") if 0 <= nr < len(treffer) else None
         if not stelle:
             raise HTTPException(404)
-        bild = katalogbild.schluessel(stelle["ausgabe"], stelle["seite"])
-        data = katalogbild.passage(store.get_bytes(bild), store.read_json(bild.replace(".jpg", ".json")), stelle)
+        data = store.get_bytes(katalogbild.schluessel(stelle["ausgabe"], stelle["seite"]))
     except storage.NotFound:
         raise HTTPException(404)
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})  # hits can change
@@ -921,12 +920,16 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
     }
     anzahl = v.get("anzahl") or int(tags.get("anzahl", "1") or 1)
     treffer = _catalog_hits(side)
-    seiten = {t["fundstelle"]["seite"]: katalogbild.schluessel(t["fundstelle"]["ausgabe"], t["fundstelle"]["seite"])
-              for t in treffer if t.get("fundstelle")}
-    mit_bild = {seite for seite, bild in seiten.items() if store.exists(bild)}
+    orte: dict[int, dict] = {}   # per catalog page the places of its entries; no file = no picture either
+    for ausgabe, seite in {(t["fundstelle"]["ausgabe"], t["fundstelle"]["seite"]) for t in treffer if t.get("fundstelle")}:
+        try:
+            orte[seite] = store.read_json(katalogbild.schluessel(ausgabe, seite).replace(".jpg", ".json"))
+        except storage.NotFound:
+            pass
     return templates.TemplateResponse(request, "review.html", {
         "nachbarn": _review_neighbours(store, copy_id),
-        "treffer": [{**t, "bild": (t.get("fundstelle") or {}).get("seite") in mit_bild} for t in treffer],
+        "treffer": [{**t, "bild": True, "ort": katalogbild.ort(orte[f["seite"]], f)}
+                    if (f := t.get("fundstelle")) and f["seite"] in orte else t for t in treffer],
         "id": copy_id, "side": side, "v": v, "anzahl": anzahl, "max_anzahl": max_lot_size(cfg),
         "zustaende": conditions_of(v) if v.get("zustaende") or v.get("zustand") is not None else [], "tags": tags, "cfg": cfg, "links": links, "labels": STATUS_LABELS,
         "js_cfg": json.dumps(js_cfg), "fehler": fehler, "preis_vorschlag": side.get("preis_vorschlag"),
@@ -934,33 +937,6 @@ def review_form(copy_id: str, request: Request, store: Store = Depends(get_store
         "bilder_text": ", ".join(dict.fromkeys(BILD_TEXT.get(b, b) for b in side.get("bilder_verfahren") or [])),
         "bild_v": [_image_version(store, copy_id, page) for page in (1, 2)],
     })
-
-
-@app.post("/review/{copy_id}/preis-suchen", dependencies=[Depends(require_reviewer)])
-def review_search_price(copy_id: str, store: Store = Depends(get_store), cfg: dict = Depends(get_cfg),
-                        s: Settings = Depends(get_settings), claude: anthropic.Anthropic = Depends(get_claude)):
-    """Runs the automatic price search again for an open copy (ADR-0011)."""
-    _check_id(copy_id)
-    key = store.pdf_key(EINGANG, copy_id)
-    side_key = store.sidecar_key(EINGANG, copy_id)
-    if not store.exists(key) or not store.exists(side_key):
-        raise HTTPException(404)
-    if store.get_tags(key).get("status") not in REVIEWABLE:
-        raise HTTPException(409, "Nur offene oder fehlerhafte Exemplare")
-    side = store.read_json(side_key)
-    started, usage = _utc(), {}
-    hint = marktpreis.suggest(claude, side["vorschlag"], cfg, s.anthropic_model, usage_out=usage)
-    side["laeufe"] = statistik.entries_of(side) + [{
-        "start": started, "zeit": _utc(), "art": "preissuche", "n8n": "", "gesamt_s": usage.get("seconds"),
-        "erkennung": None, "preissuche": _price_run(usage, hint)}]
-    if hint is None:
-        store.write_json(side_key, side)
-        return RedirectResponse(f"/review/{copy_id}?fehler=" + quote_plus(
-            "Keine passenden Angebote gefunden. Bitte von Hand über die Links suchen."), status_code=303)
-    side["preis_vorschlag"] = hint
-    side["preis_suche"] = _utc()
-    store.write_json(side_key, side)
-    return RedirectResponse(f"/review/{copy_id}", status_code=303)
 
 
 @app.post("/review/{copy_id}/inhalt-neu", dependencies=[Depends(require_reviewer)])

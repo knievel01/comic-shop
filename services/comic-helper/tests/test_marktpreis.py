@@ -58,19 +58,6 @@ def test_search_failure_falls_back_to_cover_price(env):  # noqa: F811
     assert "Vorschlag aus Coverpreis" in c.get(f"/review/{cid}").text
 
 
-def test_search_again_route(env):  # noqa: F811
-    c, cid = env.client, str(uuid.uuid4())
-    upload_scan(env.s3, cid)
-    c.post("/api/scans/claim", headers=H)
-    c.post(f"/api/scans/{cid}/recognize", headers=H)
-    r = c.post(f"/review/{cid}/preis-suchen", follow_redirects=False)
-    assert r.status_code == 303 and "fehler=" in r.headers["location"]
-    env.claude.offers = [(10.0, BL), (12.0, ZV)]
-    r = c.post(f"/review/{cid}/preis-suchen", follow_redirects=False)
-    assert r.headers["location"] == f"/review/{cid}"
-    assert "Vorschlag booklooker: 11.00" in c.get(f"/review/{cid}").text
-
-
 def test_empty_search_is_explained(env):  # noqa: F811
     c, cid = env.client, str(uuid.uuid4())
     upload_scan(env.s3, cid)

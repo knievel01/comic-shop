@@ -103,10 +103,14 @@
   .stufe.erst:not(:has(input:checked)):hover { background:color-mix(in srgb, var(--blue) 18%, var(--feld)); }
   .stufe.erst .badge { margin:0 .4rem 0 0; background:var(--blue); color:var(--feld); }
   .treffer .link-knopf { flex:none; margin-left:auto; font-size:.92rem; }
-  .katalogbild { max-width:min(96vw, 46rem); max-height:94vh; padding:0; border:var(--strich); background:var(--paper); }
+  .katalogbild { width:min(96vw, 1100px); max-width:none; max-height:none; padding:0; border:var(--strich); background:var(--paper); }
   .katalogbild::backdrop { background:rgba(0,0,0,.6); }
-  .katalogbild img { display:block; width:100%; height:auto; min-height:8rem; }
-  .katalogbild .link-knopf { position:sticky; float:right; top:.6rem; margin:.6rem .6rem -3rem 0; }
+  .katalogbild .link-knopf { position:absolute; z-index:1; right:1.4rem; top:.6rem; }
+  .katalogbild .blatt { max-height:94vh; overflow:auto; }
+  .katalogbild .seite { position:relative; width:max(100%, 800px); min-height:8rem; }  /* small screens: readable, scroll sideways */
+  .katalogbild img { display:block; width:100%; height:auto; }
+  .katalogbild mark { position:absolute; background:#d3e4ff; mix-blend-mode:multiply; }
+  .katalogbild mark.hier { background:#ffe14a; outline:3px solid #e0a800; }
   /* the price is the sound effect of the page */
   .ergebnis { display:flex; align-items:center; gap:1.1rem; margin:1rem 0 .2rem; }
   .price { flex:none; width:9.5rem; height:7.4rem; --fill:var(--red); font:2.1rem/1 var(--display); letter-spacing:.03em;
@@ -287,7 +291,7 @@
       {% if treffer %}<div class="stufen treffer" role="radiogroup" aria-label="Treffer im Preiskatalog, Preis für Zustand 1">
         {% for t in treffer %}
         <label class="stufe{{ ' erst' if t.erstauflage }}"><input type="radio" name="treffer" value="{{ loop.index0 }}" data-z1="{{ '%.2f' % t.basis_z1 }}">
-          <span class="betrag">{{ ('%.2f' % t.basis_z1)|replace('.', ',') }} €</span><span>{% if t.erstauflage %}<span class="badge">1. Auflage</span>{% endif %}{{ t.hinweis.split(", ", 1)[-1] }}</span>{% if t.bild %}<button type="button" class="link-knopf ansehen" data-bild="/review/{{ id }}/katalog/{{ loop.index0 }}">Ansehen</button>{% endif %}</label>
+          <span class="betrag">{{ ('%.2f' % t.basis_z1)|replace('.', ',') }} €</span><span>{% if t.erstauflage %}<span class="badge">1. Auflage</span>{% endif %}{{ t.hinweis.split(", ", 1)[-1] }}</span>{% if t.bild %}<button type="button" class="link-knopf ansehen" data-bild="/review/{{ id }}/katalog/{{ loop.index0 }}" data-seite="{{ t.fundstelle.seite }}" data-ort="{{ t.ort|tojson }}">Ansehen</button>{% endif %}</label>
         {% endfor %}
       </div>{% endif %}
       {% if preis_vorschlag and preis_vorschlag.erstauflage and v.preis is not defined %}<p class="vorschlag"><strong>Nichts vorausgewählt:</strong> Der günstigste Treffer ist eine 1. Auflage. Bitte nur anklicken, wenn das Heft wirklich eine ist, sonst einen anderen Treffer oder Preis nehmen.</p>{% endif %}
@@ -310,16 +314,16 @@
         <div class="calc" id="preis-hinweis"></div>
         <div class="eigen"><label for="override">Eigener Endpreis (€)</label>
           <input name="preis_override" id="override" inputmode="decimal" placeholder="optional" value="{{ '%.2f' % v.preis.final if v.preis is defined and v.preis.ueberschrieben else '' }}"></div></div>
-      <p class="links">Nachschlagen: {% for name, url in links.items() %}<a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>{% endfor %}{% if not gesperrt %}<button type="submit" form="preissuche" class="link-knopf" title="Dauert etwa eine halbe Minute">Preis automatisch neu suchen</button>{% endif %}</p>
+      <p class="links">Nachschlagen: {% for name, url in links.items() %}<a href="{{ url }}" target="_blank" rel="noopener">{{ name }}</a>{% endfor %}</p>
     </section>
 
     <div class="absenden"><span class="mini" id="preis-mini">?</span>
       {% if not gesperrt %}<button type="submit" form="loeschen" class="loeschen">Löschen</button><button type="submit">Bestätigen und in den Shop</button>
       {% elif not side.get('shopify') %}<button type="submit" form="zurueckholen">Zurückholen und ändern</button>{% endif %}</div>
   </form>
-  <dialog class="katalogbild" id="katalogbild" aria-label="Ausschnitt aus dem Preiskatalog"><button type="button" class="link-knopf">Schließen</button><img alt="Ausschnitt aus dem Preiskatalog, der Eintrag ist gelb markiert"></dialog>
+  <dialog class="katalogbild" id="katalogbild" aria-label="Seite aus dem Preiskatalog"><button type="button" class="link-knopf">Schließen</button>
+    <div class="blatt" tabindex="0"><div class="seite"><img alt="Seite aus dem Preiskatalog, der Eintrag ist gelb markiert, weitere Treffer hellblau"></div></div></dialog>
   <form method="post" action="/review/{{ id }}/loeschen" id="loeschen" hidden></form>
-  <form method="post" action="/review/{{ id }}/preis-suchen" id="preissuche" hidden></form>
   <form method="post" action="/review/{{ id }}/inhalt-neu" id="inhaltneu" hidden></form>
   <form method="post" action="/review/{{ id }}/zurueckholen" id="zurueckholen" hidden></form>
 </div>
@@ -464,16 +468,13 @@ const gesperrt = {{ 'true' if gesperrt else 'false' }};  // confirmed: read-only
 const ERKANNT = Date.parse("{{ side.get('erkannt_am', '') }}");
 let entwurf = gesperrt ? null : laden();
 if (entwurf && entwurf.am < ERKANNT) { speicher.removeItem(SCHLUESSEL); entwurf = null; }  // recognized again since then
-// a web search after the draft: its price wins over the one in the draft
-const PREISFELDER = ["basis_z1", "treffer"];
-const neuerPreis = entwurf && entwurf.am < Date.parse("{{ side.get('preis_suche') or '' }}");
 const fehlerSeite = {{ 'true' if fehler else 'false' }};
 if (entwurf && entwurf.gesendet && !fehlerSeite) {
   speicher.removeItem(SCHLUESSEL);  // confirmed earlier: the server's data wins
 } else if (entwurf) {
   for (const [name, wert] of Object.entries(entwurf.felder)) {
     const els = form.elements.namedItem(name);
-    if (!els || GLOBAL.includes(name) || (neuerPreis && PREISFELDER.includes(name))) continue;
+    if (!els || GLOBAL.includes(name)) continue;
     const gruppe = els instanceof RadioNodeList ? [...els] : [els];  // a single radio or checkbox is no list
     if (["radio", "checkbox"].includes(gruppe[0].type)) {
       const werte = [wert].flat();  // older drafts stored one condition as string
@@ -504,12 +505,26 @@ form.addEventListener("input", () => { update(); speichern(); });
 for (const t of treffer) t.addEventListener("input", () => {  // runs before the form's own "input" (update, draft)
   document.getElementById("basis").value = t.dataset.z1;
 });
-const bildFenster = document.getElementById("katalogbild");
-for (const b of document.querySelectorAll(".ansehen")) b.addEventListener("click", () => {
-  bildFenster.querySelector("img").src = b.dataset.bild;
+const bildFenster = document.getElementById("katalogbild"), katalogseite = bildFenster.querySelector("img");
+const ansehen = [...document.querySelectorAll(".ansehen")];
+let gezeigt;  // the button whose entry is shown
+for (const b of ansehen) b.addEventListener("click", () => {
+  gezeigt = b;
+  bildFenster.querySelectorAll("mark").forEach(m => m.remove());
+  katalogseite.src = b.dataset.bild;
   bildFenster.showModal();
 });
-bildFenster.addEventListener("click", () => bildFenster.close());   // button, picture or the area around it
+katalogseite.addEventListener("load", () => {  // marks in percent of the page: its column reaches 560 pixels left of the price
+  const { naturalWidth: w, naturalHeight: h } = katalogseite;
+  for (const b of ansehen.filter(b => b.dataset.seite === gezeigt.dataset.seite && b.dataset.ort !== "null")) {
+    const [oben, rechts, unten] = JSON.parse(b.dataset.ort), m = document.createElement("mark");
+    m.classList.toggle("hier", b === gezeigt);
+    m.style.cssText = `left:${(rechts - 560) / w * 100}%; width:${580 / w * 100}%; top:${(oben - 8) / h * 100}%; height:${(unten - oben + 16) / h * 100}%`;
+    katalogseite.after(m);
+    if (b === gezeigt) m.scrollIntoView({ block: "center", inline: "center" });
+  }
+});
+bildFenster.addEventListener("click", e => { if (e.target === bildFenster || e.target.closest("button")) bildFenster.close(); });
 form.addEventListener("submit", e => {
   if (!zustaende().length) { e.preventDefault(); alert("Bitte einen Zustand wählen."); return; }
   speichern(true);

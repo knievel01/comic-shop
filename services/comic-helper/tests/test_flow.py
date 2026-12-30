@@ -811,7 +811,6 @@ def test_scan_time_in_local_time():
 
 
 def test_the_price_source_is_found_without_asking(env):
-    env.claude.offers = [(10.0, "https://www.booklooker.de/a"), (12.0, "https://www.zvab.com/b")]
     c = env.client
 
     def quelle(cid, basis):
@@ -825,7 +824,8 @@ def test_the_price_source_is_found_without_asking(env):
     page = c.get(f"/review/{cid}").text
     assert "preisquelle" not in page and ">Quelle<" not in page
     assert [quelle(cid, b) for b in ("8,00", "30", "9")] == [("katalog", 2.0), ("katalog", 2.0), ("manuell", 2.0)]
-    c.post(f"/review/{cid}/preis-suchen")   # offers are retail prices already: no multiplier
+    side = env.store.read_json(f"eingang/{cid}.json")   # offers are retail prices already: no multiplier
+    env.store.write_json(f"eingang/{cid}.json", side | {"preis_vorschlag": {"basis_z1": 11.0, "quelle": "booklooker"}})
     assert [quelle(cid, b) for b in ("11", "8")] == [("booklooker", 1.0), ("manuell", 2.0)]
 
 
@@ -1377,7 +1377,7 @@ def test_all_catalog_hits_are_offered_as_a_choice(env):
     assert 'data-z1="8.00"' in page and 'data-z1="30.00"' in page and "S. 124" in page
 
 
-def test_catalog_passage_as_picture(env):
+def test_catalog_page_with_the_places_of_the_hits(env):
     cid, side = _recognize_with_catalog(env, fake(e("ASTERIX", 1, 40, z1=8, seite=123),
                                                   e("ASTERIX", 12, 12, z1=30, z2=9, seite=124, titel="VC")))
     assert side["preis_vorschlag"]["alternativen"][0]["fundstelle"] == {
@@ -1390,10 +1390,13 @@ def test_catalog_passage_as_picture(env):
     env.store.put_bytes("katalog/2027/s124.jpg", out.getvalue(), "image/jpeg")
     env.store.write_json("katalog/2027/s124.json", {"ASTERIX|12|VC|30.00|9.00": [540, 1776, 570]})
     page = env.client.get(f"/review/{cid}").text
-    assert url in page and f"/review/{cid}/katalog/0" not in page
+    assert f"/review/{cid}/katalog/0" not in page
+    assert 'data-seite="124" data-ort="[540, 1776, 570]"' in page.split(url)[1].split(">")[0]
+    env.store.write_json("katalog/2027/s124.json", {})   # place not known: the page without a mark
+    assert 'data-ort="null"' in env.client.get(f"/review/{cid}").text
     r = env.client.get(url)
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and "private" in r.headers["cache-control"]
-    assert Image.open(io.BytesIO(r.content)).width < 900
+    assert r.content == out.getvalue()   # the whole page
     assert env.client.get(f"/review/{cid}/katalog/7").status_code == 404
     settings = Settings(s3_bucket=BUCKET, helper_token=TOKEN, review_password="geheim")
     env.client.app.dependency_overrides[app_module.get_settings] = lambda: settings
@@ -1419,7 +1422,8 @@ def test_no_web_search_when_automatic_off_and_no_hit(env):
     cid, side = _recognize_with_catalog(env, fake())
     assert side["preis_vorschlag"] == {"basis_z1": 4.66, "quelle": "coverpreis"} and side["preis_suche"] is None
     page = env.client.get(f"/review/{cid}").text
-    assert "keine passenden Angebote" not in page and "Preis automatisch neu suchen" in page
+    assert "keine passenden Angebote" not in page and "neu suchen" not in page
+    assert env.client.post(f"/review/{cid}/preis-suchen").status_code in (404, 405)
 
 
 def test_web_search_runs_without_catalog_hit_when_automatic_is_on(env):

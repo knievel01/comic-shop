@@ -119,10 +119,10 @@ def main() -> None:
         nr = int(d.name[1:])
         key, bild = schluessel(a.ausgabe, nr), seite(d)
         platz = orte(eintraege[nr], (d / "ocr.txt").read_text(encoding="utf-8"))
-        # the places first: the review offers the picture as soon as the .jpg exists
+        # the picture first: the review offers it as soon as the .json exists
+        s3.put_object(Bucket=a.bucket, Key=key, Body=bild, ContentType="image/jpeg")
         s3.put_object(Bucket=a.bucket, Key=key.replace(".jpg", ".json"), Body=json.dumps(platz, ensure_ascii=False).encode(),
                       ContentType="application/json")
-        s3.put_object(Bucket=a.bucket, Key=key, Body=bild, ContentType="image/jpeg")
         return len(bild)
 
     with ThreadPoolExecutor(8) as pool:

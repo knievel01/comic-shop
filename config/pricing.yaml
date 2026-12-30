@@ -81,8 +81,8 @@ suchlinks:
 # Anthropic-Websuche (kein eigener Abruf dieser Seiten, ADR-0011). Aus = nur Coverpreis-Vorschlag.
 marktpreis:
   aktiv: true
-  # true = Websuche bei jeder Erkennung ohne Katalogtreffer (ca. 0,29 $ je Comic). false = nur per Knopf
-  # "Preis automatisch neu suchen". Aus seit 30.11.2026: der Katalog läuft in Produktion (Aurora DSQL, ADR-0011).
+  # true = Websuche bei jeder Erkennung ohne Katalogtreffer (ca. 0,29 $ je Comic). false = keine
+  # Websuche, einen Knopf dafür gibt es seit 30.12.2026 nicht mehr. Aus seit 30.11.2026: der Katalog läuft in Produktion (Aurora DSQL, ADR-0011).
   automatisch: false
   min_angebote: 2     # weniger belegte Angebote -> kein Vorschlag
   max_suchen: 4       # Websuchen je Comic (Kostenbremse)
