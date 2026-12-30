@@ -29,7 +29,7 @@ Der Inhaber nutzt Comicguide als Hauptquelle und schlägt ca. 50 % auf. Comicgui
   Anmeldung, nie im Shop, nie im Repo. Der Abgleich läuft unscharf über den Titel, dann Nummer, Unterreihe, Jahrgang,
   Verlag (`comic_helper/katalog.py`, Schwelle `katalog.mindest_aehnlichkeit`). Ohne `KATALOG_DSN` ist die Katalogsuche aus; in Produktion
   und Sandbox zeigt sie seit dem 30.11.2026 auf Aurora DSQL (ADR-0004).
-- **1. Auflage** (Roman, 30.12.2026): Einträge, die der Katalog als 1. Auflage nennt, sind im Review rot markiert und nie
+- **1. Auflage** (Roman, 30.12.2026): Einträge, die der Katalog als 1. Auflage nennt, sind im Review blau markiert und nie
   vorausgewählt, weil ihr Preis ein Vielfaches betragen kann. Zur Erstauflage (eigener Artikel, ADR-0012) wird das Heft nur
   über eine Checkbox, unabhängig vom gewählten Preis: Die Angaben im Katalog sind dafür nicht vollständig genug, und die KI
   rät die Auflage nicht.

@@ -98,12 +98,10 @@
   .treffer { margin-bottom:1rem; }
   .treffer .stufe { font-size:1rem; line-height:1.3; font-weight:500; }
   .treffer .betrag { flex:none; min-width:4.6rem; font:1.4rem/1 var(--display); letter-spacing:.03em; }
-  /* first edition: red also when chosen, so that nobody takes its price by accident */
-  .stufe.erst { background:color-mix(in srgb, var(--red) 16%, var(--feld)); }
-  .stufe.erst:hover { background:color-mix(in srgb, var(--red) 28%, var(--feld)); }
-  .stufe.erst:has(input:checked) { background:var(--red); color:var(--licht); }
-  .stufe.erst .badge { margin:0 .4rem 0 0; background:var(--red); color:var(--licht); }
-  .stufe.erst:has(input:checked) .badge { background:var(--licht); color:var(--red); }
+  /* first edition: light blue with a badge that stays when the row is chosen, so that nobody takes its price by accident */
+  .stufe.erst:not(:has(input:checked)) { background:color-mix(in srgb, var(--blue) 10%, var(--feld)); }
+  .stufe.erst:not(:has(input:checked)):hover { background:color-mix(in srgb, var(--blue) 18%, var(--feld)); }
+  .stufe.erst .badge { margin:0 .4rem 0 0; background:var(--blue); color:var(--feld); }
   .treffer .link-knopf { flex:none; margin-left:auto; font-size:.92rem; }
   .katalogbild { max-width:min(96vw, 46rem); max-height:94vh; padding:0; border:var(--strich); background:var(--paper); }
   .katalogbild::backdrop { background:rgba(0,0,0,.6); }

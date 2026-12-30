@@ -83,9 +83,9 @@ Pro Comic:
    Im Shop steht dann „Sammelposten · Zustand 1–3“. Kein Heft darf schlechter sein als die schlechteste Stufe.
 3. **Preis Zustand 1**:
    - Oben stehen die Treffer aus dem Preiskatalog, der gelbe ist gewählt. Passt eine andere Auflage besser, die Zeile
-     anklicken. **Rot mit „1. Auflage“** nur wählen, wenn das Heft wirklich eine ist (meist im Impressum). Soll
+     anklicken. **Blau mit „1. Auflage“** nur wählen, wenn das Heft wirklich eine ist (meist im Impressum). Soll
      „Erstauflage“ auch in Titel und Beschreibung stehen, zusätzlich **„Als 1. Auflage kennzeichnen“** anhaken: Das Heft bekommt
-     dann einen eigenen Artikel. Ist kein Treffer rot, nennt der Katalog die Auflage nicht. **Ansehen** zeigt die Stelle im gedruckten Katalog; findet der Dienst die Zeile nicht, die ganze Seite.
+     dann einen eigenen Artikel. Ist kein Treffer blau, nennt der Katalog die Auflage nicht. **Ansehen** zeigt die Stelle im gedruckten Katalog; findet der Dienst die Zeile nicht, die ganze Seite.
    - Sonst auf **Comicguide** klicken, den Preis für **Zustand 1** ablesen und eintragen.
      ZVAB/Booklooker nur zum Vergleichen.
    - Nicht bei Comicguide? Im gedruckten Katalog nachsehen, Quelle **„katalog“** wählen.
